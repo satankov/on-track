@@ -101,12 +101,12 @@ keeping any custom data path unchanged. On PowerShell, use `npm.cmd` in place of
   positions and filter/search selections remain session-only. Theme, Examples
   visibility, and sidebar collapse state survive browser-data clearing and restart.
   Existing browser preferences move into the database once when upgrading.
-- Use the main flow at desktop and mobile browser widths.
+- Use a desktop browser with a pointer or keyboard.
 - Run without accounts, telemetry, or an internet connection after installation.
 
 Native Open/Show in Folder has been manually reported working on one macOS host.
-Windows and Linux native-action smoke verification, encryption, native
-installers, and peer-to-peer iPhone sync are roadmap work. Open delegates to an
+Windows and Linux native-action smoke verification, encryption and native
+installers are roadmap work. Open delegates to an
 installed default application; threadstr does not provide embedded PowerPoint or
 document editing.
 

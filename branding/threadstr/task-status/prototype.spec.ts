@@ -221,3 +221,41 @@ test("changing the last matching message returns keyboard focus to Tasks", async
     status(page, "lift").locator(".task-status-summary"),
   ).toHaveAccessibleName("Change task status, Done");
 });
+
+test("the cookbook demonstrates task filtering and label selection in its current theme", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(
+    pathToFileURL(resolve("branding/threadstr/ui/index.html")).href +
+      "#task-status",
+  );
+  const specimen = page.getByTitle("Task status in a conversation");
+  await expect(specimen).toBeVisible();
+  const demo = specimen.contentFrame();
+  const tasks = demo.getByRole("button", { name: "Tasks, 3", exact: true });
+  await tasks.click();
+  await expect(demo.locator(".message-row")).toHaveCount(3);
+  const choices = demo.getByRole("toolbar", { name: "Filter tasks" });
+  await choices.getByRole("button", { name: "To do" }).click();
+  await choices.getByRole("button", { name: "In progress" }).click({
+    modifiers: ["ControlOrMeta"],
+  });
+  await expect(demo.locator(".message-row")).toHaveCount(2);
+  const historyLength = await page.evaluate(() => window.history.length);
+  await page.getByRole("radio", { name: "Light", exact: true }).check();
+  await expect(demo.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("radio", { name: "Neutral", exact: true }).check();
+  await expect(demo.locator("html")).toHaveAttribute("data-theme", "neutral");
+  expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
+  await expect(demo.locator(".message-row")).toHaveCount(2);
+  const heading = demo.getByRole("heading", {
+    name: /Riverside Move.*Move day/,
+  });
+  await expect(heading).toBeVisible();
+  await expect(heading.getByRole("button")).toHaveCount(0);
+  await demo.locator("#labels-lift").click();
+  const picker = demo.getByRole("group", { name: "Label picker" });
+  await picker.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(demo.locator(".message-row")).toHaveCount(1);
+});

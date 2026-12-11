@@ -219,8 +219,6 @@
   left: 100%;
   height: 100%;
   padding: 3px;
-  font-size: 0.7rem;
-  font-weight: 650;
 }
 .task-status-zone[data-placement="filter"][data-open="true"]
   .task-status-summary {
@@ -276,10 +274,8 @@
   inset: auto;
   transform: none;
   width: 100%;
-  height: max(34px, 2.125rem);
+  height: auto;
   padding: 0 2px;
-  font-size: 0.76rem;
-  font-weight: 650;
 }
 .task-status-zone[data-placement="panel"] .task-status-thumb {
   inset-block: 2px;

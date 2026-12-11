@@ -20,6 +20,9 @@ and the approved ribbon wordmark. Settings remain a desktop workspace.
 - The user's latest explicit direction takes precedence. Otherwise use this
   contract without asking the user to repeat fonts, margins, or control styling.
 - `src/client/styles.css` owns executable color tokens and component geometry.
+  It imports [task-status.css](src/client/task-status.css) for the segmented
+  controls. [TaskStatusGlyph.tsx](src/client/TaskStatusGlyph.tsx) owns the
+  production ring, half disk and checked disk.
   This document owns their intended use and the preferred patterns for new work.
   The cookbook imports that stylesheet; it is a visual reference, not a second
   component library or a copy of the token declarations.
@@ -224,7 +227,7 @@ does not fix clipping or a parent stacking context.
 | Checkbox                                         | 5px; 22×22px square inside a clickable row             |
 | Accent swatch                                    | Circle 28px inside a 44px target; wrap at tight widths |
 | Own bubble                                       | 14px 14px 5px 14px; participant: 14px 14px 14px 5px    |
-| Message-label popup                              | 9px; width 218px; padding 10px                         |
+| Message-label popup                              | 9px radius, 10px padding, 218px or 20.5rem with tasks  |
 | Text label                                       | Pill 999px; min-height 18px; padding 1px 6px           |
 | Attachment group / row                           | 10px / 7px                                             |
 
@@ -371,8 +374,8 @@ centered, quiet `⌘/Ctrl + multiple` hint immediately below the final label, wi
 checkbox or bottom anchoring. The hint shares the send shortcut's 0.64rem size,
 normal line height, 400 weight, inherited font and muted color. Each selected button is pressed; All represents
 the empty selection. Mobile retains horizontal filters with the hint underneath.
-Touch taps toggle selections directly; mouse clicks use platform modifiers. Counts represent the
-whole project even when the selected filters intersect.
+Mouse clicks use platform modifiers. Each count covers the current conversation,
+or the project when Project search is active, before applying other filters.
 
 When Task status is enabled for the active conversation, the desktop Tasks row sits directly below All while ordinary filters scroll. Disabling it hides the row and clears its status selections, including during project-wide search. It uses the native 42px filter row. Pointer or keyboard focus reveals three horizontal segments to its right at the same height and type size as the row. Clicking Tasks or pressing Enter/Space on it selects all three statuses. Arrow keys move into the segment choices. A plain status selection replaces the filter set. ⌘ on macOS or Ctrl on other desktops toggles individual statuses. Show every selected segment and count messages in any of those states before applying other filters.
 
@@ -431,7 +434,7 @@ When Task status is enabled for the active conversation, the desktop Tasks row s
 - Label chips are borderless muted tonal pills; icon-only labels have transparent
   backgrounds. Reuse `LabelGlyph`, existing SVG icon components and catalog.
 - A task sits first on the existing label line in a 25 × 18px capsule. Its solid project action fill and on-action ink distinguish it from ordinary chips. All three glyphs share a 14px canvas, centered ring and rounded stroke. To do is an empty ring, In progress fills its left half, and Done fills the whole circle with a check cut out of the center. The inline track stays label-sized. Its selected segment slides over 130ms and moves immediately with reduced motion. The trailing × clears the state.
-- The label picker opens directly to a full-width horizontal status row. Its 34px height, 0.76rem type and 650 weight match an ordinary checkbox row. A subtle divider separates the selector from the single column of ordinary labels in their configured order. Keep the fieldset's name accessible. [Interactive desktop specimen](branding/threadstr/task-status/index.html)
+- The label picker opens directly to a full-width horizontal status row. Status and ordinary rows share a minimum height of `max(34px, 2.125rem)`, 0.76rem type and 650 weight, so both scale with desktop text settings. A subtle divider separates the selector from the single column of ordinary labels in their configured order. Keep the fieldset’s name accessible. [Interactive cookbook specimen](branding/threadstr/ui/index.html#task-status)
 - Label popup: native checkbox choices, keyboard/Escape/focus behavior, automatic
   up/down placement within the viewport. Shadow separates the floating layer;
   do not add a bright keyline. In forced colors, restore a system-colored border.

@@ -26,6 +26,13 @@ body {
 .study-shell {
   height: 100%;
 }
+[data-embedded] .study-shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-embedded] .project-rail,
+[data-embedded] .study-tools > :not(button) {
+  display: none;
+}
 .study-shell .workspace-chat {
   grid-template-rows: 64px minmax(0, 1fr);
   grid-template-areas: "header header" "filters history";

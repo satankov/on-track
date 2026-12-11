@@ -3,7 +3,8 @@
 ## Status
 
 Version 0.3.0 adds one nullable task status per message in schema 16.
-Format-1 backups include it. The desktop conversation and Tasks filter share its three-state vocabulary.
+Format-1 backups include it. The desktop conversation and Tasks filter share
+the three states defined in [ADR-0015](adr/0015-message-task-status.md).
 Schema 12 adds a checked boolean to each conversation for manual Alert and a
 checked boolean to workspace preferences for timestamp visibility. Both use
 the existing database and format-1 backup lifecycle. Schema 13 adds a checked plain or gradient finish alongside the six stored
@@ -300,7 +301,13 @@ projects, then order pinned projects by pin time and other projects by activity.
 Current source removes the derived last-message preview and ordinary future
 message timestamp fields and queries; sidebar timers track Attention and local
 midnight only. The visible timeline keeps its independent future boundary.
-Schema 16 constrains `notes.task_status` to NULL, `todo`, `in_progress` or `done`. The migration consumes built-in Todo assignments and keeps ordinary and custom labels intact. The built-in project definition still controls new assignments. `PUT /api/chats/:id/notes/:noteId/task-status` compares the expected and requested values within the conversation. A stale write returns the current status with HTTP 409. The API projects a Todo marker for older clients. Legacy label requests cannot clear an In progress or Done message.
+
+The `PUT /api/chats/:id/notes/:noteId/task-status` operation reads and writes
+the message inside one immediate SQLite transaction scoped to the conversation.
+If the stored status already matches the requested value, a retry succeeds.
+Otherwise the expected status must match the stored value, or the API returns
+HTTP 409 with the current status. The conversation’s built-in `todo` definition
+gates the first assignment. [Storage and older-client behavior](adr/0015-message-task-status.md)
 
 Built-in `open-question` displays as “Question” through a client presentation
 helper while retaining its canonical schema-9 name in storage and save payloads;
@@ -558,10 +565,9 @@ loaded, unvirtualized project, not an architecture for unbounded histories.
   edit its attribution back to You.
 - Select draft text, apply Markdown from the compact add/edit strip or a familiar
   Cmd/Ctrl shortcut, retain the intended selection, and save rendered Quote and
-  GFM Table output at desktop and narrow mobile widths.
-- Schedule future-dated messages, see the silent current/future boundary at
-  desktop and mobile widths, and let it advance without losing message-control
-  focus when timestamps arrive.
+  GFM Table output in the desktop composer.
+- Schedule future-dated messages and let the current/future boundary advance
+  without losing focus on a message control.
 - Export and restore a versioned backup bundle through Settings with validation.
 - Choose Light, Neutral, or Dark from accessible preview radios in Appearance,
   reload without a theme flash, and retain preferences through cleared browser
@@ -569,6 +575,9 @@ loaded, unvirtualized project, not an architecture for unbounded histories.
 - Attach a local file to a message, edit message attachments, filter the project
   history to messages with attached files, and use separate eligible Open and
   Show in Folder actions.
+- Set, change or clear a message task in Main and in a subthread. Combine
+  statuses with ⌘/Ctrl-click, then disable Task status in Edit and verify the
+  remaining filters, existing tasks and keyboard focus.
 - Add, rename, order and toggle up to five custom project labels with immediate
   limit feedback; apply several labels to one message, combine filters,
   deactivate a label without deleting assignments, or remove a custom definition
@@ -576,8 +585,8 @@ loaded, unvirtualized project, not an architecture for unbounded histories.
   restart or backup import.
 - Stop and restart the server against the same isolated data directory and
   recover all state.
-- Complete the flow at desktop and mobile widths with keyboard/focus behavior and
-  no unexpected outbound request.
+- Complete the flow in a desktop browser using the pointer and keyboard, with
+  visible focus and no unexpected outbound request.
 
 ## Quality gates
 
@@ -587,14 +596,17 @@ loaded, unvirtualized project, not an architecture for unbounded histories.
 - `npm run test:coverage`: unit, component, API, and database suite with enforced
   80% behavior-bearing coverage thresholds.
 - `npm run test:migrations`: focused real-SQLite migration/integrity tests.
-- `npm run test:e2e`: built application journeys in desktop Chromium and a mobile
-  WebKit viewport, including fake-native Open/Show receipts, external sidecar
-  edits, metadata refresh, stable attachment identity, and server restart. The
-  E2E adapter never launches a desktop application.
+- `npm run build` followed by `npx playwright test --project=desktop-chromium`
+  runs the local browser gate. It covers task status, subthreads, keyboard
+  focus, attachment actions through a test adapter and server restart.
+- `npx playwright test --config=branding/threadstr/task-status/playwright.config.ts --project=desktop-chromium`
+  checks the approved design specimen, including its embedded cookbook view.
 - `npm run security:check`: production dependency audit.
 - `npm run release:check`: version, license, required-file, tag, and tracked-data
   contract.
-- `npm run verify`: authoritative aggregate local/release gate.
+- `npm run verify` is the CI/release aggregate. Its unfiltered E2E step runs
+  every configured Playwright project. For local desktop verification run the
+  relevant component commands individually and select desktop Chromium.
 - `npm run test:managed-uninstall`: disposable real-process retention/purge smoke;
   Node 24 exercises the dispatcher, while Node 22 uses the source CLI directly.
 
@@ -603,8 +615,8 @@ under `scripts/`, excluding unrelated local tooling and demo suites.
 Vitest runs test files sequentially when `CI` is set to reduce competing SQLite,
 durable filesystem, and native permission-check work on shared runners. Local
 runs retain file parallelism; explicit concurrency inside tests and existing
-test/subprocess deadlines are unchanged. Reproduce CI scheduling locally with
-`CI=true npm run verify`.
+test/subprocess deadlines are unchanged. Use `CI=true npm run test:coverage`
+to reproduce the unit-suite scheduling locally.
 
 GitHub Actions repeats full Linux verification on Node 22.16 and 24, exercises
 native SQLite dependency installation/tests for both runtimes on Linux and

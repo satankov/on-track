@@ -335,6 +335,9 @@ test("keeps task marks highlighted across themes and the enlarged picker operabl
   await row.getByRole("button", { name: "Change labels" }).click();
   const panel = row.locator(".message-label-popover");
   const track = panel.getByRole("toolbar", { name: "Task status" });
+  expect((await bounds(track)).height).toBe(
+    (await bounds(panel.locator(".message-label-choice").first())).height,
+  );
   for (const button of await track.getByRole("button").all())
     await expect(button).toBeInViewport({ ratio: 1 });
   await track.getByRole("button", { name: "Done", exact: true }).click();

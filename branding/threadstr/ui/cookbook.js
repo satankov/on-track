@@ -105,9 +105,18 @@ function renderPalette() {
   }
 }
 
+const taskExample = document.querySelector(".cb-task-example");
+function syncExampleTheme() {
+  // Local file previews have opaque origins. Only the theme name crosses the frame.
+  const origin =
+    window.location.protocol === "file:" ? "*" : window.location.origin;
+  taskExample.contentWindow?.postMessage(root.dataset.theme, origin);
+}
+taskExample.addEventListener("load", syncExampleTheme);
 document.querySelectorAll('input[name="theme"]').forEach((input) => {
   input.addEventListener("change", () => {
     root.dataset.theme = input.value;
+    syncExampleTheme();
     renderPalette();
   });
 });

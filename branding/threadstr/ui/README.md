@@ -7,6 +7,11 @@ it is not an application route or a new design-system dependency.
 The [palette preview](preview.png) shows outgoing messages, picker swatches and Add buttons for all twelve project accents in Light.
 Use the theme control in the cookbook to compare them in Neutral and Dark.
 
+The [Task status section](index.html#task-status) embeds the approved desktop
+prototype. Its messages, picker and filter use the same production styles as the
+app. Change a task or combine filters with ⌘/Ctrl-click, then switch the cookbook
+theme to compare the same selection. [Standalone prototype](../task-status/index.html)
+
 ## View
 
 The page uses relative paths and can be opened locally. For a browser preview
@@ -43,10 +48,10 @@ changes flow into the reference automatically. Keep the palette values in the
 application stylesheet rather than duplicating them here. Keep instructions
 discoverable from `AGENTS.md` and `.agents/skills/design/SKILL.md`.
 
-For documentation changes, run Prettier, `node --check` on `cookbook.js`, local
-link checks, and render the affected specimens in each theme and at desktop and
-mobile widths. Validate the changed skill using the skill-creator validator.
-Product UI changes still need the app's focused tests and rendered flows.
+For documentation changes, run Prettier, `node --check` on `cookbook.js` and local
+link checks. Render affected specimens in each theme at 1440×900 and 1024×768.
+For task status run `npx playwright test --config=branding/threadstr/task-status/playwright.config.ts --project=desktop-chromium`.
+Product UI changes also need the app’s focused tests and desktop journeys.
 
 ## Verification baseline
 

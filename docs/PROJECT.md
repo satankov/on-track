@@ -15,53 +15,29 @@ recovery parts of that promise.
 
 ## Current phase
 
-Version 0.3.0 adds desktop task status and a Tasks filter to conversations. threadstr runs locally under
-Apache License 2.0. Its database, attachments, and backups are unencrypted.
-Managed installations provide the `thr` CLI and the `ontrack` compatibility
-alias. The managed compatibility floor is `0.0.7`.
+The local v0.3.0 release branch implements message task status and the Tasks
+filter. Each project and subthread controls task availability in Edit. The
+desktop conversation is the scope of this release. The kanban dashboard proposal
+was declined. [Completed v0.3.0 plan](plans/0041-v0.3.0-message-task-status.md)
+
+threadstr runs locally under Apache License 2.0. Its database, attachments and
+backups are unencrypted. Managed installations provide the `thr` CLI and the
+`ontrack` compatibility alias. The managed compatibility floor is `0.0.7`.
+[Compatibility](compatibility.md)
 
 ## Current objective
 
-Track a message through To do, In progress and Done while reading its conversation.
-A single status shares the ordinary label line. The Tasks filter supports multiple statuses and works with Files, Links and descriptive labels. See the [desktop prototype and implementation plan](plans/0041-v0.3.0-message-task-status.md).
-Projects and subthreads gain an expandable shortcut strip and a persistent Alert.
-Messages use a Label and More toolbar and a workspace preference for time
-visibility. Schema 13 adds twelve project accent choices to the same persistence and backup
-flow. Messages can be selected together and copied, moved, deleted or [exported as Markdown or plain text](plans/0040-selected-message-export.md). Copy and
-Move retain every label, including custom names and symbols specific to the
-source conversation. Schema 14 preserves these on individual messages. Format 1
-supports legacy bundles from schemas 3–15. Schema 15 saves one outgoing draft
-per conversation, including its attached files and picker settings. Markdown task
-boxes can be checked in place, single newlines display as line breaks, and search
-briefly highlights the opened message. See [plan 0039](plans/0039-message-drafts-checklists-and-reading.md). The preceding release scope is in
-[plan 0035](plans/0035-v0.2.0-release-preparation.md).
+Let someone scan, advance and filter tasks where the work was discussed. One
+current status appears first on the message’s label line. Selecting Tasks finds
+all tracked messages in scope. ⌘-click on macOS or Ctrl-click on other desktops
+combines statuses with each other and with ordinary filters. The [design
+contract](../DESIGN.md) and [live cookbook](../branding/threadstr/ui/index.html#task-status)
+define the desktop presentation.
 
-The published v0.1.1 release includes the completed flat UI and design cookbook
-slice in [plan 0029](plans/0029-flat-ui-and-design-contract.md), plus intersecting
-history filters, database-backed preferences and custom project labels in
-[plan 0031](plans/0031-multi-filters-durable-preferences-custom-labels.md).
-The v0.1.1 release used schema 9. The canonical
-standards are [DESIGN.md](../DESIGN.md), with an interactive reference under
-[branding/threadstr/ui](../branding/threadstr/ui/README.md). The Zod dependency
-fix for issue #72 and the static-serving and paired Vitest updates are published
-in v0.1.1; verification and tracker evidence are recorded in
-[plan 0025](plans/0025-security-audit-response.md#pre-release-security-maintenance-slice-a-2026-10-29). Security phases 1–4 remain implemented;
-optional Phase 5 remains deferred. Identity and compatibility decisions remain
-in [ADR-0010](adr/0010-threadstr-identity-and-cli-transition.md) and
-[compatibility guidance](compatibility.md).
-
-Local qualification of v0.1.0/schema-7 upgrades, selected backup replacement
-and merge, and schema-9 update recovery is recorded in
-[plan 0032](plans/0032-release-upgrade-and-recovery-qualification.md).
-The [v0.1.1 release workflow](https://github.com/satankov/on-track/actions/runs/40955814178)
-passed full verification on Linux Node 22.16.0 and 24 and managed lifecycle/update
-checks on Linux x64, Windows x64, and macOS arm64/x64. Clean-machine installation,
-real desktop behavior, accessibility, and live published-upgrade evidence remain
-separate validation requirements.
-
-Complete installation/platform and upgrade validation, retain the manual Node
-matrix and plaintext warnings, and record remaining evidence limits. Desktop is
-the primary design target. Browser tests cover the mobile layout.
+Desktop browsers are the sole target for UI planning, prototypes, implementation
+and local verification. Exercise pointer and keyboard workflows at desktop
+widths and enlarged text. The remaining installation and recovery validation
+is tracked under [current risks](#current-risks).
 
 ## v0.0.1 outcome
 
@@ -229,7 +205,9 @@ the primary design target. Browser tests cover the mobile layout.
 - Archive and restore projects from the shortcuts on their sidebar row. Archiving clears the pin, preserves all content, and
   leaves projects editable; restoration returns them to Projects.
 - Rename a project and select a restrained accent color.
-- Add multiline Markdown notes in deterministic chronological order.
+- Add multiline Markdown notes in chronological order. Each conversation saves
+  its outgoing draft and files. Markdown checkboxes can be checked in place.
+  [Drafts and checklists](plans/0039-message-drafts-checklists-and-reading.md)
 - Attribute notes to a named participant from a compact composer row, or switch
   back to You, without creating participant accounts or project settings.
 - Format selected or placeholder text from the compact Markdown strip, or use
@@ -253,14 +231,16 @@ the primary design target. Browser tests cover the mobile layout.
 - Open eligible managed files with the operating system's default association,
   or show their safe managed folder. Open uses an explicit document/media
   allowlist; other types remain accessible through Show in Folder.
-- Copy, edit, timestamp-adjust, and delete notes.
+- Copy, edit, timestamp-adjust and delete notes. Select messages together to
+  copy, move, delete or export them as Markdown or plain text. Copy and Move
+  retain task status and source-specific labels. [Selected-message export](plans/0040-selected-message-export.md)
 - Export all or selected projects to a versioned `.on-track-backup` bundle with
   their messages and attachments. Preview and select imported projects, then
   merge independent copies with conflict renaming or replace the whole database.
 - Choose Light, Neutral, or Dark appearance from large previews in Settings;
   the database preference applies immediately and survives browser-data clearing.
 - Persist state across browser and server restarts.
-- Use a responsive, accessible browser interface served from a local process.
+- Use a keyboard-accessible desktop browser interface served from a local process.
 
 ## Near-term priorities
 
@@ -279,12 +259,10 @@ the primary design target. Browser tests cover the mobile layout.
 
 ## Long-term direction
 
-Explore an iPhone client and device-to-device synchronization without mandatory
-cloud infrastructure. Peer-to-peer sync is a separate architecture phase: it
-requires device identity, pairing, encryption in transit, conflict semantics,
-offline history, deletion rules, recovery, and relay/discovery decisions. The
-current stable IDs, explicit migrations, and repository boundaries preserve
-options without pretending those choices are solved.
+Device-to-device synchronization would require a separate architecture decision
+covering device identity, pairing, transport encryption, offline conflicts,
+deletion and recovery. Desktop packaging and storage protection remain the
+nearer priorities.
 
 ## Current non-goals
 

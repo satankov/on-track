@@ -67,6 +67,7 @@
         <a href="#messages">06 &nbsp; Messages & fade</a>
         <a href="#subthreads">Subthreads</a>
         <a href="#message-selection">Message selection</a>
+        <a href="#task-status">Task status</a>
         <a href="#states">07 &nbsp; States & feedback</a>
         <a href="#responsive">08 &nbsp; Responsive rules</a>
         <a href="#guardrails">09 &nbsp; Agent checklist</a>
@@ -84,7 +85,7 @@
             accent.
           </p>
           <p class="cb-meta">
-            Established 26 October 2026 · All three themes · Desktop first
+            Established 26 October 2026 · All three themes · Desktop
           </p>
           <div class="cb-principles">
             <article>
@@ -1422,50 +1423,6 @@
               <h3>Floating label popup</h3>
               <div class="message-label-popover cb-popover" data-accent="ocean">
                 <fieldset aria-label="Message labels">
-                  <div class="task-label-section">
-                    <span
-                      class="task-status-zone"
-                      data-placement="panel"
-                      data-open="true"
-                    >
-                      <a
-                        href="../task-status/index.html"
-                        class="message-label task-status-options"
-                        aria-label="Try the task status selector"
-                      >
-                        <span class="task-status-option"
-                          ><svg
-                            class="task-status-glyph"
-                            viewBox="0 0 24 24"
-                            aria-hidden="true"
-                            focusable="false"
-                          >
-                            <use href="#cb-task-todo" /></svg
-                          ><span>To do</span></span
-                        >
-                        <span class="task-status-option"
-                          ><svg
-                            class="task-status-glyph"
-                            viewBox="0 0 24 24"
-                            aria-hidden="true"
-                            focusable="false"
-                          >
-                            <use href="#cb-task-progress" /></svg
-                          ><span>In progress</span></span
-                        >
-                        <span class="task-status-option"
-                          ><svg
-                            class="task-status-glyph"
-                            viewBox="0 0 24 24"
-                            aria-hidden="true"
-                            focusable="false"
-                          >
-                            <use href="#cb-task-done" /></svg
-                          ><span>Done</span></span
-                        >
-                      </a>
-                    </span>
-                  </div>
                   <label class="message-label-choice"
                     ><input type="checkbox" checked /><span>Pin</span></label
                   >
@@ -1481,12 +1438,10 @@
                 </fieldset>
               </div>
               <p class="cb-note">
-                The three task states share one row. Ordinary labels follow in
-                one column.
-                <a href="../task-status/index.html"
-                  >Open the interactive desktop specimen</a
-                >
-                to try the message, picker and filter controls.
+                Ordinary labels follow their configured order. When Task status
+                is enabled, its selector occupies the first row.
+                <a href="#task-status">Try the task picker in a conversation</a
+                >.
               </p>
             </article>
             <article>
@@ -1520,78 +1475,25 @@
           </p>
         </section>
 
-        <section class="cb-section">
-          <h2>Filters combine without changing the rail.</h2>
+        <section id="task-status" class="cb-section">
+          <h2>Task status</h2>
           <p>
-            Tasks selects every tracked message. Its status choices expand to
-            the right at the height of the rail row. Links and Pin are both
-            pressed here.
+            Hover over a message’s task mark to change it, or open its label
+            picker. Select Tasks to see every tracked message. Hold ⌘ on macOS
+            or Ctrl on Windows and Linux to combine statuses and ordinary
+            filters.
           </p>
-          <nav
-            class="history-filter cb-filter-sample"
-            aria-label="Sample history filters"
-            aria-describedby="cb-filter-help"
-          >
-            <div class="history-filter-pinned">
-              <button
-                type="button"
-                class="history-filter-button"
-                aria-pressed="false"
-              >
-                <span class="history-filter-icon" aria-hidden="true">☷</span
-                ><span class="history-filter-label">All</span
-                ><span class="history-filter-count">12</span>
-              </button>
-              <span class="task-status-zone" data-placement="filter">
-                <a
-                  href="../task-status/index.html"
-                  aria-label="Try the Tasks filter"
-                  class="history-filter-button task-status-summary"
-                >
-                  <span class="history-filter-icon" aria-hidden="true">
-                    <svg class="task-status-glyph" viewBox="0 0 24 24">
-                      <path
-                        d="m3.5 7.5 1.8 1.8L9 5.5M12 8h8.5m-17 8 1.8 1.8L9 14m3 2.5h8.5"
-                      />
-                    </svg> </span
-                  ><span class="history-filter-label">Tasks</span
-                  ><span class="history-filter-count">3</span>
-                </a>
-              </span>
-            </div>
-            <div class="history-filter-inner">
-              <button
-                type="button"
-                class="history-filter-button history-filter-button--active"
-                aria-pressed="true"
-              >
-                <span class="history-filter-icon" aria-hidden="true">↗</span
-                ><span class="history-filter-label">Links</span
-                ><span class="history-filter-count">6</span>
-              </button>
-              <button
-                type="button"
-                class="history-filter-button history-filter-button--active"
-                aria-pressed="true"
-              >
-                <span class="history-filter-icon" aria-hidden="true">⌖</span
-                ><span class="history-filter-label">Pin</span
-                ><span class="history-filter-count">4</span>
-              </button>
-              <button
-                type="button"
-                class="history-filter-button"
-                aria-pressed="false"
-              >
-                <span class="history-filter-icon" aria-hidden="true">✓</span
-                ><span class="history-filter-label">Review</span
-                ><span class="history-filter-count">2</span>
-              </button>
-            </div>
-            <p class="history-filter-help" id="cb-filter-help">
-              <kbd>⌘/Ctrl</kbd> + multiple
-            </p>
-          </nav>
+          <iframe
+            class="cb-task-example"
+            title="Task status in a conversation"
+            src="../task-status/index.html"
+            loading="lazy"
+          ></iframe>
+          <p class="cb-note">
+            <a href="../task-status/index.html"
+              >Open the full desktop prototype</a
+            >
+          </p>
         </section>
 
         <section id="responsive" class="cb-section">
@@ -1603,7 +1505,8 @@
               <h3>Room for the workspace</h3>
               <p>
                 Persistent sidebar. 840px settings content. Triple left inset.
-                Top Back/Save actions. Vertical history filters.
+                Back above the fields, Save below them. Vertical history
+                filters.
               </p>
             </article>
             <article>
@@ -1617,8 +1520,8 @@
             </article>
           </div>
           <div class="cb-check-strip">
-            <span>1440 × 900</span><span>1024 × 768</span><span>390 × 844</span
-            ><span>320px reflow</span><span>200% zoom</span>
+            <span>1440 × 900</span><span>1024 × 768</span
+            ><span>200% desktop zoom</span>
           </div>
           <p class="cb-note">
             At ≤960px, message actions remain visible. Use 600px chat container

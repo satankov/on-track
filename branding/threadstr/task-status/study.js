@@ -115,6 +115,7 @@ const symbols = {
 };
 const byId = (id) => document.getElementById(id);
 const picker = byId("picker");
+const embedded = window.parent !== window;
 const collapseStatus = new WeakMap();
 const selectedStatuses = new Set();
 let taskFilter;
@@ -554,7 +555,7 @@ function renderConversation() {
   byId("conversation").dataset.accent = context.accent;
   const heading = byId("conversation-title");
   heading.replaceChildren();
-  if (context.child) {
+  if (context.child && !embedded) {
     const parent = button(
       "subthread-parent-title",
       "Open " + context.project,
@@ -567,7 +568,11 @@ function renderConversation() {
     heading.append(parent, el("span", "subthread-title-separator", "/"));
   }
   heading.append(
-    el("span", "conversation-title", context.child ?? context.project),
+    el(
+      "span",
+      "conversation-title",
+      embedded ? path(thread) : (context.child ?? context.project),
+    ),
   );
   const notes = messages.filter((note) => note.thread === thread);
   const visible = notes.filter(matchesSelection);
@@ -793,6 +798,17 @@ function openNotePicker(note, trigger) {
 }
 
 byId("reset-example").addEventListener("click", () => window.location.reload());
+if (embedded) {
+  document.documentElement.dataset.embedded = "";
+  window.addEventListener("message", (event) => {
+    if (
+      event.source !== window.parent ||
+      !["light", "neutral", "dark"].includes(event.data)
+    )
+      return;
+    document.documentElement.dataset.theme = event.data;
+  });
+}
 byId("theme").addEventListener("change", (event) => {
   document.documentElement.dataset.theme = event.target.value;
 });

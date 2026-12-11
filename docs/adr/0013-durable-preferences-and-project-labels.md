@@ -4,6 +4,9 @@
 
 Accepted, 2026-10-29; approved in plan 0031, Slices 1–3.
 
+[ADR-0015](0015-message-task-status.md) supersedes built-in Todo assignment
+storage in schema 16. The project-owned definition continues to control availability.
+
 ## Context
 
 Browser storage resets theme and other preferences when a profile or cache is
