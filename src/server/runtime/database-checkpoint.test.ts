@@ -230,7 +230,10 @@ it("round-trips released schema 6 through the bundled migrations and recovery", 
     "INSERT INTO chats(id,title,accent,created_at,updated_at,pinned_at) VALUES('project','Keep project','ocean',10,20,30); INSERT INTO notes(id,chat_id,body,created_at,sender) VALUES('note','project','Keep sender and message',20,'Alex'); INSERT INTO note_attachments(id,note_id,filename,media_type,storage_path,byte_size,modified_at,created_at) VALUES('missing','note','missing.txt','text/plain','attachments/v1/missing/file.txt',15,20,20)",
   );
   const beforeChat = old.prepare("SELECT * FROM chats").get();
-  const beforeNote = old.prepare("SELECT * FROM notes").get();
+  const beforeNote = old.prepare("SELECT * FROM notes").get() as Record<
+    string,
+    unknown
+  >;
   const beforeAttachment = old.prepare("SELECT * FROM note_attachments").get();
   const checkpoint = await createDatabaseCheckpoint({
     dataDirectory: directory,
@@ -245,7 +248,10 @@ it("round-trips released schema 6 through the bundled migrations and recovery", 
   expect(
     candidate.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
   ).toBe(CURRENT_SCHEMA_VERSION);
-  expect(candidate.prepare("SELECT * FROM notes").get()).toEqual(beforeNote);
+  expect(candidate.prepare("SELECT * FROM notes").get()).toEqual({
+    ...beforeNote,
+    task_status: null,
+  });
   candidate.close();
   restoreDatabaseCheckpoint({
     dataDirectory: directory,

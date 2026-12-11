@@ -17,6 +17,11 @@ import type {
   ProjectArchiveState,
 } from "../domain/types.js";
 import type { Label } from "../domain/validation.js";
+import {
+  TASK_STATUSES,
+  type TaskStatus,
+  type TaskStatusChange,
+} from "../domain/task-status.js";
 import type {
   BackupPreview,
   ImportOptions,
@@ -24,6 +29,18 @@ import type {
   ProjectSelection,
 } from "../domain/database-transfer.js";
 export class NoteBodyConflictError extends Error {}
+
+export class TaskStatusConflictError extends Error {
+  constructor(
+    readonly taskStatus: TaskStatus | null,
+    message?: string,
+  ) {
+    super(
+      message ??
+        "The task status changed elsewhere. Choose a status to try again.",
+    );
+  }
+}
 
 export class ImportOutcomeUnknownError extends Error {
   constructor() {
@@ -101,6 +118,11 @@ export interface ApiClient {
   ): Promise<Note>;
   deleteNote(chatId: string, noteId: string): Promise<void>;
   batchNotes(chatId: string, input: BatchNotesInput): Promise<void>;
+  setTaskStatus(
+    chatId: string,
+    noteId: string,
+    change: TaskStatusChange,
+  ): Promise<{ taskStatus: TaskStatus | null }>;
   setNoteLabel(
     chatId: string,
     noteId: string,
@@ -137,9 +159,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const payload = (await response.json().catch(() => null)) as {
       message?: string;
       code?: string;
+      taskStatus?: unknown;
     } | null;
     if (response.status === 409 && payload?.code === "note_body_conflict")
       throw new NoteBodyConflictError(payload.message);
+    if (
+      response.status === 409 &&
+      payload?.code === "task_status_conflict" &&
+      (payload.taskStatus === null ||
+        TASK_STATUSES.some((status) => status === payload.taskStatus))
+    ) {
+      throw new TaskStatusConflictError(
+        payload.taskStatus as TaskStatus | null,
+        payload.message,
+      );
+    }
     throw new RequestError(
       response.status,
       payload?.message ?? "The local service could not complete that request.",
@@ -306,6 +340,14 @@ export const apiClient: ApiClient = {
       payload?.message ?? "The selected messages could not be processed.",
     );
   },
+  setTaskStatus: (chatId, noteId, change) =>
+    request(
+      `/api/chats/${encodeURIComponent(chatId)}/notes/${encodeURIComponent(noteId)}/task-status`,
+      {
+        method: "PUT",
+        body: JSON.stringify(change),
+      },
+    ),
   setNoteLabel: (chatId, noteId, label, applied) =>
     request<Label[]>(
       `/api/chats/${encodeURIComponent(chatId)}/notes/${encodeURIComponent(noteId)}/labels/${encodeURIComponent(label)}`,

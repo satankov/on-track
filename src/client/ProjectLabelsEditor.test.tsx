@@ -92,6 +92,52 @@ function measureRows() {
 }
 afterEach(() => vi.restoreAllMocks());
 
+it("keeps Task status separate and reorders ordinary labels across its old saved position", async () => {
+  const user = userEvent.setup();
+  const start = initial();
+  const [task] = start.splice(2, 1);
+  start.splice(4, 0, task!);
+  render(<Editor start={start} />);
+
+  const settings = screen.getByRole("group", { name: "Task status" });
+  const catalog = screen.getByRole("group", { name: "Project labels" });
+  const toggle = within(settings).getByRole("checkbox", {
+    name: "Task status",
+  });
+  expect(catalog).not.toContainElement(toggle);
+  expect(order()).toEqual(["Decision", "Question", "Risk", "Milestone"]);
+  for (const status of ["To do", "In progress", "Done"])
+    expect(within(settings).getByText(status)).toBeVisible();
+
+  toggle.focus();
+  await user.keyboard(" ");
+  expect(toggle).not.toBeChecked();
+  expect(saved().data?.labels).toEqual(
+    start.map(({ id, name, symbol, enabled }) => ({
+      id,
+      name,
+      symbol,
+      enabled: id === "todo" ? false : enabled,
+    })),
+  );
+  screen.getByRole("button", { name: "Reorder Risk" }).focus();
+  await user.keyboard("{ArrowUp}");
+  expect(order()).toEqual(["Decision", "Risk", "Question", "Milestone"]);
+  expect(saved().data?.labels.map(({ id }) => id)).toEqual([
+    "pin",
+    "attention",
+    "decision",
+    "risk",
+    "todo",
+    "open-question",
+    "milestone",
+  ]);
+  expect(saved().data?.labels[4]).toMatchObject({
+    name: "Todo",
+    enabled: false,
+  });
+});
+
 it("shows name and symbol limits while typing before Save and clears corrected errors", async () => {
   const user = userEvent.setup();
   render(<Editor showErrors={false} />);
@@ -218,11 +264,11 @@ it("reorders with the keyboard while retaining focus and keeping permanent label
 it("supports selecting a handle and then its destination without dragging", async () => {
   const user = userEvent.setup();
   render(<Editor />);
-  const first = screen.getByRole("button", { name: "Reorder Todo" });
+  const first = screen.getByRole("button", { name: "Reorder Decision" });
   await user.click(first);
   expect(first).toHaveAttribute("aria-pressed", "true");
   await user.click(screen.getByRole("button", { name: "Reorder Milestone" }));
-  expect(order().at(-1)).toBe("Todo");
+  expect(order().at(-1)).toBe("Decision");
   expect(first).toHaveAttribute("aria-pressed", "false");
   await user.click(first);
   await user.keyboard("{Escape}");
@@ -232,10 +278,10 @@ it("supports selecting a handle and then its destination without dragging", asyn
 it("commits pointer reordering on release and ignores the click that follows a drag", () => {
   render(<Editor />);
   measureRows();
-  const handle = screen.getByRole("button", { name: "Reorder Todo" });
+  const handle = screen.getByRole("button", { name: "Reorder Decision" });
   pointer(handle, "pointerdown", 20, 30);
   pointer(handle, "pointermove", 20, 270);
-  expect(order()[0]).toBe("Todo");
+  expect(order()[0]).toBe("Decision");
   expect(handle.closest(".project-label-edit-row")).toHaveStyle({
     transform: "translateY(240px)",
   });
@@ -246,7 +292,7 @@ it("commits pointer reordering on release and ignores the click that follows a d
   ).toHaveStyle({ transform: "translateY(-60px)" });
   pointer(handle, "pointerup", 20, 270);
   fireEvent.click(handle, { detail: 1 });
-  expect(order().at(-1)).toBe("Todo");
+  expect(order().at(-1)).toBe("Decision");
   expect(handle).toHaveAttribute("aria-pressed", "false");
 });
 
@@ -256,7 +302,7 @@ it.each(["pointercancel", "lostpointercapture", "Escape", "outside"])(
     render(<Editor />);
     measureRows();
     const before = order();
-    const handle = screen.getByRole("button", { name: "Reorder Todo" });
+    const handle = screen.getByRole("button", { name: "Reorder Decision" });
     pointer(handle, "pointerdown", 20, 30);
     pointer(handle, "pointermove", 20, 270);
     if (cancel === "Escape") fireEvent.keyDown(handle, { key: "Escape" });
@@ -273,8 +319,9 @@ it("keeps the editor inert while a save is pending", async () => {
   const user = userEvent.setup();
   render(<Editor disabled />);
   const before = order();
-  await user.click(screen.getByRole("button", { name: "Reorder Todo" }));
+  await user.click(screen.getByRole("button", { name: "Reorder Decision" }));
   expect(order()).toEqual(before);
+  expect(screen.getByRole("checkbox", { name: "Task status" })).toBeDisabled();
   expect(screen.getByRole("textbox", { name: "Label name 1" })).toBeDisabled();
 });
 
@@ -298,7 +345,9 @@ it("deletes a saved custom label after it is moved among built-ins", async () =>
   await user.keyboard("{Home}");
   expect(order()[0]).toBe("Review");
   const remove = screen.getByRole("button", { name: "Delete Review" });
-  expect(screen.queryByRole("button", { name: "Delete Todo" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Delete Task status" }),
+  ).toBeNull();
   remove.focus();
   await act(
     () =>
@@ -306,17 +355,19 @@ it("deletes a saved custom label after it is moved among built-ins", async () =>
   );
   expect(remove).toHaveFocus();
   await user.keyboard("{Enter}");
-  expect(order()[0]).toBe("Todo");
+  expect(order()[0]).toBe("Decision");
   expect(saved().data?.labels).toHaveLength(7);
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Reorder Todo" })).toHaveFocus(),
+    expect(
+      screen.getByRole("button", { name: "Reorder Decision" }),
+    ).toHaveFocus(),
   );
 });
 
 it.each([
-  { name: "Todo", start: 5, end: 55, index: 1 },
-  { name: "Todo", start: 55, end: 65, index: 0 },
-  { name: "Risk", start: 235, end: 195, index: 2 },
+  { name: "Decision", start: 5, end: 55, index: 1 },
+  { name: "Decision", start: 55, end: 65, index: 0 },
+  { name: "Risk", start: 175, end: 135, index: 1 },
 ])(
   "places $name by its visible center when grabbed at $start",
   ({ name, start, end, index }) => {
@@ -363,11 +414,26 @@ it.each([20, 700])(
   (x) => {
     render(<Editor />);
     measureRows();
-    const handle = screen.getByRole("button", { name: "Reorder Todo" });
+    const handle = screen.getByRole("button", { name: "Reorder Decision" });
     pointer(handle, "pointerdown", 20, 30);
     pointer(handle, "pointermove", 20, 90);
     pointer(handle, "pointerup", x, 270);
-    expect(order()[x === 20 ? 4 : 0]).toBe("Todo");
+    expect(order()[x === 20 ? 3 : 0]).toBe("Decision");
+  },
+);
+
+it.each([-20, 520])(
+  "cancels a drop on settings above or below the ordinary label list at y=%i",
+  (y) => {
+    render(<Editor />);
+    measureRows();
+    const before = order();
+    const handle = screen.getByRole("button", { name: "Reorder Risk" });
+    pointer(handle, "pointerdown", 20, 150);
+    pointer(handle, "pointermove", 20, 90);
+    pointer(handle, "pointerup", 20, y);
+    expect(order()).toEqual(before);
+    expect(handle).toHaveAttribute("aria-pressed", "false");
   },
 );
 
@@ -380,11 +446,11 @@ it("keeps a taller validation row in place during a small off-center drag", () =
       new DOMRect(0, i === 0 ? 0 : 100 + (i - 1) * 60, 600, i === 0 ? 100 : 60),
     );
   });
-  const handle = screen.getByRole("button", { name: "Reorder Todo" });
+  const handle = screen.getByRole("button", { name: "Reorder Decision" });
   pointer(handle, "pointerdown", 20, 40);
   pointer(handle, "pointermove", 20, 50);
   pointer(handle, "pointerup", 20, 50);
-  expect(order()[0]).toBe("Todo");
+  expect(order()[0]).toBe("Decision");
 });
 
 it("displays Question while preserving its canonical saved definition", async () => {

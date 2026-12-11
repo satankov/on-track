@@ -1,5 +1,6 @@
 import type { AccentStyle } from "./project-accent.js";
 import type { ProjectLabelRow } from "./project-labels.js";
+import type { TaskStatus } from "../../domain/task-status.js";
 import type Database from "better-sqlite3";
 
 export interface ImportedProject {
@@ -21,6 +22,7 @@ export interface ImportedNote {
   body: string;
   sender: string | null;
   created_at: number;
+  task_status: TaskStatus | null;
 }
 export interface ImportedAttachment {
   id: string;
@@ -75,7 +77,7 @@ export function readImportedRecords(
       .all() as ImportedProject[],
     notes: source
       .prepare(
-        "SELECT id,chat_id,body,sender,created_at FROM notes ORDER BY id",
+        "SELECT id,chat_id,body,sender,created_at,task_status FROM notes ORDER BY id",
       )
       .all() as ImportedNote[],
     drafts: source
@@ -114,7 +116,7 @@ export function insertImportedRecords(
     "INSERT INTO chats (id,title,accent,accent_style,created_at,updated_at,pinned_at,archived_at,manual_alert,collapse_long_messages,project_id) VALUES (@id,@title,@accent,@accent_style,@created_at,@updated_at,@pinned_at,@archived_at,@manual_alert,@collapse_long_messages,@project_id)",
   );
   const note = database.prepare(
-    "INSERT INTO notes (id,chat_id,body,sender,created_at) VALUES (@id,@chat_id,@body,@sender,@created_at)",
+    "INSERT INTO notes (id,chat_id,body,sender,created_at,task_status) VALUES (@id,@chat_id,@body,@sender,@created_at,@task_status)",
   );
   const draft = database.prepare(
     "INSERT INTO conversation_drafts(chat_id,revision,body,sender,timestamp,sender_open,timestamp_open) VALUES (@chat_id,@revision,@body,@sender,@timestamp,@sender_open,@timestamp_open)",

@@ -87,6 +87,133 @@ describe("local project-chat API", () => {
     rmSync(directory, { recursive: true, force: true });
   });
 
+  it("writes one scoped task status, acknowledges retries and rejects stale or invalid writes", async () => {
+    const chat = (
+      await app.inject({
+        method: "POST",
+        url: "/api/chats",
+        payload: { title: "Work", accent: "ocean" },
+      })
+    ).json();
+    const original = noteForm({ sender: "Maya", createdAt: 42 });
+    original.append("files", new File(["map"], "map.txt"));
+    const note = (
+      await app.inject({
+        method: "POST",
+        url: `/api/chats/${chat.id}/notes`,
+        payload: original,
+      })
+    ).json();
+    const route = `/api/chats/${chat.id}/notes/${note.id}`;
+    const set = (expected: string | null, status: string | null) =>
+      app.inject({
+        method: "PUT",
+        url: route + "/task-status",
+        payload: { expected, status },
+      });
+    const read = async () =>
+      (await app.inject({ url: "/api/chats/" + chat.id })).json().notes[0];
+    expect((await set(null, "in_progress")).json()).toEqual({
+      taskStatus: "in_progress",
+    });
+    expect(note.taskStatus).toBeNull();
+    await app.inject({ method: "PUT", url: route + "/labels/pin" });
+    expect(await read()).toMatchObject({
+      taskStatus: "in_progress",
+      labels: ["pin", "todo"],
+      sender: "Maya",
+      createdAt: 42,
+      attachments: [{ id: note.attachments[0].id }],
+    });
+    expect((await set(null, "in_progress")).statusCode).toBe(200);
+    const conflict = await set(null, "done");
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toMatchObject({
+      code: "task_status_conflict",
+      taskStatus: "in_progress",
+    });
+    for (const payload of [
+      { expected: null, status: "open" },
+      { status: "done" },
+      { expected: "in_progress" },
+      { expected: "in_progress", status: "done", chatId: chat.id },
+    ]) {
+      expect(
+        (
+          await app.inject({
+            method: "PUT",
+            url: route + "/task-status",
+            payload,
+          })
+        ).statusCode,
+      ).toBe(400);
+    }
+    const other = (
+      await app.inject({
+        method: "POST",
+        url: "/api/chats",
+        payload: { title: "Other project", accent: "iris" },
+      })
+    ).json();
+    expect(
+      (
+        await app.inject({
+          method: "PUT",
+          url: `/api/chats/${other.id}/notes/${note.id}/task-status`,
+          payload: { expected: "in_progress", status: "done" },
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect((await read()).taskStatus).toBe("in_progress");
+    expect((await set("in_progress", "done")).json()).toEqual({
+      taskStatus: "done",
+    });
+    expect((await set("done", null)).json()).toEqual({ taskStatus: null });
+    expect((await read()).labels).toEqual(["pin"]);
+  });
+
+  it("allows finishing disabled tasks and prevents a legacy Todo toggle from erasing a progressed task", async () => {
+    const chat = (
+      await app.inject({
+        method: "POST",
+        url: "/api/chats",
+        payload: { title: "Work", accent: "ocean" },
+      })
+    ).json();
+    const note = (
+      await app.inject({
+        method: "POST",
+        url: `/api/chats/${chat.id}/notes`,
+        payload: noteForm({ body: "Prepare" }),
+      })
+    ).json();
+    const route = `/api/chats/${chat.id}/notes/${note.id}`;
+    const old = (method: "PUT" | "DELETE") =>
+      app.inject({ method, url: route + "/labels/todo" });
+    const set = (expected: string | null, status: string | null) =>
+      app.inject({
+        method: "PUT",
+        url: route + "/task-status",
+        payload: { expected, status },
+      });
+    expect((await old("PUT")).json()).toEqual(["todo"]);
+    expect((await set("todo", "in_progress")).statusCode).toBe(200);
+    await app.inject({
+      method: "PATCH",
+      url: "/api/chats/" + chat.id,
+      payload: { enabledLabels: [] },
+    });
+    expect((await old("PUT")).json()).toEqual(["todo"]);
+    expect((await old("DELETE")).statusCode).toBe(409);
+    expect((await set("in_progress", "done")).statusCode).toBe(200);
+    expect((await old("DELETE")).statusCode).toBe(409);
+    expect((await set("done", "todo")).statusCode).toBe(200);
+    expect((await old("DELETE")).json()).toEqual([]);
+    expect((await old("DELETE")).json()).toEqual([]);
+    expect((await set(null, "done")).statusCode).toBe(400);
+    expect((await old("PUT")).statusCode).toBe(400);
+  });
+
   it("rejects a stale conditional note body and retains metadata and files", async () => {
     const chat = (
       await app.inject({
@@ -160,6 +287,13 @@ describe("local project-chat API", () => {
       ).json().id as string;
     const first = await add("First");
     const second = await add("Second");
+    const changeStatus = (expected: string | null, status: string) =>
+      app.inject({
+        method: "PUT",
+        url: `/api/chats/${source}/notes/${first}/task-status`,
+        payload: { expected, status },
+      });
+    expect((await changeStatus(null, "in_progress")).statusCode).toBe(200);
     await app.inject({
       method: "PUT",
       url: `/api/chats/${source}/notes/${first}/labels/pin`,
@@ -181,15 +315,31 @@ describe("local project-chat API", () => {
     ).toBe(204);
     const copies = await notes(target);
     expect(copies).toMatchObject([
-      { body: "First", createdAt: 420, sender: "Maya", labels: ["pin"] },
-      { body: "Second", createdAt: 420, sender: "Maya", labels: [] },
+      {
+        body: "First",
+        createdAt: 420,
+        sender: "Maya",
+        labels: ["pin", "todo"],
+        taskStatus: "in_progress",
+      },
+      {
+        body: "Second",
+        createdAt: 420,
+        sender: "Maya",
+        labels: [],
+        taskStatus: null,
+      },
     ]);
     expect(copies.map((n) => n.id)).not.toContain(first);
     expect(await notes(source)).toHaveLength(2);
+    expect((await changeStatus("in_progress", "done")).statusCode).toBe(200);
     expect(
       (await batch(source, { action: "move", ...transfer })).statusCode,
     ).toBe(204);
     expect(await notes(source)).toHaveLength(0);
+    expect((await notes(target)).find((n) => n.id === first)).toMatchObject({
+      taskStatus: "done",
+    });
     expect((await notes(target)).map((n) => n.id)).toEqual(
       expect.arrayContaining([first, second]),
     );

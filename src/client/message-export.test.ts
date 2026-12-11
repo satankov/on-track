@@ -112,6 +112,31 @@ describe("readable selected-message exports", () => {
       "Maya · Question · Finance",
     );
   });
+  it("exports the current status once and preserves independent custom labels", () => {
+    const definitions = defaultProjectLabels();
+    const item = {
+      id: "n",
+      chatId: "c",
+      body: "Lift",
+      sender: null,
+      createdAt: 1,
+      taskStatus: "in_progress" as const,
+      labels: ["todo" as const, "decision" as const],
+    };
+    const source = selectedMessageSource(
+      ["Move"],
+      [item, { ...item, id: "old", taskStatus: undefined }],
+      new Set(["n", "old"]),
+      definitions,
+    );
+    expect(source.messages.map((message) => message.labels)).toEqual([
+      ["In progress", "Decision"],
+      ["To do", "Decision"],
+    ]);
+    expect(
+      render(source.messages, "txt", source.titles, false).text,
+    ).not.toContain("In progress");
+  });
   it("resolves references and footnotes independently and closes open blocks", () => {
     const messages = ["first", "second"].map((n) =>
       note(

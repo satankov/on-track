@@ -117,8 +117,16 @@ export function createV010Database(
   }
 }
 
-/** Only columns present in the release, so added schema-9 columns cannot mask loss. */
+/** Compare released fields, including Todo's logical assignment after its storage migration. */
 export function readV010Rows(sqlite: Database.Database) {
+  const hasTaskStatus = sqlite
+    .prepare(
+      "SELECT 1 FROM pragma_table_info('notes') WHERE name='task_status'",
+    )
+    .get();
+  const legacyTaskLabels = hasTaskStatus
+    ? "UNION ALL SELECT id AS note_id, 'todo' AS label FROM notes WHERE task_status IS NOT NULL"
+    : "";
   return {
     chats: sqlite
       .prepare(
@@ -126,14 +134,20 @@ export function readV010Rows(sqlite: Database.Database) {
       collapse_long_messages,archived_at FROM chats ORDER BY id`,
       )
       .all(),
-    notes: sqlite.prepare("SELECT * FROM notes ORDER BY id").all(),
+    notes: sqlite
+      .prepare(
+        "SELECT id,chat_id,body,sender,created_at FROM notes ORDER BY id",
+      )
+      .all(),
     attachments: sqlite
       .prepare(
         `SELECT id, note_id, filename, media_type, storage_path, byte_size, modified_at, created_at FROM note_attachments ORDER BY id`,
       )
       .all(),
     labels: sqlite
-      .prepare("SELECT note_id,label FROM note_labels ORDER BY note_id,label")
+      .prepare(
+        `SELECT note_id,label FROM note_labels ${legacyTaskLabels} ORDER BY note_id,label`,
+      )
       .all(),
   };
 }

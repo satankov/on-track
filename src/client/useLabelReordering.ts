@@ -7,7 +7,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
-import { isEmptyLabelDraft, type LabelDraft } from "./label-drafts.js";
+import type { LabelDraft } from "./label-drafts.js";
 
 interface Drag {
   element: HTMLButtonElement;
@@ -69,17 +69,14 @@ export function useLabelReordering(
   }
   function move(key: string, destination: number) {
     const from = labels.findIndex((label) => label.key === key);
-    let last = labels.length - 1;
-    while (last >= 2 && isEmptyLabelDraft(labels[last]!)) last--;
-    const to = Math.max(2, Math.min(last, destination));
-    if (disabled || from < 2 || isEmptyLabelDraft(labels[from]!) || from === to)
-      return;
+    const to = Math.max(0, Math.min(labels.length - 1, destination));
+    if (disabled || from < 0 || from === to) return;
     const next = [...labels];
     const [label] = next.splice(from, 1);
     next.splice(to, 0, label!);
     onChange(next);
     setStatus(
-      `${labelDisplayName(label!) || "New label"} moved to position ${to - 1}.`,
+      `${labelDisplayName(label!) || "New label"} moved to position ${to + 1}.`,
     );
     focusHandle(key);
   }
@@ -111,7 +108,12 @@ export function useLabelReordering(
     const height = source?.height ?? 0;
     const center = pointer.y - pointer.grabOffset + height / 2;
     let target: string | undefined;
-    if (pointer.x >= bounds.left && pointer.x <= bounds.right) {
+    if (
+      pointer.x >= bounds.left &&
+      pointer.x <= bounds.right &&
+      pointer.y >= bounds.top &&
+      pointer.y <= bounds.bottom
+    ) {
       let distance = Infinity;
       for (const row of rows) {
         const rect = row.getBoundingClientRect();
@@ -234,7 +236,7 @@ export function useLabelReordering(
     const destinations: Record<string, number> = {
       ArrowUp: index - 1,
       ArrowDown: index + 1,
-      Home: 2,
+      Home: 0,
       End: labels.length - 1,
     };
     if (event.key === "Escape") {

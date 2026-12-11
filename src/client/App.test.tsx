@@ -23,7 +23,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getExample, listExamples } from "../server/examples/catalog.js";
 import { App } from "./App.js";
-import type { ApiClient } from "./api.js";
+import {
+  NoteBodyConflictError,
+  TaskStatusConflictError,
+  type ApiClient,
+} from "./api.js";
 import { useMessageSelection } from "./useMessageSelection.js";
 
 function deferred<T>() {
@@ -137,6 +141,7 @@ function createApi(overrides: Partial<ApiClient> = {}): ApiClient {
     deleteNote: vi.fn(),
     batchNotes: vi.fn(),
     setNoteLabel: vi.fn(),
+    setTaskStatus: vi.fn(),
     openAttachment: vi.fn(),
     revealAttachment: vi.fn(),
     exportDatabase: vi.fn(),
@@ -1239,7 +1244,10 @@ describe("personal project chat workspace", () => {
     expect(
       await screen.findByRole("heading", { name: project.title }),
     ).toBeVisible();
-    expect(api.copyExample).toHaveBeenCalledExactlyOnceWith("weekend-trip", 3);
+    expect(api.copyExample).toHaveBeenCalledExactlyOnceWith(
+      "weekend-trip",
+      example.revision,
+    );
     expect(screen.queryByText(/Read-only example/)).not.toBeInTheDocument();
     await user.click(
       screen.getAllByRole("button", { name: "More message actions" })[0],
@@ -2105,8 +2113,8 @@ describe("personal project chat workspace", () => {
       screen.getByRole("navigation", { name: "History filters" }),
     ).getAllByRole("button");
     expect(
-      filters.slice(0, 3).map((button) => button.getAttribute("aria-label")),
-    ).toEqual(["All 4", "Files 0", "Links 2"]);
+      filters.slice(0, 4).map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["All 4", "Tasks, 0", "Files 0", "Links 2"]);
     await user.click(screen.getByRole("button", { name: "Links 2" }));
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(screen.queryByText("No link")).toBeNull();
@@ -2181,14 +2189,22 @@ describe("personal project chat workspace", () => {
       accent: "ocean" as const,
       createdAt: 1,
       updatedAt: 1,
-      labelDefinitions: defaultProjectLabels(),
+      labelDefinitions: defaultProjectLabels(["decision", "todo"]),
       notes: [
         {
           id: "n",
           chatId: "disabled",
           body: "https://example.com",
           createdAt: 1,
-          labels: ["todo" as const],
+          labels: ["decision" as const],
+          taskStatus: "done",
+        },
+        {
+          id: "n2",
+          chatId: "disabled",
+          body: "https://example.org",
+          createdAt: 2,
+          labels: [],
         },
       ],
     };
@@ -2200,10 +2216,15 @@ describe("personal project chat workspace", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Open Disabled" }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Links 1" }));
-    fireEvent.click(screen.getByRole("button", { name: "Todo 1" }), {
+    fireEvent.click(await screen.findByRole("button", { name: "Links 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Decision 1" }), {
       ctrlKey: true,
     });
+    fireEvent.click(screen.getByRole("button", { name: "Tasks, 1" }), {
+      ctrlKey: true,
+    });
+    act(() => screen.getByRole("button", { name: "Done" }).focus());
+    expect(screen.getAllByRole("article")).toHaveLength(1);
     api.getChat = vi.fn().mockResolvedValue({
       ...chat,
       labelDefinitions: defaultProjectLabels([]),
@@ -2211,12 +2232,267 @@ describe("personal project chat workspace", () => {
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(screen.queryByRole("button", { name: "Todo 1" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Links 1" })).toHaveAttribute(
+    expect(screen.queryByRole("button", { name: "Decision 1" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Tasks,/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Links 2" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "All 2" })).toHaveFocus();
+  });
+
+  it("clears a disabled task filter when a conflicting message edit reloads the conversation", async () => {
+    const user = userEvent.setup();
+    const chat = {
+      id: "agenda",
+      title: "Agenda",
+      accent: "ocean",
+      createdAt: 1,
+      updatedAt: 2,
+      notes: [
+        {
+          id: "task",
+          chatId: "agenda",
+          body: "- [ ] Call supplier",
+          createdAt: 1,
+          labels: [],
+          taskStatus: "todo",
+        },
+        {
+          id: "ordinary",
+          chatId: "agenda",
+          body: "Meeting notes",
+          createdAt: 2,
+          labels: [],
+        },
+      ],
+    };
+    const api = createApi({
+      listChats: vi.fn().mockResolvedValue([chat]),
+      getChat: vi.fn().mockResolvedValue(chat),
+      updateNote: vi
+        .fn()
+        .mockRejectedValue(
+          new NoteBodyConflictError("Message changed in another window."),
+        ),
+    });
+    render(<App api={api} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Open Agenda" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Tasks, 1" }));
+    expect(screen.queryByText("Meeting notes")).toBeNull();
+    api.getChat = vi.fn().mockResolvedValue({
+      ...chat,
+      labelDefinitions: defaultProjectLabels([]),
+    });
+    await user.click(screen.getByRole("checkbox", { name: "Call supplier" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /^Tasks,/ })).toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: "All 2" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("Meeting notes")).toBeVisible();
+  });
+
+  it("reconciles a stale task change and retries from the saved status without losing the draft or labels", async () => {
+    const user = userEvent.setup();
+    const chat = {
+      id: "shipping",
+      title: "Shipping",
+      accent: "ocean",
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const note = {
+      id: "call",
+      chatId: chat.id,
+      body: "Confirm the handover",
+      createdAt: 1,
+      labels: ["pin", "todo"],
+      taskStatus: "todo",
+    };
+    const write = deferred<{ taskStatus: "done" }>();
+    const api = createApi({
+      listChats: vi.fn().mockResolvedValue([chat]),
+      getChat: vi.fn().mockResolvedValue({ ...chat, notes: [note] }),
+      setTaskStatus: vi
+        .fn()
+        .mockReturnValueOnce(write.promise)
+        .mockResolvedValueOnce({ taskStatus: "done" }),
+    });
+    render(<App api={api} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Open Shipping" }),
+    );
+    const composer = screen.getByRole("textbox", { name: "Add a note" });
+    await user.type(composer, "Waiting for a reply");
+    const labels = screen.getByRole("list", { name: "Message labels" });
+    await user.click(
+      within(labels).getByRole("button", { name: "Change task status, To do" }),
+    );
+    const done = within(labels).getByRole("button", { name: "Done" });
+    fireEvent.click(done, { detail: 0 });
+    expect(api.setTaskStatus).toHaveBeenCalledWith("shipping", "call", {
+      expected: "todo",
+      status: "done",
+    });
+    expect(done).toHaveAttribute("aria-disabled", "true");
+    await act(async () =>
+      write.reject(
+        new TaskStatusConflictError(
+          "in_progress",
+          "Status changed in another tab.",
+        ),
+      ),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Current status is In progress.",
+    );
+    expect(
+      within(labels).getByRole("button", { name: "In progress" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(done, { detail: 0 });
+    expect(api.setTaskStatus).toHaveBeenLastCalledWith("shipping", "call", {
+      expected: "in_progress",
+      status: "done",
+    });
+    await waitFor(() => expect(done).toHaveAttribute("aria-pressed", "true"));
+    expect(within(labels).getByRole("listitem", { name: "Pin" })).toBeVisible();
+    expect(composer).toHaveValue("Waiting for a reply");
+  });
+
+  it.each(["refresh", "conflict"])(
+    "keeps the current status when a %s removes a task from the filtered conversation",
+    async (source) => {
+      const user = userEvent.setup();
+      const chat = {
+        id: "handover",
+        title: "Handover",
+        accent: "ocean",
+        createdAt: 1,
+        updatedAt: 1,
+      };
+      const note = {
+        id: "keys",
+        chatId: chat.id,
+        body: "Collect the keys",
+        createdAt: 1,
+        labels: ["pin"],
+        taskStatus: "todo",
+      };
+      const write = deferred<{ taskStatus: "done" }>();
+      const getChat = vi.fn().mockResolvedValue({ ...chat, notes: [note] });
+      const api = createApi({
+        listChats: vi.fn().mockResolvedValue([chat]),
+        getChat,
+        setTaskStatus: vi.fn().mockReturnValue(write.promise),
+      });
+      render(<App api={api} />);
+      await user.click(
+        await screen.findByRole("button", { name: "Open Handover" }),
+      );
+      fireEvent.focus(screen.getByRole("button", { name: "Tasks, 1" }));
+      fireEvent.click(
+        within(screen.getByRole("toolbar", { name: "Filter tasks" })).getByRole(
+          "button",
+          { name: "To do" },
+        ),
+      );
+      const labels = screen.getByRole("list", { name: "Message labels" });
+      fireEvent.focus(
+        within(labels).getByRole("button", {
+          name: "Change task status, To do",
+        }),
+      );
+      fireEvent.click(within(labels).getByRole("button", { name: "Done" }));
+      expect(api.setTaskStatus).toHaveBeenCalledOnce();
+      if (source === "refresh") {
+        getChat.mockResolvedValueOnce({
+          ...chat,
+          notes: [{ ...note, taskStatus: "in_progress" }],
+        });
+        await act(async () => {
+          window.dispatchEvent(new Event("focus"));
+        });
+        expect(screen.queryByText(note.body)).toBeNull();
+        await act(async () => write.resolve({ taskStatus: "done" }));
+      } else {
+        await act(async () =>
+          write.reject(new TaskStatusConflictError("in_progress")),
+        );
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+          "Current status is In progress.",
+        );
+      }
+      expect(screen.queryByText(note.body)).toBeNull();
+      await user.click(screen.getByRole("button", { name: "All 1" }));
+      expect(
+        screen.getByRole("button", { name: "Change task status, In progress" }),
+      ).toBeVisible();
+    },
+  );
+
+  it("keeps a newer task status when an earlier full message edit returns last", async () => {
+    const user = userEvent.setup();
+    const chat = {
+      id: "shipping",
+      title: "Shipping",
+      accent: "ocean",
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const note = {
+      id: "call",
+      chatId: chat.id,
+      body: "Confirm the handover",
+      sender: null,
+      createdAt: 1,
+      labels: ["pin"],
+      taskStatus: "in_progress",
+    };
+    const saved = deferred<typeof note>();
+    const api = createApi({
+      listChats: vi.fn().mockResolvedValue([chat]),
+      getChat: vi.fn().mockResolvedValue({ ...chat, notes: [note] }),
+      updateNote: vi.fn().mockReturnValue(saved.promise),
+      setTaskStatus: vi.fn().mockResolvedValue({ taskStatus: "done" }),
+    });
+    render(<App api={api} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Open Shipping" }),
+    );
+    await chooseMessageAction(user, "Edit message");
+    await user.type(
+      screen.getByRole("textbox", { name: "Edit message" }),
+      " today",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(api.updateNote).toHaveBeenCalled();
+    const labels = screen.getByRole("list", { name: "Message labels" });
+    fireEvent.focus(
+      within(labels).getByRole("button", {
+        name: "Change task status, In progress",
+      }),
+    );
+    fireEvent.click(within(labels).getByRole("button", { name: "Done" }), {
+      detail: 0,
+    });
+    await waitFor(() =>
+      expect(
+        within(labels).getByRole("button", { name: "Done" }),
+      ).toHaveAttribute("aria-pressed", "true"),
+    );
+    await act(async () =>
+      saved.resolve({ ...note, body: "Confirm the handover today" }),
+    );
+    expect(screen.getByText("Confirm the handover today")).toBeVisible();
+    expect(
+      within(labels).getByRole("button", { name: "Done" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("reorders and disables a saved custom label while discarding only an unsaved draft", async () => {
@@ -2256,7 +2532,7 @@ describe("personal project chat workspace", () => {
       within(screen.getByRole("group", { name: "Project labels" })).getByRole(
         "status",
       ),
-    ).toHaveTextContent("Review moved to position 5");
+    ).toHaveTextContent("Review moved to position 4");
     await user.keyboard("{ArrowDown}");
     await user.click(screen.getByRole("checkbox", { name: "Enable Review" }));
     await user.type(
@@ -3257,7 +3533,7 @@ describe("personal project chat workspace", () => {
     );
     await user.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByRole("group", { name: "Project labels" })).toBeVisible();
-    expect(screen.getByRole("checkbox", { name: "Todo" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Task status" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Milestone" })).toBeChecked();
     expect(screen.queryByRole("checkbox", { name: "Pin" })).toBeNull();
     expect(screen.queryByText(/Always available/i)).toBeNull();
@@ -3369,11 +3645,11 @@ describe("personal project chat workspace", () => {
         .map((button) => button.getAttribute("aria-label")),
     ).toEqual([
       "All 1",
+      "Tasks, 0",
       "Files 0",
       "Links 0",
       "Pin 0",
       "Attention 0",
-      "Todo 0",
       "Risk 1",
       "Milestone 0",
     ]);
@@ -3545,7 +3821,12 @@ describe("personal project chat workspace", () => {
     expect(attention.textContent).toBe("");
     expect(attention.querySelector(".attention-dot--today")).not.toBeNull();
 
-    for (const label of ["todo", "decision", "open-question"]) {
+    expect(
+      within(message).getByRole("button", {
+        name: "Change task status, To do",
+      }),
+    ).toBeVisible();
+    for (const label of ["decision", "open-question"]) {
       expect(
         message.querySelector(
           `.message-label[data-label="${label}"] .label-glyph svg`,
@@ -5061,7 +5342,14 @@ describe("personal project chat workspace", () => {
       mayaNames[1]?.getAttribute("data-sender-color"),
     );
 
-    await user.click(screen.getByRole("button", { name: "Todo 1" }));
+    await user.click(screen.getByRole("button", { name: "Tasks, 1" }));
+    fireEvent.click(
+      within(screen.getByRole("toolbar", { name: "Filter tasks" })).getByRole(
+        "button",
+        { name: "To do" },
+      ),
+      { detail: 0 },
+    );
     expect(screen.getByText("Participant update")).toBeVisible();
     expect(screen.queryByText("My update")).not.toBeInTheDocument();
     expect(
@@ -5252,11 +5540,11 @@ describe("personal project chat workspace", () => {
       fireEvent.click(
         within(futureMessage).getByRole("button", { name: "Change labels" }),
       );
-      const todo = within(futureMessage).getByRole("checkbox", {
-        name: "Todo",
+      const pin = within(futureMessage).getByRole("checkbox", {
+        name: "Pin",
       });
-      todo.focus();
-      expect(todo).toHaveFocus();
+      pin.focus();
+      expect(pin).toHaveFocus();
 
       act(() => vi.advanceTimersByTime(1_001));
 
@@ -5264,8 +5552,8 @@ describe("personal project chat workspace", () => {
         screen.queryByRole("separator", { name: "Future messages" }),
       ).toBeNull();
       expect(screen.getByText("Arrives shortly")).toBeVisible();
-      expect(todo).toBeVisible();
-      expect(todo).toHaveFocus();
+      expect(pin).toBeVisible();
+      expect(pin).toHaveFocus();
     } finally {
       vi.useRealTimers();
     }
@@ -6055,7 +6343,7 @@ describe("personal project chat workspace", () => {
     expect(screen.getByRole("heading", { name: "Beta" })).toBeVisible();
   });
 
-  it("commits a pending project update to the sidebar after navigation", async () => {
+  it("saves a project after navigation and reconciles its remembered filters when reopened", async () => {
     const user = userEvent.setup();
     const alpha = {
       id: "alpha",
@@ -6079,10 +6367,11 @@ describe("personal project chat workspace", () => {
       updatedAt: 1,
     };
     const updateRequest = deferred<typeof alpha>();
+    let storedAlpha = alpha;
     const api = createApi({
       listChats: vi.fn().mockResolvedValue([alpha, beta]),
       getChat: vi.fn(async (id: string) => ({
-        ...(id === "alpha" ? alpha : beta),
+        ...(id === "alpha" ? storedAlpha : beta),
         notes: [],
       })),
       updateChat: vi.fn(() => updateRequest.promise),
@@ -6090,26 +6379,43 @@ describe("personal project chat workspace", () => {
     render(<App api={api} />);
 
     await user.click(await screen.findByRole("button", { name: "Open Alpha" }));
+    await user.click(screen.getByRole("button", { name: "Tasks, 0" }));
     await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("checkbox", { name: "Task status" }));
     const input = screen.getByLabelText("Project name");
     await user.clear(input);
     await user.type(input, "Alpha updated");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     await user.click(screen.getByRole("button", { name: "Open Beta" }));
     expect(await screen.findByRole("heading", { name: "Beta" })).toBeVisible();
-
-    await act(async () =>
-      updateRequest.resolve({
-        ...alpha,
-        title: "Alpha updated",
-        updatedAt: 3,
-      }),
-    );
+    await user.click(screen.getByRole("button", { name: "Tasks, 0" }));
+    storedAlpha = {
+      ...alpha,
+      title: "Alpha updated",
+      enabledLabels: ["milestone"],
+      updatedAt: 3,
+    };
+    await act(async () => updateRequest.resolve(storedAlpha));
 
     expect(
       screen.getByRole("button", { name: "Open Alpha updated" }),
     ).toBeVisible();
     expect(screen.getByRole("heading", { name: "Beta" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Tasks, 0" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Open Alpha updated" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Alpha updated" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Tasks,/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "All 0" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("commits a pending note deletion to the sidebar after navigation", async () => {

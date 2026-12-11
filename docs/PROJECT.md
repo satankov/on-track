@@ -15,23 +15,22 @@ recovery parts of that promise.
 
 ## Current phase
 
-The v0.2.2 patch builds on v0.2.1 and corrects mobile navigation focus after
-project creation. threadstr runs locally under
+Version 0.3.0 adds desktop task status and a Tasks filter to conversations. threadstr runs locally under
 Apache License 2.0. Its database, attachments, and backups are unencrypted.
 Managed installations provide the `thr` CLI and the `ontrack` compatibility
 alias. The managed compatibility floor is `0.0.7`.
 
 ## Current objective
 
-Deliver the v0.2.2 focus correction while preserving the
-[v0.2.1 workspace controls](plans/0036-v0.2.1-workspace-controls.md).
+Track a message through To do, In progress and Done while reading its conversation.
+A single status shares the ordinary label line. The Tasks filter supports multiple statuses and works with Files, Links and descriptive labels. See the [desktop prototype and implementation plan](plans/0041-v0.3.0-message-task-status.md).
 Projects and subthreads gain an expandable shortcut strip and a persistent Alert.
 Messages use a Label and More toolbar and a workspace preference for time
 visibility. Schema 13 adds twelve project accent choices to the same persistence and backup
 flow. Messages can be selected together and copied, moved, deleted or [exported as Markdown or plain text](plans/0040-selected-message-export.md). Copy and
 Move retain every label, including custom names and symbols specific to the
 source conversation. Schema 14 preserves these on individual messages. Format 1
-supports legacy bundles from schemas 3–14. Schema 15 saves one outgoing draft
+supports legacy bundles from schemas 3–15. Schema 15 saves one outgoing draft
 per conversation, including its attached files and picker settings. Markdown task
 boxes can be checked in place, single newlines display as line breaks, and search
 briefly highlights the opened message. See [plan 0039](plans/0039-message-drafts-checklists-and-reading.md). The preceding release scope is in
@@ -246,9 +245,7 @@ the primary design target. Browser tests cover the mobile layout.
 - Filter the open project history to messages with attached files or automatically
   detected Markdown/GFM links. Returning to All restores the reading position;
   other filters open around their latest current and first future messages.
-- Apply permanent Pin and Attention labels plus project-enabled Todo, Decision,
-  Question, Risk, and Milestone labels to messages, then filter history by
-  active labels.
+- Assign one task status alongside Pin, Attention, Decision, Question, Risk, Milestone and custom labels. Filter by any selected status and all selected ordinary filters.
 - Scan project names and see whether an applied Attention label belongs to today
   or an earlier message directly from the sidebar. Current source removes
   last-message previews entirely; Attention still advances at future timestamps

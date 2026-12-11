@@ -17,23 +17,33 @@ function readAssignments(
   database: Database.Database,
   scope: "chat" | "note",
   id: string,
+  projectLegacyTodo: boolean,
 ): AssignedLabel[] {
   const column = scope === "chat" ? "n.chat_id" : "n.id";
+  // Legacy readers use the project catalog position for the Todo marker.
+  // Transfers read descriptive assignments only; task_status belongs to the note.
+  const legacyTodo = projectLegacyTodo
+    ? `UNION ALL
+       SELECT n.id, p.id, p.name, p.symbol, p.position, 0
+       FROM notes n JOIN project_labels p ON p.chat_id=n.chat_id AND p.id='todo'
+       WHERE ${column}=@id AND n.task_status IS NOT NULL`
+    : "";
   return database
     .prepare(
       `
     SELECT a.note_id, a.label, p.name, p.symbol, p.position, 0 AS snapshot
     FROM notes n JOIN note_labels a ON a.note_id=n.id
     JOIN project_labels p ON p.chat_id=a.chat_id AND p.id=a.label
-    WHERE ${column}=?
+    WHERE ${column}=@id
+    ${legacyTodo}
     UNION ALL
     SELECT s.note_id, s.label, s.name, s.symbol, s.position, 1 AS snapshot
     FROM notes n JOIN note_label_snapshots s ON s.note_id=n.id
-    WHERE ${column}=?
+    WHERE ${column}=@id
     ORDER BY note_id, snapshot, position, label
   `,
     )
-    .all(id, id) as AssignedLabel[];
+    .all({ id }) as AssignedLabel[];
 }
 
 export function readNoteLabelFields(
@@ -42,7 +52,7 @@ export function readNoteLabelFields(
   id: string,
 ) {
   const groups = new Map<string, Pick<Note, "labels" | "labelSnapshots">>();
-  for (const row of readAssignments(database, scope, id)) {
+  for (const row of readAssignments(database, scope, id, true)) {
     const fields = groups.get(row.note_id) ?? { labels: [] };
     fields.labels.push(row.label);
     if (row.snapshot) {
@@ -64,7 +74,7 @@ export function readTransferLabels(
   database: Database.Database,
   noteId: string,
 ) {
-  return readAssignments(database, "note", noteId);
+  return readAssignments(database, "note", noteId, false);
 }
 
 /** Called inside the batch transaction after the destination note exists. */

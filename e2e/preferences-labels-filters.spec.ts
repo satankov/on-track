@@ -206,7 +206,7 @@ test("creates five compact custom labels, combines filters and retains disabled 
   if (!isMobile) {
     await page.setViewportSize({ width: 1024, height: 600 });
     const first = page.getByRole("button", {
-      name: "Reorder Todo",
+      name: "Reorder Decision",
       exact: true,
     });
     await first.scrollIntoViewIfNeeded();
@@ -227,7 +227,7 @@ test("creates five compact custom labels, combines filters and retains disabled 
     await expect(first).toHaveAttribute("aria-pressed", "false");
     await expect(
       page.getByRole("button", { name: /^Reorder / }).first(),
-    ).toHaveAttribute("aria-label", "Reorder Todo");
+    ).toHaveAttribute("aria-label", "Reorder Decision");
     await page.setViewportSize({ width: 1440, height: 900 });
     await first.scrollIntoViewIfNeeded();
     const nearEdge = (await first.boundingBox())!;
@@ -243,7 +243,7 @@ test("creates five compact custom labels, combines filters and retains disabled 
     await page.mouse.up();
     await expect(
       page.getByRole("button", { name: /^Reorder / }).first(),
-    ).toHaveAttribute("aria-label", "Reorder Todo");
+    ).toHaveAttribute("aria-label", "Reorder Decision");
   }
   if (isMobile) {
     await reviewHandle.tap();

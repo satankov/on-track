@@ -1,8 +1,40 @@
 import { readFileSync } from "node:fs";
 import type Database from "better-sqlite3";
 
+/** Restore the shipped assignment table and its legacy marker for tracked messages. */
+export function rewindToSchema15(database: Database.Database): void {
+  const version = database
+    .prepare("SELECT schema_version FROM app_metadata")
+    .pluck()
+    .get();
+  if (version !== 16) return;
+  const createAssignments = readFileSync(
+    "drizzle/0009_custom_project_labels.sql",
+    "utf8",
+  )
+    .split("--> statement-breakpoint")
+    .find((statement) =>
+      statement.trim().startsWith("CREATE TABLE `__new_note_labels`"),
+    );
+  if (!createAssignments) throw new Error("Missing schema-9 assignment table.");
+  database.transaction(() => {
+    database.exec(createAssignments);
+    database.exec(`
+      INSERT INTO __new_note_labels(note_id,chat_id,label)
+        SELECT note_id,chat_id,label FROM note_labels
+        UNION ALL SELECT id,chat_id,'todo' FROM notes WHERE task_status IS NOT NULL;
+      DROP TABLE note_labels;
+      ALTER TABLE __new_note_labels RENAME TO note_labels;
+      ALTER TABLE notes DROP COLUMN task_status;
+      DELETE FROM __drizzle_migrations WHERE created_at > 1794910558350;
+      UPDATE app_metadata SET schema_version=15;
+    `);
+  })();
+}
+
 /** Restore the original attachment table when constructing a pre-draft fixture. */
 export function rewindToSchema14(database: Database.Database): void {
+  rewindToSchema15(database);
   const version = database
     .prepare("SELECT schema_version FROM app_metadata")
     .pluck()

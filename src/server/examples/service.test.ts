@@ -82,7 +82,7 @@ it("keeps committed rows and files even when preparing the response fails", asyn
   const response = await app.inject({
     method: "POST",
     url: "/api/examples/weekend-trip/copies",
-    payload: { revision: 3 },
+    payload: { revision: getExample("weekend-trip")!.revision },
   });
   expect(response.statusCode).toBe(201);
   expect(response.json()).toEqual({ id: expect.any(String) });
@@ -119,7 +119,7 @@ it("excludes copying while restore owns the maintenance gate", async () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/examples/weekend-trip/copies",
-      payload: { revision: 3 },
+      payload: { revision: getExample("weekend-trip")!.revision },
     });
     expect(response.statusCode).not.toBe(201);
   });

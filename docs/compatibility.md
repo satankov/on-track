@@ -1,7 +1,7 @@
 # threadstr compatibility identifiers
 
 Version 0.0.9 introduced **threadstr** and **thr** as the primary CLI command.
-The v0.2.2 patch retains v0.2.1's data and installation contracts. The repository and existing
+Version 0.3.0 adds schema 16 for message task status and preserves the installation and format-1 backup contracts. The repository and existing
 published releases retain their real names and URLs.
 
 ## Commands and installation
@@ -35,7 +35,7 @@ managed launcher path when needed.
 | Environment            | `ON_TRACK_DATA_DIR`, `ON_TRACK_PORT`, `ON_TRACK_INSTALL_ROOT`, `ON_TRACK_MANAGED_LAUNCH`, `ON_TRACK_NATIVE_FILE`, `ON_TRACK_PRIVATE_DIRECTORY`, `ONTRACK_BOOTSTRAP_*`, installer template tokens and archive-helper variables |
 | Database and ownership | `on-track.sqlite` and sidecars, `.on-track-owner.sqlite`, `.on-track-install-owner.sqlite`, `.on-track-instance.json`, existing update/restore journals, staging and checkpoint names                                         |
 | Managed state          | `install.json`, `active.json`, `shim-runtime.json`, `last-update.json`, authenticated control endpoints and protocol shapes                                                                                                   |
-| Backups                | `.on-track-backup`, MIME `application/vnd.on-track.backup+sqlite`, application ID `0x4f545242`, `_on_track_bundle*` tables, format 1/schema 15 and supported legacy schema 3–14 descriptors                                   |
+| Backups                | `.on-track-backup`, MIME `application/vnd.on-track.backup+sqlite`, application ID `0x4f545242`, `_on_track_bundle*` tables, format 1/schema 16 and supported legacy schema 3–15 descriptors                                   |
 | Browser preferences    | `on-track-theme`, `on-track-show-examples`, `on-track-collapsed-sections`: read once for migration to SQLite, then removed; no ongoing browser writes                                                                         |
 | Shell profiles         | Existing On Track marker delimiters, allowing reuse without duplicate PATH blocks                                                                                                                                             |
 | Distribution           | `satankov/on-track` URLs, `on-track-vX.Y.Z.zip`, installer/bootstrap/manifest filenames, protocol 1 and managed compatibility floor `0.0.7`                                                                                   |
@@ -46,8 +46,7 @@ data-path relocation. v0.2.0 separately migrates schema 9 to 11 for subthreads a
 retained source positions. v0.2.1 adds Alerts and timestamp preferences
 in schema 12, project accent finishes in schema 13, and message-owned custom labels
 for Copy and Move in schema 14. Schema 15 adds outgoing drafts and their managed files.
-v0.2.2 adds no migration. Versions before v0.2.1 refuse the schema-15 database. Back up
-before upgrading. Selecting a project for backup includes all its subthreads.
+Schema 16 moves built-in Todo assignments into the message task status. Earlier versions refuse the schema-16 database. Keep a pre-upgrade backup for running v0.2.2 again. Selecting a project for backup includes all its subthreads.
 Do not rename existing files, rewrite backup tables, or edit shipped migrations.
 Keeping ownership identities also prevents old and new launchers from opening
 the same data folder concurrently.

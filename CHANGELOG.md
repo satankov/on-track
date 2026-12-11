@@ -6,6 +6,17 @@ below `1.0.0`, releases may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+### Added
+
+- Messages can carry one task status. Choose **To do**, **In progress**, or **Done** in the label picker, then change or clear it from the icon at the start of the message’s labels.
+- Click the desktop **Tasks** filter below **All** to see every tracked message in a project conversation or subthread. Hover to choose specific statuses. Hold ⌘ on Mac or Ctrl on other desktops to select several statuses or combine them with labels, Files, and Links.
+
+### Data compatibility
+
+- Schema 16 converts existing built-in Todo assignments to **To do**. Message copies, moves and backups preserve the current status. Format-1 backups from schemas 3–15 can still be imported. Use a pre-upgrade backup to return to v0.2.2.
+
 ## [0.2.2] - 2026-11-18
 
 ### Fixed

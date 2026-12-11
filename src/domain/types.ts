@@ -1,3 +1,4 @@
+import type { TaskStatus } from "./task-status.js";
 import type { ProjectLabel } from "./labels.js";
 import type { Accent, ConfigurableLabel, Label } from "./validation.js";
 
@@ -44,6 +45,8 @@ export interface Note {
   sender: string | null;
   createdAt: number;
   labels: Label[];
+  /** Older clients and historical example records can omit this field. */
+  taskStatus?: TaskStatus | null;
   /** Message-owned custom labels retained when a destination has no exact definition. */
   labelSnapshots?: ProjectLabel[];
   attachments?: NoteAttachment[];

@@ -8,7 +8,7 @@ limits live here. For managed installation and CLI commands, use the
 [macOS](install/macos.md), [Linux](install/linux.md), and
 [Windows](install/windows.md).
 
-This guide describes the v0.2.2 workspace.
+This guide describes the v0.3.0 workspace.
 The primary command is `thr`; `ontrack` remains a compatibility alias.
 
 ## Try the Amsterdam example
@@ -68,8 +68,9 @@ keeping any custom data path unchanged. On PowerShell, use `npm.cmd` in place of
 - Attribute a message to a participant from the compact Sender row. Participant
   messages use neutral bubbles on the left with a stable colored sender name and
   retain the same labels, filters, files, and message actions as your own notes.
-- Apply permanent Pin and Attention labels plus project-enabled Todo, Decision,
-  Question, Risk, and Milestone labels, then filter history by label.
+- To track a message, open **Label** and choose **To do**, **In progress**, or **Done**. The three choices share their own row above the ordinary label checkboxes. The selected icon sits first beside the message’s labels in the project accent. Its circle is empty for To do, half filled for In progress, and filled with a check for Done. Point to the icon or focus it to change the status. Choose **×** to clear it. Existing Todo assignments become **To do**.
+- In **Edit**, the **Task status** checkbox sits above **Project labels**. Turn it off and save to hide the Tasks filter and stop new task assignments. Existing tasks stay editable. Any other filters you selected stay active. Each new subthread starts with the root project’s task setting and can change it independently.
+- Use Pin, Attention, Decision, Question, Risk, Milestone and custom labels to describe a message independently of its task status.
 - Expand and collapse long Markdown notes, with a persisted per-project default
   configured from Edit project.
 - Hover anywhere across a message row, including the empty space beside its
@@ -92,10 +93,7 @@ keeping any custom data path unchanged. On PowerShell, use `npm.cmd` in place of
 - Eligible JPEG and PNG attachments appear in the conversation. Select a
   preview to view the full picture.
 - Filter messages containing Markdown/GFM links with the automatic Links filter
-  after Files, without applying a label. Hold **⌘** on macOS or **Ctrl** on
-  Windows/Linux while clicking filters to combine them; messages must match
-  **every selected filter**. Touch taps toggle filters directly; keyboard users
-  can hold the modifier while pressing Enter/Space. **All** clears the selection.
+  after Files. Click **Tasks** below **All** to show every message with a task status. Hover over it or focus it to reveal the three choices to its right. Click a status to show it alone. Hold **⌘** on macOS or **Ctrl** on Windows/Linux to toggle additional choices. Selecting **To do** and **In progress** shows either status. Adding **Pin** keeps only pinned matches. Keyboard users can focus Tasks, move with the arrow keys and use the same modifier with Enter or Space. **All** clears the selection.
 - Export selected projects or all projects to one `.on-track-backup` bundle.
 - Preview backup projects, then import selected projects by merging independent
   copies or replacing the whole database.
@@ -223,10 +221,10 @@ Explicit project selections allow up to 10,000 projects and 1 MiB of options.
 A merge can grow the workspace beyond one bundle's limits; use selective export
 for smaller project sets.
 
-The v0.2.2 workspace uses schema 15 and backup format 1, unchanged from v0.2.1. It accepts current
-backups and migrates validated schema 3–14 bundles during import. Restoring a
+The v0.3.0 workspace uses schema 16 and backup format 1. It accepts current
+backups and migrates validated schema 3–15 bundles during import. Restoring a
 v0.0.3/schema-2 bundle is unsupported. Supported older databases migrate during
-startup. Versions before v0.2.1 cannot reopen a schema-15 database.
+startup. Returning to v0.2.2 requires a pre-upgrade backup.
 Export a backup before upgrading. You can isolate evaluation data
 with an absolute disposable path:
 

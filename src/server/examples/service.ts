@@ -1,4 +1,5 @@
 import { projectLabels, labelNameKey } from "../../domain/labels.js";
+import { taskStatusOf } from "../../domain/task-status.js";
 import { storedAccent } from "../db/project-accent.js";
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
@@ -59,6 +60,7 @@ export function copyExample(
       body: n.body,
       sender: n.sender,
       created_at: n.createdAt,
+      task_status: taskStatusOf(n),
     })),
     labelDefinitions: projectLabels(example).map((label) => ({
       chat_id: id,
@@ -71,11 +73,13 @@ export function copyExample(
       builtin: +label.builtin,
     })),
     noteLabels: example.notes.flatMap((n) =>
-      n.labels.map((label) => ({
-        note_id: noteIds.get(n.id)!,
-        chat_id: id,
-        label,
-      })),
+      n.labels
+        .filter((label) => label !== "todo")
+        .map((label) => ({
+          note_id: noteIds.get(n.id)!,
+          chat_id: id,
+          label,
+        })),
     ),
     drafts: [],
     attachments: [],

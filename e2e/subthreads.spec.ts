@@ -60,6 +60,77 @@ async function submitSubthread(page: Page, title: string) {
   await expect(page.locator(".chat-heading h1")).toContainText(title);
 }
 
+test("assigns and filters tasks independently in new and continued subthreads", async ({
+  page,
+  request,
+  localApp,
+}) => {
+  const root = await createProject(request, localApp.url, "Key handover");
+  await addNote(request, localApp.url, root.id, "Main conversation note");
+  await page.goto(localApp.url);
+  await page
+    .getByRole("button", { name: `Open ${root.title}`, exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "New subthread", exact: true })
+    .click();
+  await submitSubthread(page, "Building access");
+
+  const rows = page.locator(".message-row");
+  const tasks = page
+    .getByRole("navigation", { name: "History filters" })
+    .getByRole("button", { name: /^Tasks,/ });
+  const composer = page.getByRole("textbox", { name: "Add a note" });
+  for (const [body, status] of [
+    ["Arrange spare keys", "In progress"],
+    ["Deliver the keys", "Done"],
+  ] as const) {
+    await expect(tasks).toHaveAccessibleName("Tasks, 0");
+    for (const text of [body, "For reference only"]) {
+      await composer.fill(text);
+      await page.getByRole("button", { name: "Add note", exact: true }).click();
+      await expect(composer).toHaveValue("");
+    }
+    const task = rows.filter({ hasText: body });
+    await task.getByRole("button", { name: "Change labels" }).click();
+    await task
+      .getByRole("toolbar", { name: "Task status" })
+      .getByRole("button", { name: status, exact: true })
+      .click();
+    await expect(tasks).toHaveAccessibleName("Tasks, 1");
+    await tasks.click();
+    await expect(rows).toHaveCount(1);
+    await expect(task).toContainText(body);
+    if (status === "In progress") {
+      await task.getByRole("button", { name: "More message actions" }).click();
+      await task
+        .getByRole("menuitem", { name: "Continue in subthread" })
+        .click();
+      await submitSubthread(page, "Delivery");
+    }
+  }
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: "Task status", exact: true })
+    .uncheck();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(tasks).toHaveCount(0);
+  await expect(rows.filter({ hasText: "For reference only" })).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Open Building access", exact: true })
+    .click();
+  await expect(tasks).toHaveAccessibleName("Tasks, 1");
+  await expect(
+    rows
+      .filter({ hasText: "Arrange spare keys" })
+      .getByRole("button", { name: "Change task status, In progress" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(
+    page.getByRole("checkbox", { name: "Task status", exact: true }),
+  ).toBeChecked();
+});
+
 test("keeps child rows compact with expandable shortcuts and independent manual Alert", async ({
   page,
   request,

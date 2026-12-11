@@ -17,7 +17,10 @@ import { ManagedAttachmentStore } from "../attachments/managed-attachment-store.
 import { allocateImportedTitles } from "./project-import.js";
 import * as projectImport from "./project-import.js";
 import Database from "better-sqlite3";
-import { rewindToSchema14 } from "../../test/legacy-database.js";
+import {
+  rewindToSchema14,
+  rewindToSchema15,
+} from "../../test/legacy-database.js";
 import { createV010Backup, V010_FILE } from "../../test/released-v010.js";
 
 let directory: string;
@@ -100,7 +103,7 @@ function importForm(backup: Buffer, options: unknown) {
   return form;
 }
 
-it.each([14, 15])(
+it.each([14, 15, 16])(
   "rejects a stale first draft save after replacing with a schema-%i backup",
   async (version) => {
     const project = (
@@ -121,11 +124,12 @@ it.each([14, 15])(
     expect(backup.statusCode).toBe(200);
     const path = join(directory, "replacement.on-track-backup");
     writeFileSync(path, backup.rawPayload);
-    if (version === 14) {
+    if (version < 16) {
       const db = new Database(path);
       try {
-        rewindToSchema14(db);
-        db.exec("UPDATE _on_track_bundle SET schema_version=14");
+        if (version === 14) rewindToSchema14(db);
+        else rewindToSchema15(db);
+        db.prepare("UPDATE _on_track_bundle SET schema_version=?").run(version);
       } finally {
         db.close();
       }
@@ -250,6 +254,7 @@ it.each(["replace", "merge"] as const)(
         body: "Keep **Markdown**, sender and disabled labels",
         sender: "Alex",
         createdAt: 20,
+        taskStatus: "todo",
         labels: ["attention", "todo"],
       });
       expect(detail.notes[0].id === "release-note").toBe(mode === "replace");
@@ -266,7 +271,7 @@ it.each(["replace", "merge"] as const)(
       try {
         expect(
           db.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
-        ).toBe(15);
+        ).toBe(16);
         const paths = db
           .prepare("SELECT storage_path FROM note_attachments")
           .pluck()

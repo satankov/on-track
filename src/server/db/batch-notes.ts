@@ -59,8 +59,8 @@ export function copyNote(
   prepared: ReadonlyMap<string, PreparedAttachment>,
 ) {
   db.prepare(
-    `INSERT INTO notes (id, chat_id, body, sender, created_at)
-    SELECT ?, ?, body, sender, created_at FROM notes WHERE id = ?`,
+    `INSERT INTO notes (id, chat_id, body, sender, created_at, task_status)
+    SELECT ?, ?, body, sender, created_at, task_status FROM notes WHERE id = ?`,
   ).run(newNoteId, destination, sourceNoteId);
   applyTransferLabels(
     db,

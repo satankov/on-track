@@ -381,6 +381,39 @@ describe("browser API client", () => {
     });
   });
 
+  it("compares the saved task status and reports the current status on a conflict", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ taskStatus: "in_progress" }))
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            code: "task_status_conflict",
+            message: "Changed elsewhere",
+            taskStatus: "done",
+          },
+          { status: 409 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const change = {
+      expected: "todo" as const,
+      status: "in_progress" as const,
+    };
+    await expect(
+      apiClient.setTaskStatus("a/b", "c/d", change),
+    ).resolves.toEqual({ taskStatus: "in_progress" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/chats/a%2Fb/notes/c%2Fd/task-status",
+      expect.objectContaining({ method: "PUT", body: JSON.stringify(change) }),
+    );
+    await expect(
+      apiClient.setTaskStatus("a/b", "c/d", change),
+    ).rejects.toMatchObject({
+      taskStatus: "done",
+      message: "Changed elsewhere",
+    });
+  });
   it("applies and removes encoded message labels", async () => {
     const fetchMock = vi.fn().mockImplementation(() =>
       Promise.resolve(

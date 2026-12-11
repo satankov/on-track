@@ -16,6 +16,7 @@ import {
   InvalidLabelConfigurationError,
 } from "./project-labels.js";
 import type { LabelConfiguration, ProjectLabel } from "../../domain/labels.js";
+import type { TaskStatus, TaskStatusChange } from "../../domain/task-status.js";
 import { readNoteLabelFields } from "./message-label-transfer.js";
 import type Database from "better-sqlite3";
 
@@ -67,6 +68,7 @@ interface NoteRow {
   body: string;
   sender: string | null;
   created_at: number;
+  task_status: TaskStatus | null;
 }
 
 interface NoteAttachmentRow {
@@ -154,6 +156,7 @@ function toNote(
     body: row.body,
     sender: row.sender,
     createdAt: row.created_at,
+    taskStatus: row.task_status,
     ...labelFields,
     attachments,
   };
@@ -166,6 +169,14 @@ export class ArchivedProjectPinError extends Error {
 }
 
 export class NoteBodyConflictError extends Error {}
+
+export class TaskStatusConflictError extends Error {
+  constructor(readonly taskStatus: TaskStatus | null) {
+    super(
+      "This task changed in another window. Review its current status before choosing again.",
+    );
+  }
+}
 
 export class InvalidAttachmentSelectionError extends Error {
   constructor() {
@@ -781,6 +792,53 @@ export class SqliteChatRepository {
       .immediate();
   }
 
+  private storedTaskStatus(
+    chatId: string,
+    noteId: string,
+  ): TaskStatus | null | undefined {
+    return this.database
+      .prepare("SELECT task_status FROM notes WHERE id = ? AND chat_id = ?")
+      .pluck()
+      .get(noteId, chatId) as TaskStatus | null | undefined;
+  }
+
+  private labelEnabled(chatId: string, label: Label): boolean {
+    return Boolean(
+      this.database
+        .prepare(
+          "SELECT 1 FROM project_labels WHERE chat_id = ? AND id = ? AND enabled = 1",
+        )
+        .pluck()
+        .get(chatId, label),
+    );
+  }
+
+  /** The caller holds an immediate transaction from the scoped read through the write. */
+  private changeTaskStatus(
+    chatId: string,
+    noteId: string,
+    current: TaskStatus | null,
+    change: TaskStatusChange,
+  ) {
+    if (current === change.status) return { taskStatus: current };
+    if (current !== change.expected) throw new TaskStatusConflictError(current);
+    if (current === null && !this.labelEnabled(chatId, "todo")) return null;
+    this.database
+      .prepare("UPDATE notes SET task_status = ? WHERE id = ? AND chat_id = ?")
+      .run(change.status, noteId, chatId);
+    return { taskStatus: change.status };
+  }
+
+  setTaskStatus(chatId: string, noteId: string, change: TaskStatusChange) {
+    return this.database
+      .transaction(() => {
+        const current = this.storedTaskStatus(chatId, noteId);
+        if (current === undefined) return undefined;
+        return this.changeTaskStatus(chatId, noteId, current, change);
+      })
+      .immediate();
+  }
+
   setNoteLabel(
     chatId: string,
     noteId: string,
@@ -788,23 +846,17 @@ export class SqliteChatRepository {
     applied: boolean,
   ): Label[] | null | undefined {
     const change = this.database.transaction(() => {
-      const noteExists = this.database
-        .prepare("SELECT 1 FROM notes WHERE id = ? AND chat_id = ?")
-        .pluck()
-        .get(noteId, chatId);
-      if (!noteExists) return undefined;
-
-      if (applied) {
-        const enabled = this.database
-          .prepare(
-            "SELECT 1 FROM project_labels WHERE chat_id = ? AND id = ? AND enabled = 1",
-          )
-          .pluck()
-          .get(chatId, label);
-        if (!enabled) return null;
-      }
-
-      if (applied) {
+      const current = this.storedTaskStatus(chatId, noteId);
+      if (current === undefined) return undefined;
+      if (label === "todo") {
+        // A legacy add can acknowledge any task. A legacy remove knows only the To do state.
+        const change: TaskStatusChange = applied
+          ? { expected: null, status: current ?? "todo" }
+          : { expected: "todo", status: null };
+        if (!this.changeTaskStatus(chatId, noteId, current, change))
+          return null;
+      } else if (applied) {
+        if (!this.labelEnabled(chatId, label)) return null;
         this.database
           .prepare(
             "INSERT OR IGNORE INTO note_labels (note_id, chat_id, label) VALUES (?, ?, ?)",
@@ -825,7 +877,7 @@ export class SqliteChatRepository {
           ?.labels ?? []
       );
     });
-    return change();
+    return change.immediate();
   }
 
   private refreshChatActivity(chatId: string, fallbackNow?: number): void {

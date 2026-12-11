@@ -19,6 +19,13 @@ import { findProjectSearchResults } from "./project-search-results.js";
 import { labelDisplayName } from "./label-display.js";
 import { ProjectLabelContext } from "./label-context.js";
 import { ProjectLabelsEditor } from "./ProjectLabelsEditor.js";
+import { TaskStatusControl, TaskStatusFilter } from "./TaskStatusControl.js";
+import { TaskStatusGlyph } from "./TaskStatusGlyph.js";
+import {
+  TASK_STATUS_NAMES,
+  taskStatusOf,
+  type TaskStatus,
+} from "../domain/task-status.js";
 import {
   labelConfiguration,
   withLabelPlaceholder,
@@ -31,10 +38,15 @@ import {
 } from "../domain/labels.js";
 import {
   additiveModifier,
+  describeHistoryFilter,
   filterKey,
   isApplePlatform,
+  matchesHistoryFilter,
+  reconcileHistoryFilters,
   selectFilter,
+  selectedTaskStatuses,
   type FilterId,
+  type FilterAction,
   type HistoryFilter,
 } from "./history-filters.js";
 import { HighlightText } from "./HighlightText.js";
@@ -96,6 +108,7 @@ import {
   apiClient,
   attachmentPath,
   NoteBodyConflictError,
+  TaskStatusConflictError,
   type ApiClient,
 } from "./api.js";
 import {
@@ -1675,15 +1688,6 @@ function PinIcon() {
   );
 }
 
-function TodoIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <rect x="3" y="3" width="18" height="18" rx="4" />
-      <path d="m7.5 12 3 3 6-7" />
-    </svg>
-  );
-}
-
 function DecisionIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -1740,7 +1744,7 @@ function LabelGlyph({ label }: { label: Label }) {
     label === "pin" ? (
       <PinIcon />
     ) : label === "todo" ? (
-      <TodoIcon />
+      <TaskStatusGlyph name="todo" />
     ) : label === "decision" ? (
       <DecisionIcon />
     ) : (
@@ -1790,34 +1794,53 @@ function FolderIcon() {
   );
 }
 
-function MessageLabels({ labels }: { labels: Label[] }) {
+type StatusChangeHandler = (note: Note, status: TaskStatus | null) => void;
+
+function MessageLabels({
+  note,
+  onStatusChange,
+  busy,
+}: {
+  note: Note;
+  onStatusChange?: StatusChangeHandler;
+  busy: boolean;
+}) {
   const definitions = useContext(ProjectLabelContext);
-  if (labels.length === 0) return null;
+  const status = taskStatusOf(note);
+  const labels = definitions.filter(
+    (definition) =>
+      definition.id !== "todo" && note.labels?.includes(definition.id),
+  );
+  if (labels.length === 0 && !status) return null;
   return (
     <span className="message-labels" aria-label="Message labels" role="list">
-      {definitions
-        .filter((definition) => labels.includes(definition.id))
-        .map((definition) => {
-          const label = definition.id;
-          const iconOnly = ICON_ONLY_MESSAGE_LABELS.has(label);
-          return (
-            <span
-              className={`message-label ${iconOnly ? "message-label--icon-only" : ""}`}
-              data-label={label}
-              aria-label={iconOnly ? labelDisplayName(definition) : undefined}
-              title={iconOnly ? labelDisplayName(definition) : undefined}
-              role="listitem"
-              key={label}
-            >
-              <LabelGlyph label={label} />
-              {!iconOnly && (
-                <span className="message-label-name">
-                  {labelDisplayName(definition)}
-                </span>
-              )}
-            </span>
-          );
-        })}
+      <TaskStatusControl
+        placement="message"
+        status={status}
+        busy={busy}
+        onChange={onStatusChange && ((next) => onStatusChange(note, next))}
+      />
+      {labels.map((definition) => {
+        const label = definition.id;
+        const iconOnly = ICON_ONLY_MESSAGE_LABELS.has(label);
+        return (
+          <span
+            className={`message-label ${iconOnly ? "message-label--icon-only" : ""}`}
+            data-label={label}
+            aria-label={iconOnly ? labelDisplayName(definition) : undefined}
+            title={iconOnly ? labelDisplayName(definition) : undefined}
+            role="listitem"
+            key={label}
+          >
+            <LabelGlyph label={label} />
+            {!iconOnly && (
+              <span className="message-label-name">
+                {labelDisplayName(definition)}
+              </span>
+            )}
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -1826,10 +1849,14 @@ function MessageLabelPicker({
   note,
   enabledLabels,
   onToggle,
+  onStatusChange,
+  statusBusy,
 }: {
   note: Note;
   enabledLabels: ConfigurableLabel[];
   onToggle: (note: Note, label: Label, applied: boolean) => Promise<void>;
+  onStatusChange?: StatusChangeHandler;
+  statusBusy: boolean;
 }) {
   const definitions = useContext(ProjectLabelContext);
   const labelName = (id: Label) =>
@@ -1840,14 +1867,21 @@ function MessageLabelPicker({
   const [busyLabel, setBusyLabel] = useState<Label>();
   const [error, setError] = useState("");
   const appliedLabels = note.labels ?? [];
+  const status = taskStatusOf(note);
+  const canSetStatus = Boolean(
+    onStatusChange &&
+    (status ||
+      definitions.some((label) => label.id === "todo" && label.enabled)),
+  );
   const permanent = new Set<Label>(PERMANENT_LABELS);
   const availableLabels = definitions
     .map((label) => label.id)
     .filter(
       (label) =>
-        permanent.has(label) ||
-        enabledLabels.includes(label as ConfigurableLabel) ||
-        appliedLabels.includes(label),
+        label !== "todo" &&
+        (permanent.has(label) ||
+          enabledLabels.includes(label as ConfigurableLabel) ||
+          appliedLabels.includes(label)),
     );
 
   async function changeLabel(label: Label, applied: boolean) {
@@ -1862,6 +1896,31 @@ function MessageLabelPicker({
     }
   }
 
+  function labelChoice(label: Label) {
+    const applied = appliedLabels.includes(label);
+    const inactive =
+      !permanent.has(label) &&
+      !enabledLabels.includes(label as ConfigurableLabel);
+    return (
+      <label
+        className={`message-label-choice ${inactive ? "message-label-choice--inactive" : ""}`}
+        key={label}
+      >
+        <input
+          type="checkbox"
+          checked={applied}
+          disabled={busyLabel !== undefined || (inactive && !applied)}
+          onChange={(event) => void changeLabel(label, event.target.checked)}
+        />
+        <span>
+          <LabelGlyph label={label} />
+          {labelName(label)}
+          {inactive ? " (inactive)" : ""}
+        </span>
+      </label>
+    );
+  }
+
   return (
     <MessagePopover
       label="Change labels"
@@ -1871,34 +1930,18 @@ function MessageLabelPicker({
     >
       {() => (
         <>
-          <fieldset>
-            <legend>Message labels</legend>
-            {availableLabels.map((label) => {
-              const applied = appliedLabels.includes(label);
-              const inactive =
-                !permanent.has(label) &&
-                !enabledLabels.includes(label as ConfigurableLabel);
-              return (
-                <label
-                  className={`message-label-choice ${inactive ? "message-label-choice--inactive" : ""}`}
-                  key={label}
-                >
-                  <input
-                    type="checkbox"
-                    checked={applied}
-                    disabled={busyLabel !== undefined || (inactive && !applied)}
-                    onChange={(event) =>
-                      void changeLabel(label, event.target.checked)
-                    }
-                  />
-                  <span>
-                    <LabelGlyph label={label} />
-                    {labelName(label)}
-                    {inactive ? " (inactive)" : ""}
-                  </span>
-                </label>
-              );
-            })}
+          <fieldset aria-label="Message labels">
+            {canSetStatus && (
+              <div className="task-label-section">
+                <TaskStatusControl
+                  placement="panel"
+                  status={status}
+                  busy={statusBusy}
+                  onChange={(next) => onStatusChange?.(note, next)}
+                />
+              </div>
+            )}
+            {availableLabels.map(labelChoice)}
           </fieldset>
           {error && (
             <p className="message-label-error" role="alert">
@@ -2360,6 +2403,8 @@ function MessageGroups({
   onDeleteNote,
   onEditNote,
   onSetNoteLabel,
+  onStatusChange,
+  pendingStatuses,
   onTaskChange,
   onOpenInHistory,
   onContinue,
@@ -2399,6 +2444,8 @@ function MessageGroups({
   onDeleteNote: (note: Note) => void;
   onEditNote: (note: Note) => void;
   onSetNoteLabel: (note: Note, label: Label, applied: boolean) => Promise<void>;
+  onStatusChange?: StatusChangeHandler;
+  pendingStatuses: ReadonlySet<string>;
   onTaskChange?: (note: Note, body: string) => Promise<void>;
   onOpenInHistory?: (note: Note) => void;
 }) {
@@ -2601,7 +2648,13 @@ function MessageGroups({
                             collapseLongMessages={collapseLongMessages}
                           />
                           <footer className="message-footer">
-                            <MessageLabels labels={note.labels ?? []} />
+                            <MessageLabels
+                              note={note}
+                              busy={pendingStatuses.has(note.id)}
+                              onStatusChange={
+                                selected ? undefined : onStatusChange
+                              }
+                            />
                             <time
                               className="message-time"
                               dateTime={new Date(note.createdAt).toISOString()}
@@ -2619,6 +2672,8 @@ function MessageGroups({
                               note={note}
                               enabledLabels={enabledLabels}
                               onToggle={onSetNoteLabel}
+                              onStatusChange={onStatusChange}
+                              statusBusy={pendingStatuses.has(note.id)}
                             />
                             <MessageMoreActions
                               copied={copied}
@@ -2717,6 +2772,7 @@ function ChatWorkspace({
   onRemoveEditingAttachment,
   onRemovePendingFile,
   onSetNoteLabel,
+  onSetTaskStatus,
   onSubmit,
   onSenderOpenChange,
   onToggleTimestamp,
@@ -2778,6 +2834,7 @@ function ChatWorkspace({
   onRemoveEditingAttachment: (attachmentId: string) => void;
   onRemovePendingFile: (index: number) => void;
   onSetNoteLabel: (note: Note, label: Label, applied: boolean) => Promise<void>;
+  onSetTaskStatus?: (note: Note, status: TaskStatus | null) => Promise<void>;
   onSubmit: () => void;
   onSenderOpenChange: (open: boolean) => void;
   onToggleTimestamp: () => void;
@@ -2797,15 +2854,14 @@ function ChatWorkspace({
     navigator.platform || navigator.userAgent,
   );
   const filterHelpId = useId();
-  const filterName = (filter: FilterId) =>
-    filter === "attachments"
-      ? "Files"
-      : filter === "links"
-        ? "Links"
-        : labelName(filter.slice(6) as Label);
-  const filterDescription = historyFilter.length
-    ? historyFilter.map(filterName).join(" + ")
-    : "All messages";
+  const filterDescription = describeHistoryFilter(historyFilter, labelName);
+  const taskFilterRef = useRef<HTMLButtonElement>(null);
+  const editingStatusRow = useRef<HTMLElement | null>(null);
+  const taskWrites = useRef(new Set<string>());
+  const [pendingStatuses, setPendingStatuses] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [statusError, setStatusError] = useState("");
   const isSelected = (filter: FilterId | "all") =>
     filter === "all" ? !historyFilter.length : historyFilter.includes(filter);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -2938,19 +2994,31 @@ function ChatWorkspace({
   const attachmentCount = searchNotes.filter(hasAttachments).length;
   const enabledLabels = detail.enabledLabels ?? ["todo", "milestone"];
   const filterLabels = definitions
-    .filter((label) => label.enabled)
+    .filter((label) => label.enabled && label.id !== "todo")
     .map((label) => label.id);
+  const selectedStatuses = selectedTaskStatuses(historyFilter);
+  const taskCount = searchNotes.filter((note) => {
+    const status = taskStatusOf(note);
+    return (
+      status !== null &&
+      (!selectedStatuses.length || selectedStatuses.includes(status))
+    );
+  }).length;
+  const showTasks = definitions.some(
+    (label) => label.id === "todo" && label.enabled,
+  );
   const searchMatches = searchNotes.filter((note) =>
     matchesSearch(searchDocuments.get(note.id)!, searchQuery),
   );
   const visibleNotes = searchMatches
-    .filter((note) => {
-      return historyFilter.every((filter) => {
-        if (filter === "attachments") return hasAttachments(note);
-        if (filter === "links") return linkedNoteIds.has(note.id);
-        return (note.labels ?? []).includes(filter.slice(6) as Label);
-      });
-    })
+    .filter((note) =>
+      matchesHistoryFilter(
+        historyFilter,
+        note,
+        hasAttachments(note),
+        linkedNoteIds.has(note.id),
+      ),
+    )
     .sort(compareTimelinePosition);
   const projectResults = useMemo(
     () => findProjectSearchResults(projectConversations, searchQuery),
@@ -2958,6 +3026,40 @@ function ChatWorkspace({
   );
   const visibleIds = new Set(visibleNotes.map((note) => note.id));
   const workspaceRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const row = editingStatusRow.current;
+    if (!row) return;
+    if (!row.isConnected) {
+      if (document.activeElement === document.body)
+        taskFilterRef.current?.focus({ preventScroll: true });
+      editingStatusRow.current = null;
+    } else if (!taskWrites.current.has(row.dataset.noteId ?? "")) {
+      editingStatusRow.current = null;
+    }
+  });
+
+  async function changeTaskStatus(note: Note, status: TaskStatus | null) {
+    if (!onSetTaskStatus || taskWrites.current.has(note.id)) return;
+    const row = document.activeElement?.closest<HTMLElement>(
+      ".message-row[data-note-id]",
+    );
+    if (row?.dataset.noteId === note.id) editingStatusRow.current = row;
+    taskWrites.current.add(note.id);
+    setPendingStatuses(new Set(taskWrites.current));
+    setStatusError("");
+    try {
+      await onSetTaskStatus(note, status);
+    } catch (caught) {
+      setStatusError(
+        caught instanceof TaskStatusConflictError
+          ? `${caught.message} Current status is ${caught.taskStatus ? TASK_STATUS_NAMES[caught.taskStatus] : "No status"}.`
+          : errorMessage(caught, "The task status could not be changed."),
+      );
+    } finally {
+      taskWrites.current.delete(note.id);
+      setPendingStatuses(new Set(taskWrites.current));
+    }
+  }
   const batch = useMessageSelection(
     historyRef,
     workspaceRef,
@@ -3193,8 +3295,7 @@ function ChatWorkspace({
     // WebKit may expose a compatibility MouseEvent for a touch-generated click.
     const touch = event?.detail !== 0 && filterPointer.current === "touch";
     filterPointer.current = "";
-    const next = selectFilter(
-      historyFilter,
+    applyHistoryFilter(
       filter,
       Boolean(
         event &&
@@ -3204,6 +3305,10 @@ function ChatWorkspace({
             "touch"),
       ),
     );
+  }
+
+  function applyHistoryFilter(filter: FilterAction, multiple: boolean) {
+    const next = selectFilter(historyFilter, filter, multiple);
     if (filterKey(next) !== historyKey) batch.clearOnFilter();
     beforeFilterChange(filterKey(next));
     onHistoryFilterChange(next);
@@ -3434,7 +3539,7 @@ function ChatWorkspace({
             filterPointer.current = "";
           }}
         >
-          <div className="history-filter-inner">
+          <div className="history-filter-pinned">
             <button
               type="button"
               className={`history-filter-button ${isSelected("all") ? "history-filter-button--active" : ""}`}
@@ -3449,6 +3554,22 @@ function ChatWorkspace({
               <span className="history-filter-label">All</span>
               <span className="history-filter-count">{searchNotes.length}</span>
             </button>
+            {showTasks && (
+              <TaskStatusFilter
+                selected={selectedStatuses}
+                count={taskCount}
+                describedBy={filterHelpId}
+                triggerRef={taskFilterRef}
+                onSelect={(status, multiple) =>
+                  applyHistoryFilter(
+                    status === "tasks" ? "tasks" : `task:${status}`,
+                    multiple,
+                  )
+                }
+              />
+            )}
+          </div>
+          <div className="history-filter-inner">
             <button
               type="button"
               className={`history-filter-button ${isSelected("attachments") ? "history-filter-button--active" : ""}`}
@@ -3508,9 +3629,11 @@ function ChatWorkspace({
           <p id={filterHelpId} className="history-filter-help">
             <kbd>⌘/Ctrl</kbd> + multiple
             <span className="visually-hidden">
-              . Hold Command or Control while selecting filters, or tap to
-              toggle on touch screens. Messages must match every selected
-              filter.
+              . Hold Command on Mac or Control on other desktops to toggle
+              filters.{" "}
+              {showTasks
+                ? "Messages can match any selected task status and must match every other selected filter."
+                : "Messages must match every selected filter."}
             </span>
           </p>
         </nav>
@@ -3569,6 +3692,11 @@ function ChatWorkspace({
                 "Subthread from a deleted conversation"
               )}
             </div>
+          )}
+          {statusError && (
+            <p className="message-label-error" role="alert">
+              {statusError}
+            </p>
           )}
           {projectSearchActive && projectSearchLoading ? (
             <p className="thread-origin" role="status">
@@ -3688,6 +3816,8 @@ function ChatWorkspace({
               onDeleteNote={onDeleteNote}
               onEditNote={beginEditingNote}
               onSetNoteLabel={onSetNoteLabel}
+              onStatusChange={onSetTaskStatus ? changeTaskStatus : undefined}
+              pendingStatuses={pendingStatuses}
               onTaskChange={onTaskChange}
               onOpenInHistory={searchQuery.key ? openInHistory : undefined}
             />
@@ -4365,6 +4495,19 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     activeId.current = active?.id;
   }, [active?.id]);
 
+  const applyConversationRefresh = useCallback((detail: ChatDetail) => {
+    if (activeId.current === detail.id)
+      setHistoryFilter((current) => reconcileHistoryFilters(current, detail));
+    setWorkspace((current) =>
+      commitProjectUpdate(
+        current,
+        detail.id,
+        () => chatFromDetail(detail),
+        () => detail,
+      ),
+    );
+  }, []);
+
   useEffect(() => {
     let focusRequest = 0;
     const refreshActiveProject = () => {
@@ -4384,24 +4527,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
           ) {
             return;
           }
-          setHistoryFilter((current) =>
-            current.filter(
-              (filter) =>
-                filter === "attachments" ||
-                filter === "links" ||
-                projectLabels(detail).some(
-                  (label) => `label:${label.id}` === filter && label.enabled,
-                ),
-            ),
-          );
-          setWorkspace((current) =>
-            commitProjectUpdate(
-              current,
-              projectId,
-              () => chatFromDetail(detail),
-              () => detail,
-            ),
-          );
+          applyConversationRefresh(detail);
         })
         .catch(() => {
           // Focus refresh is best effort; explicit actions surface their errors.
@@ -4409,7 +4535,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     };
     window.addEventListener("focus", refreshActiveProject);
     return () => window.removeEventListener("focus", refreshActiveProject);
-  }, [api]);
+  }, [api, applyConversationRefresh]);
 
   useEffect(() => {
     let current = true;
@@ -4597,15 +4723,15 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       attachmentIds: editingAttachmentIds,
     });
   }
-  function restoreConversation(id: string) {
-    const saved = conversationSessions.current.get(id);
+  function restoreConversation(chat: Chat) {
+    const saved = conversationSessions.current.get(chat.id);
     setDraft(saved?.draft ?? "");
     setDraftSender(saved?.sender ?? "");
     setDraftTimestamp(saved?.timestamp ?? "");
     setComposerSenderOpen(saved?.senderOpen ?? false);
     setComposerTimestampOpen(saved?.timestampOpen ?? false);
     setPendingFiles(saved?.files ?? []);
-    setHistoryFilter(saved?.filter ?? []);
+    setHistoryFilter(reconcileHistoryFilters(saved?.filter ?? [], chat));
     setEditingNote(saved?.editing);
     setEditingAttachmentIds(saved?.attachmentIds ?? []);
   }
@@ -4663,7 +4789,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
           },
         };
       });
-      restoreConversation(id);
+      restoreConversation(detail);
       if (noteId || fallback) setHistoryFilter([]);
       focusMobileBackButton();
     } catch (caught) {
@@ -4729,7 +4855,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
         ]),
         active: { ...chat, notes: [] },
       }));
-      restoreConversation(chat.id);
+      restoreConversation(chat);
       setSubthreadSource(undefined);
     });
   }
@@ -4857,18 +4983,12 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       }
       return next;
     });
-    setHistoryFilter((current) =>
-      current.filter(
-        (filter) =>
-          filter === "attachments" ||
-          filter === "links" ||
-          PERMANENT_LABELS.includes(filter.slice(6) as never) ||
-          chat.enabledLabels.includes(filter.slice(6) as ConfigurableLabel),
-      ),
-    );
-    setDialog(undefined);
-    setMode("projects");
-    if (activeId.current === projectId) focusMobileBackButton();
+    if (activeId.current === projectId) {
+      setHistoryFilter((current) => reconcileHistoryFilters(current, chat));
+      setDialog(undefined);
+      setMode("projects");
+      focusMobileBackButton();
+    }
   }
 
   async function deleteChatUnlocked(projectId: string) {
@@ -5163,14 +5283,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
           selection === selectionRequest.current &&
           mutation === activeMutationGeneration.current
         ) {
-          setWorkspace((current) =>
-            commitProjectUpdate(
-              current,
-              projectId,
-              () => chatFromDetail(detail),
-              () => detail,
-            ),
-          );
+          applyConversationRefresh(detail);
         }
       }
       throw caught;
@@ -5207,7 +5320,15 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
         (detail) => {
           const notes = sortNotes(
             detail.notes.map((note) =>
-              note.id === updated.id ? updated : note,
+              note.id === updated.id
+                ? {
+                    ...note,
+                    body: updated.body,
+                    sender: updated.sender,
+                    createdAt: updated.createdAt,
+                    attachments: updated.attachments,
+                  }
+                : note,
             ),
           );
           return {
@@ -5339,6 +5460,39 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       refreshProjectSummaries();
     } finally {
       setSavingNote(false);
+    }
+  }
+
+  async function setNoteTaskStatus(note: Note, status: TaskStatus | null) {
+    const epoch = databaseEpoch.current;
+    const expected = taskStatusOf(note);
+    function commitStatus(taskStatus: TaskStatus | null) {
+      if (epoch !== databaseEpoch.current) return;
+      activeMutationGeneration.current += 1;
+      setWorkspace((current) => {
+        if (current.active?.id !== note.chatId) return current;
+        return {
+          ...current,
+          active: {
+            ...current.active,
+            notes: current.active.notes.map((item) =>
+              item.id === note.id && taskStatusOf(item) === expected
+                ? { ...item, taskStatus }
+                : item,
+            ),
+          },
+        };
+      });
+    }
+    try {
+      const result = await runNoteMutation(() =>
+        api.setTaskStatus(note.chatId, note.id, { expected, status }),
+      );
+      commitStatus(result.taskStatus);
+    } catch (caught) {
+      if (caught instanceof TaskStatusConflictError)
+        commitStatus(caught.taskStatus);
+      throw caught;
     }
   }
 
@@ -5812,6 +5966,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
                   })
           }
           onSetNoteLabel={setNoteLabel}
+          onSetTaskStatus={setNoteTaskStatus}
           onSubmit={appendNote}
           onSenderOpenChange={
             editingNote

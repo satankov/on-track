@@ -5,6 +5,7 @@ import {
   isBuiltinLabel,
 } from "../../domain/labels.js";
 import type { ProjectLabelRow } from "../db/project-labels.js";
+import { TASK_STATUSES } from "../../domain/task-status.js";
 import { readPreferences, writePreferences } from "../db/preferences.js";
 import {
   DEFAULT_PREFERENCES,
@@ -64,7 +65,7 @@ import {
 
 export const SQL_ON_TRACK_BACKUP_APPLICATION_ID = 0x4f545242;
 export const SQL_ON_TRACK_BACKUP_FORMAT_VERSION = 1;
-export const SQL_ON_TRACK_BACKUP_SCHEMA_VERSION = 15;
+export const SQL_ON_TRACK_BACKUP_SCHEMA_VERSION = 16;
 const LEGACY_SCHEMA_MIGRATIONS: Readonly<
   Record<number, { migrationAt: number; migrationCount: number }>
 > = {
@@ -73,6 +74,7 @@ const LEGACY_SCHEMA_MIGRATIONS: Readonly<
   5: { migrationAt: 1_788_523_044_823, migrationCount: 6 },
   12: { migrationAt: 1794839960460, migrationCount: 13 },
   14: { migrationAt: 1794908242511, migrationCount: 15 },
+  15: { migrationAt: 1794910558350, migrationCount: 16 },
   13: { migrationAt: 1794905488811, migrationCount: 14 },
   11: { migrationAt: 1793608243633, migrationCount: 12 },
   10: { migrationAt: 1793364000000, migrationCount: 11 },
@@ -292,7 +294,11 @@ export async function createSqliteBackupBundle(
     } else bundle.prepare("DELETE FROM workspace_preferences").run();
     pruneProjects(bundle, options.selection ?? "all");
     bundle.exec("VACUUM");
-    validateActiveDatabase(bundle, limits);
+    validateApplicationDatabase(
+      bundle,
+      limits,
+      SQL_ON_TRACK_BACKUP_SCHEMA_VERSION,
+    );
 
     const attachments = bundle
       .prepare(
@@ -409,7 +415,10 @@ export function validateSqliteBackupBundle(
       );
     }
     validateIntegrity(database);
-    const schemaVersion = requireSupportedBundleSchemaVersion(database);
+    const schemaVersion = requireSupportedSchemaVersion(
+      database,
+      "_on_track_bundle",
+    );
     validateExactSchema(database, bundleSchemaDescriptor(schemaVersion));
     validateSchemaVersion(database, schemaVersion);
     validateApplicationData(database, limits, schemaVersion);
@@ -797,6 +806,13 @@ export function readBackupProjects(
 export function validatePreparedSqliteBackupDatabase(
   databasePath: string,
 ): void {
+  validateRestoredDatabaseFile(databasePath, "prepared");
+}
+
+function validateRestoredDatabaseFile(
+  databasePath: string,
+  state: "prepared" | "committed",
+): void {
   validateSqliteFileEnvelope(
     databasePath,
     DEFAULT_SQLITE_BACKUP_BUNDLE_LIMITS.maximumBundleBytes,
@@ -806,13 +822,15 @@ export function validatePreparedSqliteBackupDatabase(
     if (database.pragma("application_id", { simple: true }) !== 0) {
       throw validationError("A prepared database retains the bundle identity.");
     }
-    validateIntegrity(database);
-    validateExactSchema(database, trustedActiveSchemaDescriptor());
-    validateSchemaVersion(database, SQL_ON_TRACK_BACKUP_SCHEMA_VERSION);
-    validateApplicationData(
+    // Recovery runs before openDatabase can upgrade a restore committed by an older release.
+    const version =
+      state === "committed"
+        ? requireSupportedSchemaVersion(database, "app_metadata")
+        : SQL_ON_TRACK_BACKUP_SCHEMA_VERSION;
+    validateApplicationDatabase(
       database,
       DEFAULT_SQLITE_BACKUP_BUNDLE_LIMITS,
-      SQL_ON_TRACK_BACKUP_SCHEMA_VERSION,
+      version,
     );
   } catch (error) {
     throw asValidationError(error);
@@ -894,7 +912,7 @@ export function validateRecoverableSqliteBackupDatabase(
   databasePath: string,
   dataDirectory: string,
 ): void {
-  validatePreparedSqliteBackupDatabase(databasePath);
+  validateRestoredDatabaseFile(databasePath, "committed");
   requireAbsolutePath(dataDirectory, "managed attachment data directory");
   const store = new ManagedAttachmentStore(dataDirectory);
   const database = openReadOnlyDatabase(databasePath);
@@ -920,14 +938,15 @@ export function validateRecoverableSqliteBackupDatabase(
   }
 }
 
-function validateActiveDatabase(
+function validateApplicationDatabase(
   database: Database.Database,
   limits: SqliteBackupBundleLimits,
+  schemaVersion: number,
 ): void {
   validateIntegrity(database);
-  validateExactSchema(database, trustedActiveSchemaDescriptor());
-  validateSchemaVersion(database, SQL_ON_TRACK_BACKUP_SCHEMA_VERSION);
-  validateApplicationData(database, limits, SQL_ON_TRACK_BACKUP_SCHEMA_VERSION);
+  validateExactSchema(database, trustedApplicationSchema(schemaVersion));
+  validateSchemaVersion(database, schemaVersion);
+  validateApplicationData(database, limits, schemaVersion);
 }
 
 function validateApplicationData(
@@ -1010,7 +1029,7 @@ function validateApplicationData(
 
   const notes = database
     .prepare(
-      `SELECT id, chat_id, body, created_at${schemaVersion >= 6 ? ", sender" : ""}
+      `SELECT id, chat_id, body, created_at${schemaVersion >= 6 ? ", sender" : ""}${schemaVersion >= 16 ? ", task_status" : ""}
        FROM notes`,
     )
     .all() as Array<{
@@ -1019,6 +1038,7 @@ function validateApplicationData(
     body: unknown;
     created_at: unknown;
     sender?: unknown;
+    task_status?: unknown;
   }>;
   const noteIdsWithAttachments = new Set(
     database
@@ -1054,6 +1074,13 @@ function validateApplicationData(
       throw validationError("Message sender metadata is invalid.");
     }
     requireNonnegativeSafeInteger(note.created_at, "message creation time");
+    if (
+      schemaVersion >= 16 &&
+      note.task_status !== null &&
+      !TASK_STATUSES.some((status) => status === note.task_status)
+    ) {
+      throw validationError("Message task status is invalid.");
+    }
   }
 
   const attachments = database
@@ -1109,6 +1136,14 @@ function validateApplicationData(
   else validateLabelData(database);
   if (schemaVersion >= 14) validateMessageLabelSnapshots(database);
   if (schemaVersion >= 15) validateConversationDrafts(database);
+  if (
+    schemaVersion >= 16 &&
+    database
+      .prepare("SELECT 1 FROM note_labels WHERE label='todo' LIMIT 1")
+      .get()
+  ) {
+    throw validationError("A task status is stored as a message label.");
+  }
 }
 
 function validateConversationDrafts(database: Database.Database): void {
@@ -1388,11 +1423,14 @@ function trustedLegacySchemaDescriptor(
   }
 }
 
+function trustedApplicationSchema(schemaVersion: number): SchemaDescriptor {
+  return schemaVersion === SQL_ON_TRACK_BACKUP_SCHEMA_VERSION
+    ? trustedActiveSchemaDescriptor()
+    : trustedLegacySchemaDescriptor(schemaVersion);
+}
+
 function bundleSchemaDescriptor(schemaVersion: number): SchemaDescriptor {
-  const active =
-    schemaVersion === SQL_ON_TRACK_BACKUP_SCHEMA_VERSION
-      ? trustedActiveSchemaDescriptor()
-      : trustedLegacySchemaDescriptor(schemaVersion);
+  const active = trustedApplicationSchema(schemaVersion);
   return {
     objects: [...active.objects, ...BUNDLE_SCHEMA_OBJECTS].sort(),
     columns: { ...active.columns, ...BUNDLE_TABLE_COLUMNS },
@@ -1413,25 +1451,44 @@ function bundleSchemaDescriptor(schemaVersion: number): SchemaDescriptor {
   };
 }
 
-function requireSupportedBundleSchemaVersion(
+function requireSupportedSchemaVersion(
   database: Database.Database,
+  table: "_on_track_bundle" | "app_metadata",
 ): number {
+  const unsupported =
+    table === "_on_track_bundle"
+      ? "The backup bundle version is unsupported."
+      : "The database schema version is unsupported.";
   let rows: Array<{ id: unknown; schema_version: unknown }>;
   try {
+    if (
+      database
+        .prepare(
+          "SELECT type FROM pragma_table_list WHERE schema='main' AND name=?",
+        )
+        .pluck()
+        .get(table) !== "table"
+    ) {
+      throw validationError(unsupported);
+    }
     rows = database
-      .prepare("SELECT id, schema_version FROM _on_track_bundle LIMIT 2")
+      .prepare(`SELECT id, schema_version FROM ${table} LIMIT 2`)
       .all() as Array<{ id: unknown; schema_version: unknown }>;
   } catch {
-    throw validationError("The backup bundle version is unsupported.");
+    throw validationError(unsupported);
   }
   if (rows.length !== 1 || rows[0].id !== 1) {
-    throw validationError("The backup manifest must contain exactly one row.");
+    throw validationError(
+      table === "_on_track_bundle"
+        ? "The backup manifest must contain exactly one row."
+        : unsupported,
+    );
   }
   if (
     typeof rows[0].schema_version !== "number" ||
     !SUPPORTED_SQL_ON_TRACK_BACKUP_SCHEMA_VERSIONS.has(rows[0].schema_version)
   ) {
-    throw validationError("The backup bundle version is unsupported.");
+    throw validationError(unsupported);
   }
   return rows[0].schema_version as number;
 }

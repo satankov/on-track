@@ -150,6 +150,8 @@ the requested adjustment is to the left margin.**
 
 ### Responsive rules
 
+Desktop browsers are the sole target for new UI, mockups and compatibility checks. Verify pointer and keyboard workflows on desktop. Mobile design, device emulation and phone screenshots require an explicit request for mobile work. The breakpoints below describe the shipped layout.
+
 - Above 760px keep the desktop sidebar/workspace model. At ≤960px message
   actions sit below the bubble. Devices with coarse pointers or no hover
   keep those actions visible below the bubble at every width.
@@ -160,7 +162,7 @@ the requested adjustment is to the left margin.**
   existing compact control rules, not a second mobile composition.
 - Chat has 600px container queries independent of viewport width; inspect these
   when changing search or examples. Home's 1100px breakpoint is Home-specific.
-- Verify 1440×900, 1024×768, 390×844 and 320px-wide reflow. At 200% zoom, wrap
+- Verify desktop layouts at 1440×900 and 1024×768. At 200% desktop browser zoom, wrap
   labels/help and keep actions reachable. Local tables/code may scroll; the
   document must not gain horizontal overflow.
 
@@ -264,13 +266,18 @@ introductory sentence explaining that this is the settings screen.
   at the top left. Save changes follows the last field at the bottom right.
 - Project accent: one wrapping swatch strip, native radios, visible check on
   selected swatch. Color names remain accessible, not printed beside every dot.
+- Task status has a fixed group above Project labels in both project and subthread
+  settings. Show the three named status glyphs at 18px on a single flat settings
+  row. Align its square checkbox and the Message display checkbox with the 44px
+  checkbox column in Project labels. Reserve the trailing delete-action column
+  in all three groups. The note below Task status explains what turning it off does.
 - Project labels: one column, icon then name then right-aligned square checkbox.
   On = filled square with check; off = empty outlined square. No iPhone switch.
   Optional rows use a quiet two-line drag handle in a 36px left column with a
   44px target. The entire row follows the pointer; neighbors shift to open its
   destination. Stable layout slots support hit testing and autoscroll. Use the
   dragged row's center, including its grab offset, and the final release coordinates
-  to choose the destination. Arrow keys and
+  to choose the destination. Releasing outside the list cancels the move. Arrow keys and
   Home/End reorder from the focused handle; selecting a handle and then another
   provides a tap alternative. Escape cancels. Keep touch scrolling on the rest
   of the row; only the handle has `touch-action:none`.
@@ -367,6 +374,8 @@ the empty selection. Mobile retains horizontal filters with the hint underneath.
 Touch taps toggle selections directly; mouse clicks use platform modifiers. Counts represent the
 whole project even when the selected filters intersect.
 
+When Task status is enabled for the active conversation, the desktop Tasks row sits directly below All while ordinary filters scroll. Disabling it hides the row and clears its status selections, including during project-wide search. It uses the native 42px filter row. Pointer or keyboard focus reveals three horizontal segments to its right at the same height and type size as the row. Clicking Tasks or pressing Enter/Space on it selects all three statuses. Arrow keys move into the segment choices. A plain status selection replaces the filter set. ⌘ on macOS or Ctrl on other desktops toggles individual statuses. Show every selected segment and count messages in any of those states before applying other filters.
+
 ### Message stream, composer, labels, attachments
 
 - In a message’s More menu, **Select messages** checks the invoking message and opens a selection bar
@@ -421,6 +430,8 @@ whole project even when the selected filters intersect.
   within its viewport height cap, accounting for the two-row filter area.
 - Label chips are borderless muted tonal pills; icon-only labels have transparent
   backgrounds. Reuse `LabelGlyph`, existing SVG icon components and catalog.
+- A task sits first on the existing label line in a 25 × 18px capsule. Its solid project action fill and on-action ink distinguish it from ordinary chips. All three glyphs share a 14px canvas, centered ring and rounded stroke. To do is an empty ring, In progress fills its left half, and Done fills the whole circle with a check cut out of the center. The inline track stays label-sized. Its selected segment slides over 130ms and moves immediately with reduced motion. The trailing × clears the state.
+- The label picker opens directly to a full-width horizontal status row. Its 34px height, 0.76rem type and 650 weight match an ordinary checkbox row. A subtle divider separates the selector from the single column of ordinary labels in their configured order. Keep the fieldset's name accessible. [Interactive desktop specimen](branding/threadstr/task-status/index.html)
 - Label popup: native checkbox choices, keyboard/Escape/focus behavior, automatic
   up/down placement within the viewport. Shadow separates the floating layer;
   do not add a bright keyline. In forced colors, restore a system-colored border.
@@ -503,8 +514,8 @@ Use long names and real-looking content; verify destructive controls separately.
 
 For CSS/UI changes run `npm run build`, `npm run typecheck`, `npm run lint`,
 `npm run format:check`, `git diff --check`, the focused component/behavior tests,
-and relevant Playwright journeys. `src/client/theme.test.ts` covers color/focus
-contracts. Render Light/Neutral/Dark, narrow/reflow views, forced colors, and
+and relevant desktop Playwright journeys. `src/client/theme.test.ts` covers color/focus
+contracts. Render Light/Neutral/Dark, desktop reflow, forced colors, and
 reduced motion where affected. Add behavior tests for new state/error handling;
 do not create tests that merely mirror each CSS literal. Check the full app,
 not only the cookbook. Report unverified states honestly.

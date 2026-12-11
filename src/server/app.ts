@@ -3,6 +3,7 @@ import { DraftConflictError, DraftFileSelectionError } from "./db/drafts.js";
 import {
   InvalidSubthreadError,
   NoteBodyConflictError,
+  TaskStatusConflictError,
 } from "./db/repository.js";
 import { BatchContentsChangedError } from "./db/batch-notes.js";
 import {
@@ -328,6 +329,12 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         message:
           "This message changed in another window. Review the latest message before trying again.",
       });
+    if (error instanceof TaskStatusConflictError)
+      return reply.code(409).send({
+        code: "task_status_conflict",
+        taskStatus: error.taskStatus,
+        message: error.message,
+      });
     if (error instanceof LabelConfigurationConflictError)
       return reply.code(409).send({
         code: "label_conflict",
@@ -536,6 +543,17 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       );
       return reply.code(204).send();
     },
+  );
+  app.put<{ Params: { id: string; noteId: string } }>(
+    "/api/chats/:id/notes/:noteId/task-status",
+    async (request) =>
+      maintenanceGate.runMutation(() =>
+        service.setTaskStatus(
+          request.params.id,
+          request.params.noteId,
+          request.body,
+        ),
+      ),
   );
   app.put<{ Params: { id: string; noteId: string; label: string } }>(
     "/api/chats/:id/notes/:noteId/labels/:label",

@@ -654,9 +654,7 @@ test("keeps labels visible and attachments full width in wide messages", async (
   }
   const popover = message.locator(".message-label-popover");
   await expect(popover).toBeVisible();
-  await message
-    .getByRole("checkbox", { name: "Todo" })
-    .scrollIntoViewIfNeeded();
+  await popover.getByRole("checkbox", { name: "Pin" }).scrollIntoViewIfNeeded();
 
   const readGeometry = () =>
     message.evaluate((element) => {
@@ -997,10 +995,15 @@ test("attributes participant messages with the compact desktop sender control", 
 
   const firstMaya = participantRows.filter({ hasText: "Maya's first update" });
   await firstMaya.getByRole("button", { name: "Change labels" }).click();
-  const todo = firstMaya.getByRole("checkbox", { name: "Todo" });
-  await todo.click();
-  await expect(todo).toBeChecked();
-  await page.getByRole("button", { name: "Todo 1" }).click();
+  await firstMaya
+    .getByRole("toolbar", { name: "Task status" })
+    .getByRole("button", { name: "To do", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Tasks, 1", exact: true }).hover();
+  await page
+    .getByRole("toolbar", { name: "Filter tasks" })
+    .getByRole("button", { name: "To do", exact: true })
+    .click();
   await expect(firstMaya).toBeVisible();
   await expect(
     page.locator(".message-list").getByText("Omar's update"),
@@ -1385,10 +1388,10 @@ test("shows future messages in a silent full-width fade", async ({
     hasText: "Already happened",
   });
   await pastMessage.getByRole("button", { name: "Change labels" }).click();
-  const todoCheckbox = pastMessage.getByRole("checkbox", { name: "Todo" });
-  await expect(todoCheckbox).toBeVisible();
-  await todoCheckbox.scrollIntoViewIfNeeded();
-  const popoverIsTopmost = await todoCheckbox.evaluate((checkbox) => {
+  const pinCheckbox = pastMessage.getByRole("checkbox", { name: "Pin" });
+  await expect(pinCheckbox).toBeVisible();
+  await pinCheckbox.scrollIntoViewIfNeeded();
+  const popoverIsTopmost = await pinCheckbox.evaluate((checkbox) => {
     const box = checkbox.getBoundingClientRect();
     const topmost = document.elementFromPoint(
       box.left + box.width / 2,
@@ -1399,8 +1402,8 @@ test("shows future messages in a silent full-width fade", async ({
     );
   });
   expect(popoverIsTopmost).toBe(true);
-  await todoCheckbox.click();
-  await expect(todoCheckbox).toBeChecked();
+  await pinCheckbox.click();
+  await expect(pinCheckbox).toBeChecked();
   await pastMessage.getByRole("button", { name: "Change labels" }).click();
 
   await page.emulateMedia({ forcedColors: "active" });
@@ -2066,7 +2069,7 @@ test("configures, applies, filters, and retains project message labels", async (
   await page.getByLabel("Add a note").fill("Escalate the rollout risk");
   await page.getByRole("button", { name: /Add note/ }).click();
 
-  await expect(page.getByRole("button", { name: "Todo 0" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tasks, 0" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Milestone 0" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Risk/ })).toHaveCount(0);
   const filesFilter = page.getByRole("button", { name: "Files 0" });

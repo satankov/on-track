@@ -113,6 +113,13 @@
       "when": 1794910558350,
       "tag": "0015_conversation_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796986625698,
+      "tag": "0016_message_task_status",
+      "breakpoints": true
     }
   ]
 }

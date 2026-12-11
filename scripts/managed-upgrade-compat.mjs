@@ -472,12 +472,23 @@ try {
     );
     const original = await inspect(oldSource, dbPath);
     assert.deepEqual(original.app_metadata, [{ id: 1, schema_version: 7 }]);
-    // Schema 15 adds draft ownership fields; existing attachments stay on notes.
+    const taskNoteIds = new Set(
+      original.note_labels
+        .filter((assignment) => assignment.label === "todo")
+        .map((assignment) => assignment.note_id),
+    );
     const migratedOriginal = {
       ...original,
       app_metadata: [
         { id: 1, schema_version: candidateDescription.schemaVersion },
       ],
+      notes: original.notes.map((note) => ({
+        ...note,
+        task_status: taskNoteIds.has(note.id) ? "todo" : null,
+      })),
+      note_labels: original.note_labels.filter(
+        (assignment) => assignment.label !== "todo",
+      ),
       note_attachments: original.note_attachments.map((attachment) => ({
         ...attachment,
         draft_chat_id: null,

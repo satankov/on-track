@@ -15,6 +15,7 @@ import type {
   StoredNoteAttachment,
 } from "../domain/types.js";
 import { z } from "zod";
+import { taskStatusChangeSchema } from "../domain/task-status.js";
 import type { Label } from "../domain/validation.js";
 import {
   MAX_ATTACHMENTS_PER_MESSAGE,
@@ -517,6 +518,14 @@ export class ChatService {
         "A file could not be copied. Check available space and file access, then try again.",
       );
     }
+  }
+
+  setTaskStatus(chatId: string, noteId: string, input: unknown) {
+    const change = taskStatusChangeSchema.parse(input);
+    const result = this.repository.setTaskStatus(chatId, noteId, change);
+    if (result === undefined) throw new ProjectNotFoundError();
+    if (result === null) throw new InvalidInputError();
+    return result;
   }
 
   setNoteLabel(

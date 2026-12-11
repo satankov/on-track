@@ -10,6 +10,7 @@ import {
   text,
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
+import { TASK_STATUSES } from "../../domain/task-status.js";
 
 const accentCheck =
   "accent IN ('coral', 'amber', 'moss', 'ocean', 'iris', 'slate')";
@@ -96,8 +97,13 @@ export const notes = sqliteTable(
     body: text("body").notNull(),
     sender: text("sender"),
     createdAt: integer("created_at").notNull(),
+    taskStatus: text("task_status", { enum: TASK_STATUSES }),
   },
   (table) => [
+    check(
+      "notes_task_status_allowed",
+      sql`${table.taskStatus} IS NULL OR ${table.taskStatus} IN ('todo','in_progress','done')`,
+    ),
     check("notes_body_length", sql`length(${table.body}) <= 10000`),
     check(
       "notes_sender_length",
@@ -252,6 +258,7 @@ export const noteLabels = sqliteTable(
   },
   (table) => [
     primaryKey({ columns: [table.noteId, table.label] }),
+    check("note_labels_descriptive_only", sql`${table.label} <> 'todo'`),
     foreignKey({
       columns: [table.noteId, table.chatId],
       foreignColumns: [notes.id, notes.chatId],

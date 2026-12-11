@@ -1,3 +1,5 @@
+@import "./task-status.css";
+
 :root {
   color-scheme: light;
   font-family:
@@ -2306,6 +2308,7 @@ shared-message-gradient {
 }
 
 .composer-wrap {
+  --composer-fade-height: 32px;
   position: relative;
   grid-area: composer;
   min-height: 0;
@@ -2317,7 +2320,7 @@ shared-message-gradient {
 .composer-wrap::before {
   content: "";
   position: absolute;
-  inset: -32px 0 100% 0;
+  inset: calc(0px - var(--composer-fade-height)) 0 100% 0;
   pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--history));
 }
@@ -2950,6 +2953,11 @@ kbd {
   margin: 0;
   padding: 24px var(--settings-gutter) 32px var(--settings-left-gutter);
 }
+.project-settings-fields {
+  --edit-action-column: 36px;
+  --edit-checkbox-column: 44px;
+  --edit-column-gap: 8px;
+}
 .project-settings-fields .field-label,
 .project-settings-fields legend {
   margin: 0 0 8px;
@@ -3104,13 +3112,38 @@ kbd {
   transform: rotate(45deg);
 }
 .project-label-option input,
-.project-message-display-option input,
 .examples-preference input {
   margin-left: auto;
 }
 .project-message-display-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--edit-checkbox-column) var(
+      --edit-action-column
+    );
+  column-gap: var(--edit-column-gap);
+  padding-inline-end: 0;
   border-radius: 12px;
   background: var(--paper);
+}
+.project-message-display-option input {
+  justify-self: center;
+}
+.project-task-states,
+.project-task-state {
+  display: inline-flex;
+  align-items: center;
+}
+.project-task-states {
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.project-task-state {
+  gap: 6px;
+  white-space: nowrap;
+}
+.project-task-state .task-status-glyph {
+  width: 18px;
+  height: 18px;
 }
 .project-edit-form > .settings-back-button {
   margin: 0 0 28px;
@@ -3489,6 +3522,9 @@ kbd {
     mask-image: none;
   }
 
+  .composer-wrap {
+    --composer-fade-height: 0px;
+  }
   .composer-wrap::before {
     display: none;
   }
@@ -3970,11 +4006,11 @@ kbd {
 .project-label-edit-row {
   display: grid;
   position: relative;
-  grid-template-columns: 36px minmax(0, 1fr) 36px;
+  grid-template-columns: 36px minmax(0, 1fr) var(--edit-action-column);
   min-height: 48px;
   padding-block: 2px;
   align-items: center;
-  gap: 8px;
+  gap: var(--edit-column-gap);
   background: transparent;
 }
 .project-label-options--dragging .project-label-edit-row {
@@ -3982,10 +4018,10 @@ kbd {
 }
 .project-label-edit-fields {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-columns: 44px minmax(0, 1fr) var(--edit-checkbox-column);
   align-items: center;
   min-width: 0;
-  gap: 8px;
+  gap: var(--edit-column-gap);
 }
 .project-label-drag-handle {
   display: grid;
@@ -4093,9 +4129,8 @@ kbd {
   padding: 0 8px 4px;
 }
 @media (max-width: 480px) {
-  .project-label-edit-row,
-  .project-label-edit-fields {
-    gap: 4px;
+  .project-settings-fields {
+    --edit-column-gap: 4px;
   }
 }
 

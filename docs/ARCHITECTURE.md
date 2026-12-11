@@ -2,8 +2,8 @@
 
 ## Status
 
-The v0.2.2 patch corrects mobile focus after project creation. It retains the
-v0.2.1 architecture, schema 15, backup format 1, and installation contracts.
+Version 0.3.0 adds one nullable task status per message in schema 16.
+Format-1 backups include it. The desktop conversation and Tasks filter share its three-state vocabulary.
 Schema 12 adds a checked boolean to each conversation for manual Alert and a
 checked boolean to workspace preferences for timestamp visibility. Both use
 the existing database and format-1 backup lifecycle. Schema 13 adds a checked plain or gradient finish alongside the six stored
@@ -170,9 +170,8 @@ Uninstall retains ownership lock files on every platform. See [ADR-0012](adr/001
   keyboard activation follows the same rule. A compact hint follows the last
   filter and shares the send shortcut typography. Desktop filters span history
   and composer height independently of composer growth; overflowing lists scroll
-  within the rail. Mobile keeps horizontal filters. All clears the selection. Filters intersect (AND)
-  with each other and search; counts cover the current conversation or, when Project
-  search is enabled, all conversations in that project. Ordinary refreshes preserve manual scrolling. Future messages stay in
+  within the rail. Mobile keeps horizontal filters. All clears the selection. Selected task statuses form a union. The other active filters and search intersect with that union. Counts cover the current conversation or, when Project
+  search is enabled, all conversations in that project. The active conversation’s Task status setting controls the Tasks filter in either scope. Disabling it removes the status selections and preserves other active filters. Ordinary refreshes preserve manual scrolling. Future messages stay in
   normal scrolling, including short histories that can show several future rows.
   Contextual history controls scroll to the actual beginning/end of the filtered
   timeline without changing that initial placement policy. An accepted send or
@@ -301,6 +300,8 @@ projects, then order pinned projects by pin time and other projects by activity.
 Current source removes the derived last-message preview and ordinary future
 message timestamp fields and queries; sidebar timers track Attention and local
 midnight only. The visible timeline keeps its independent future boundary.
+Schema 16 constrains `notes.task_status` to NULL, `todo`, `in_progress` or `done`. The migration consumes built-in Todo assignments and keeps ordinary and custom labels intact. The built-in project definition still controls new assignments. `PUT /api/chats/:id/notes/:noteId/task-status` compares the expected and requested values within the conversation. A stale write returns the current status with HTTP 409. The API projects a Todo marker for older clients. Legacy label requests cannot clear an In progress or Done message.
+
 Built-in `open-question` displays as “Question” through a client presentation
 helper while retaining its canonical schema-9 name in storage and save payloads;
 backup validation is unchanged. See
@@ -402,8 +403,8 @@ integrity, foreign-key, count, size, hash, and inventory checks run before the
 completed private file is streamed. Restore incrementally stages a bounded
 upload, rejects raw SQLite, schema-2, and other unsupported bundles, generates
 fresh managed paths, removes bundle payload tables, and compacts the current-
-schema candidate. Schema 3–14 bundles are checked against their trusted legacy descriptors
-before migration to schema 15 in staging. Legacy projects adopt the plain finish. Older conversations start with manual
+schema candidate. Schema 3–15 bundles are checked against their trusted legacy descriptors
+before migration to schema 16 in staging. Legacy projects adopt the plain finish. Older conversations start with manual
 Alert off. Older preference rows default to always displaying message time.
 It then uses the maintenance gate and
 restore journal to replace live state. Exact active-schema expectations come

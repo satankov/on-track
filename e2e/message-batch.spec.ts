@@ -83,6 +83,11 @@ test("copies, moves and deletes a selection with all labels and the source draft
     `${sourcePath}/notes/${original[0].id}/labels/${custom.id}`,
   );
   expect(applied.ok()).toBe(true);
+  const tracked = await request.put(
+    `${sourcePath}/notes/${original[0].id}/task-status`,
+    { data: { expected: null, status: "in_progress" } },
+  );
+  expect(tracked.ok()).toBe(true);
 
   await page.goto(localApp.url);
   await page
@@ -93,6 +98,15 @@ test("copies, moves and deletes a selection with all labels and the source draft
   if (testInfo.project.name === "mobile-webkit")
     await page.setViewportSize({ width: 320, height: 740 });
   await selectPair(page, messages[0], messages[1]);
+  const firstSelected = page
+    .locator(".message-row")
+    .filter({ hasText: messages[0] });
+  await expect(
+    firstSelected.getByTitle("In progress", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    firstSelected.getByRole("button", { name: /Change task status/ }),
+  ).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -118,6 +132,9 @@ test("copies, moves and deletes a selection with all labels and the source draft
   const copied = page.locator(".message-row").filter({ hasText: messages[0] });
   await expect(copied).toContainText("Maya");
   await expect(copied).toContainText("Review");
+  await expect(
+    copied.getByRole("button", { name: "Change task status, In progress" }),
+  ).toBeVisible();
   await expect(copied).toContainText("📎");
   await expect(copied).toContainText("checklist.txt");
 
@@ -132,6 +149,7 @@ test("copies, moves and deletes a selection with all labels and the source draft
     (await request.get(base + "/" + id)).json();
   const moved = (await read(delivery.id)).notes;
   expect(moved.map((n) => n.body)).toEqual(messages);
+  expect(moved.map((n) => n.taskStatus)).toEqual(["in_progress", null]);
   expect(moved.map((n) => n.createdAt)).toEqual(
     original.map((n) => n.createdAt),
   );
