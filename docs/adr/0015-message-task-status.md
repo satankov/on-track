@@ -16,6 +16,11 @@ five custom-label slots. A filter can select several statuses because it searche
 across messages. Those statuses match any selected state, then intersect with
 the other active filters.
 
+The desktop dashboard groups these same messages by status. Its cards use the
+message ID to open the current owner after a move. Both the board and Chats send
+the expected prior status when editing, so a stale card cannot overwrite an
+intervening change. [Desktop dashboard](../plans/0042-desktop-task-dashboard.md)
+
 ## Availability and compatibility
 
 The existing project-label definition with ID `todo` controls new assignments in

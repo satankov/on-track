@@ -21,6 +21,12 @@ import { ProjectLabelContext } from "./label-context.js";
 import { ProjectLabelsEditor } from "./ProjectLabelsEditor.js";
 import { TaskStatusControl, TaskStatusFilter } from "./TaskStatusControl.js";
 import { TaskStatusGlyph } from "./TaskStatusGlyph.js";
+import { TaskDashboard } from "./TaskDashboard.js";
+import {
+  WorkspaceSwitch,
+  type WorkspaceDestination,
+} from "./WorkspaceSwitch.js";
+import { useDashboardTasks, WORKSPACE_REFRESH } from "./useDashboardTasks.js";
 import {
   TASK_STATUS_NAMES,
   taskStatusOf,
@@ -93,7 +99,7 @@ import type {
   ImportOptions,
   ProjectSelection,
 } from "../domain/database-transfer.js";
-import type { Chat, ChatDetail, Note } from "../domain/types.js";
+import type { Chat, ChatDetail, DashboardTask, Note } from "../domain/types.js";
 import {
   ACCENTS,
   PERMANENT_LABELS,
@@ -854,12 +860,15 @@ function ProjectRail({
   onToggleSection,
   chats,
   activeId,
+  destination,
+  onNavigate,
+  settings,
+  detailOpen,
   expandedProjects,
   onSelect,
   onAction,
   onTemporalBoundary,
   onCreate,
-  onSettings,
   navigationDisabled,
   railErrors,
   projectMutationIds,
@@ -871,17 +880,31 @@ function ProjectRail({
   onToggleSection: (section: RailSection) => void;
   chats: Chat[];
   activeId?: string;
+  destination: WorkspaceDestination;
+  onNavigate: (next: WorkspaceDestination) => void;
+  settings?: ReactNode;
+  detailOpen: boolean;
   expandedProjects: ReadonlySet<string>;
   onSelect: (id: string) => void;
   onAction: (chat: Chat, action: RailAction, section: RailSection) => void;
   onTemporalBoundary: () => void;
   onCreate: () => void;
-  onSettings: () => void;
   navigationDisabled: boolean;
   railErrors: Record<string, string>;
   projectMutationIds: ReadonlySet<string>;
 }) {
-  const [showAll, setShowAll] = useState<ReadonlySet<string>>(() => new Set());
+  const [showTree, setShowTree] = useState(false);
+  const drawerToggle = useRef<HTMLButtonElement>(null);
+  const chatChildren = useState<ReadonlySet<string>>(() => new Set());
+  const dashboardChildren = useState<ReadonlySet<string>>(() => new Set());
+  const [showAll, setShowAll] =
+    destination === "dashboard" ? dashboardChildren : chatChildren;
+  const projectList = useRef<HTMLElement>(null);
+  const railScroll = useRef({ projects: 0, dashboard: 0 });
+  useLayoutEffect(() => {
+    if (destination !== "settings" && projectList.current)
+      projectList.current.scrollTop = railScroll.current[destination];
+  }, [destination]);
   const [now, setNow] = useState(() => Date.now());
   const [shortcutsId, setShortcutsId] = useState<string>();
   const [hoveredRow, setHoveredRow] = useState<string>();
@@ -989,7 +1012,11 @@ function ProjectRail({
       boundaryCallback.current();
     };
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    window.addEventListener(WORKSPACE_REFRESH, refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener(WORKSPACE_REFRESH, refresh);
+    };
   }, [temporalKey]);
 
   function renderRow(chat: Chat, section: RailSection) {
@@ -1083,7 +1110,17 @@ function ProjectRail({
           aria-current={activeId === chat.id ? "page" : undefined}
           disabled={navigationDisabled}
           onFocus={revealOnFocus}
-          onClick={() => onSelect(chat.id)}
+          onClick={() => {
+            onSelect(chat.id);
+            if (
+              showTree &&
+              (chat.projectId ||
+                !chats.some((item) => item.projectId === chat.id))
+            ) {
+              setShowTree(false);
+              drawerToggle.current?.focus();
+            }
+          }}
         >
           <span className="project-item-copy">
             <strong title={chat.title}>{chat.title}</strong>
@@ -1244,76 +1281,109 @@ function ProjectRail({
 
   return (
     <aside
-      className={`project-rail ${activeId ? "project-rail--detail-open" : ""}`}
+      className={`project-rail ${detailOpen && !settings ? "project-rail--detail-open" : ""} ${settings ? "settings-rail" : ""}`}
+      data-tree-open={(destination === "dashboard" && showTree) || undefined}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && showTree) {
+          setShowTree(false);
+          drawerToggle.current?.focus();
+        }
+      }}
     >
-      <header className="rail-header">
-        <div>
-          <a
-            className="brand-mark"
-            href="/"
-            aria-label="Home"
-            aria-disabled={navigationDisabled || undefined}
-            onClick={(event) => {
-              if (navigationDisabled) {
-                event.preventDefault();
-                return;
-              }
-              if (
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              event.preventDefault();
-              onHome();
-            }}
-          >
-            <img
-              className="brand-wordmark brand-wordmark--light"
-              src="/branding/threadstr-wordmark-on-light.svg"
-              alt=""
-              width="192"
-              height="43"
-            />
-            <img
-              className="brand-wordmark brand-wordmark--dark"
-              src="/branding/threadstr-wordmark-on-dark.svg"
-              alt=""
-              width="192"
-              height="43"
-            />
-            <span className="brand-fallback">threadstr</span>
-          </a>
-        </div>
-        <button
-          className="new-project-button"
-          type="button"
-          onClick={onCreate}
-          disabled={navigationDisabled}
-          aria-label="New project"
-        >
-          <PlusIcon />
-        </button>
-      </header>
+      {settings || (
+        <>
+          <header className="rail-header">
+            <div>
+              <a
+                className="brand-mark"
+                href="/"
+                aria-label="Home"
+                aria-disabled={navigationDisabled || undefined}
+                onClick={(event) => {
+                  if (navigationDisabled) {
+                    event.preventDefault();
+                    return;
+                  }
+                  if (
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  onHome();
+                }}
+              >
+                <img
+                  className="brand-wordmark brand-wordmark--light"
+                  src="/branding/threadstr-wordmark-on-light.svg"
+                  alt=""
+                  width="192"
+                  height="43"
+                />
+                <img
+                  className="brand-wordmark brand-wordmark--dark"
+                  src="/branding/threadstr-wordmark-on-dark.svg"
+                  alt=""
+                  width="192"
+                  height="43"
+                />
+                <span className="brand-fallback">threadstr</span>
+              </a>
+            </div>
+            {destination === "dashboard" && (
+              <button
+                ref={drawerToggle}
+                className="dashboard-tree-toggle"
+                type="button"
+                aria-expanded={showTree}
+                aria-controls="workspace-project-list"
+                onClick={() => setShowTree(!showTree)}
+              >
+                Projects <ChevronDownIcon />
+              </button>
+            )}
+            <button
+              className="new-project-button"
+              type="button"
+              onClick={onCreate}
+              disabled={navigationDisabled}
+              aria-label="New project"
+            >
+              <PlusIcon />
+            </button>
+          </header>
 
-      <nav aria-label="Projects" className="project-list">
-        {renderSection("Pinned", pinned)}
-        {renderSection("Projects", projects)}
-        {renderSection("Archive", archived)}
-        {examplesSection}
-        {homeUtilities}
-      </nav>
+          <nav
+            ref={projectList}
+            onScroll={(event) => {
+              if (destination !== "settings")
+                railScroll.current[destination] = event.currentTarget.scrollTop;
+            }}
+            aria-label="Projects"
+            className="project-list"
+            id="workspace-project-list"
+          >
+            {renderSection("Pinned", pinned)}
+            {renderSection("Projects", projects)}
+            {renderSection("Archive", archived)}
+            {examplesSection}
+            {homeUtilities}
+          </nav>
+        </>
+      )}
 
       <footer className="local-footnote">
-        <button
-          className="settings-icon-button"
-          type="button"
-          onClick={onSettings}
-          aria-label="Settings"
-        >
-          <SettingsIcon />
-        </button>
+        <WorkspaceSwitch
+          current={destination}
+          onNavigate={(next) => {
+            setShowTree(false);
+            onNavigate(next);
+          }}
+          disabled={navigationDisabled}
+          settingsIcon={<SettingsIcon />}
+        />
       </footer>
     </aside>
   );
@@ -1325,15 +1395,17 @@ function SettingsRail({
   activeSection,
   disabled,
   onBack,
+  backToDashboard,
   onSelect,
 }: {
   activeSection: SettingsSection;
   disabled: boolean;
   onBack: () => void;
+  backToDashboard: boolean;
   onSelect: (section: SettingsSection) => void;
 }) {
   return (
-    <aside className="project-rail settings-rail">
+    <>
       <header className="rail-header settings-rail-header">
         <div>
           <p className="brand-mark">Settings</p>
@@ -1343,7 +1415,9 @@ function SettingsRail({
           type="button"
           disabled={disabled}
           onClick={onBack}
-          aria-label="Back to projects"
+          aria-label={
+            backToDashboard ? "Back to dashboard" : "Back to projects"
+          }
         >
           <ArrowLeftIcon />
         </button>
@@ -1398,7 +1472,7 @@ function SettingsRail({
           </span>
         </button>
       </nav>
-    </aside>
+    </>
   );
 }
 
@@ -4309,6 +4383,9 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
   const [expandedProjects, setExpandedProjects] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const [expandedDashboardProjects, setExpandedDashboardProjects] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
   const [subthreadSource, setSubthreadSource] = useState<{
     chatId: string;
     sourceNoteId?: string;
@@ -4344,6 +4421,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
   const workspacePreferences = useWorkspacePreferences(api);
   const { theme, showExamples, collapsedSections, alwaysShowMessageTime } =
     workspacePreferences.preferences;
+  const [dashboardSections, setDashboardSections] = useState(collapsedSections);
   const preferenceWarning = workspacePreferences.warning;
   const [copyingExample, setCopyingExample] = useState(false);
   const copyInProgress = useRef(false);
@@ -4366,9 +4444,32 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     "loading",
   );
   const [dialog, setDialog] = useState<"create" | "edit">();
-  const [mode, setMode] = useState<"projects" | "settings" | "projectEdit">(
-    "projects",
+  const [mode, setMode] = useState<WorkspaceDestination>(() =>
+    window.location.hash === "#dashboard" ? "dashboard" : "projects",
   );
+  const [editingProjectId, setEditingProjectId] = useState<string>();
+  const [scope, setScope] = useState<string | null>(null);
+  const [scopeNotice, setScopeNotice] = useState("");
+  const [sourceError, setSourceError] = useState("");
+  const [returnFocusId, setReturnFocusId] = useState<string>();
+  const [visitedDashboard, setVisitedDashboard] = useState(
+    mode === "dashboard",
+  );
+  const settingsOrigin = useRef<"projects" | "dashboard">("projects");
+  const isDashboard = mode === "dashboard";
+  const railSections = isDashboard ? dashboardSections : collapsedSections;
+  function toggleRailSection(section: RailSection) {
+    if (isDashboard) {
+      setDashboardSections((current) => ({
+        ...current,
+        [section]: !current[section],
+      }));
+    } else {
+      workspacePreferences.update({
+        collapsedSections: { [section]: !collapsedSections[section] },
+      });
+    }
+  }
   const pendingCreatedProjectFocus = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     const createdId = pendingCreatedProjectFocus.current;
@@ -4399,6 +4500,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
   const [importing, setImporting] = useState(false);
   const importInProgress = useRef(false);
   const databaseEpoch = useRef(0);
+  const dashboard = useDashboardTasks(api, isDashboard && !importing);
   const pendingNoteMutations = useRef(0);
   const previewTail = useRef<Promise<unknown>>(Promise.resolve());
   const [pendingNoteCount, setPendingNoteCount] = useState(0);
@@ -4451,6 +4553,76 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     undefined,
   );
   const copiedFocus = useRef<string | undefined>(undefined);
+  const scopeChat = scope && chats.find((chat) => chat.id === scope);
+  const scopeAvailable =
+    scopeChat &&
+    scopeChat.archivedAt == null &&
+    (!scopeChat.projectId ||
+      chats.some(
+        (root) => root.id === scopeChat.projectId && root.archivedAt == null,
+      ));
+  useEffect(() => {
+    if (scope && loadState === "loaded" && !scopeAvailable) {
+      setScope(null);
+      setScopeNotice(
+        "The selected conversation is unavailable. Showing all threads.",
+      );
+    }
+  }, [scope, loadState, scopeAvailable]);
+
+  function changeMode(next: WorkspaceDestination) {
+    if (savingNote || importing || copyInProgress.current || next === mode)
+      return;
+    selectionRequest.current++;
+    pendingSelection.current = undefined;
+    setSourceError("");
+    if (next === "settings")
+      settingsOrigin.current = isDashboard ? "dashboard" : "projects";
+    if (next === "dashboard") setVisitedDashboard(true);
+    if (
+      isDashboard ||
+      next === "dashboard" ||
+      window.location.hash === "#dashboard"
+    ) {
+      window.history.pushState(
+        { workspace: next },
+        "",
+        next === "dashboard"
+          ? "#dashboard"
+          : window.location.pathname + window.location.search,
+      );
+    }
+    setMode(next);
+  }
+
+  function clearBoardScope() {
+    selectionRequest.current++;
+    pendingSelection.current = undefined;
+    setScope(null);
+    setReturnFocusId(undefined);
+    setSourceError("");
+    setScopeNotice("Showing all threads.");
+  }
+
+  useEffect(() => {
+    const restore = () => {
+      if (importInProgress.current) return;
+      selectionRequest.current++;
+      pendingSelection.current = undefined;
+      setSourceError("");
+      if (window.location.hash === "#dashboard") {
+        setVisitedDashboard(true);
+        setMode("dashboard");
+      } else
+        setMode(
+          window.history.state?.workspace === "settings"
+            ? "settings"
+            : "projects",
+        );
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   useLayoutEffect(() => {
     if (active?.id !== copiedFocus.current || !copiedFocus.current) return;
     copiedFocus.current = undefined;
@@ -4534,7 +4706,12 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
         });
     };
     window.addEventListener("focus", refreshActiveProject);
-    return () => window.removeEventListener("focus", refreshActiveProject);
+    window.addEventListener(WORKSPACE_REFRESH, refreshActiveProject);
+    return () => {
+      focusRequest++;
+      window.removeEventListener("focus", refreshActiveProject);
+      window.removeEventListener(WORKSPACE_REFRESH, refreshActiveProject);
+    };
   }, [api, applyConversationRefresh]);
 
   useEffect(() => {
@@ -4581,7 +4758,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       clearTimeout(exampleGlowTimer.current);
       setExampleGlow(false);
       setExample(detail);
-      setMode("projects");
+      showChats();
       setHistoryFilter([]);
       setExampleNotice("");
       setDraft("");
@@ -4651,12 +4828,14 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       activeMutationGeneration.current++;
       summaryRequest.current++;
       refreshProjectSummaries();
+      dashboard.invalidate();
     }
   }
   function refreshProjectSummaries() {
     if (importInProgress.current) return;
     const request = ++summaryRequest.current;
     const mutation = activeMutationGeneration.current;
+    const selectedId = activeId.current;
     void api
       .listChats()
       .then((result) => {
@@ -4665,8 +4844,25 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
           mutation !== activeMutationGeneration.current
         )
           return;
+        const removedActive =
+          selectedId !== undefined &&
+          activeId.current === selectedId &&
+          !pendingSelection.current &&
+          !projectMutations.current.size &&
+          !pendingNoteMutations.current &&
+          !result.some((chat) => chat.id === selectedId);
+        if (removedActive) {
+          activeMutationGeneration.current++;
+          activeId.current = undefined;
+          setEditingProjectId(undefined);
+        }
+        setLoadState("loaded");
         setWorkspace((current) => ({
           ...current,
+          active:
+            removedActive && current.active?.id === selectedId
+              ? undefined
+              : current.active,
           chats: sortChats(result),
         }));
       })
@@ -4735,21 +4931,62 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     setEditingNote(saved?.editing);
     setEditingAttachmentIds(saved?.attachmentIds ?? []);
   }
+
+  function showChats() {
+    setEditingProjectId(undefined);
+    if (window.location.hash === "#dashboard") {
+      window.history.pushState(
+        { workspace: "projects" },
+        "",
+        window.location.pathname + window.location.search,
+      );
+    }
+    setMode("projects");
+  }
+
   async function selectChat(
     id: string,
     noteId?: string,
     fallback?: ReadingPosition,
     fromSearch = false,
+    fromDashboard = false,
   ) {
     if (savingNote || copyInProgress.current) return;
     rememberConversation();
     pendingSelection.current = { chatId: id };
     const request = ++selectionRequest.current;
-    setMode("projects");
+    if (!fromDashboard) showChats();
     setError("");
+    setSourceError("");
     try {
-      const detail = await api.getChat(id);
+      if (fromDashboard && noteId) {
+        const source = await api.locateDashboardSource(noteId);
+        if (request !== selectionRequest.current) return;
+        id = source.chatId;
+        pendingSelection.current = { chatId: id };
+      }
+      let detail = await api.getChat(id);
       if (request !== selectionRequest.current) return;
+      if (
+        fromDashboard &&
+        noteId &&
+        !detail.notes.some((note) => note.id === noteId)
+      ) {
+        // A move may settle between the owner lookup and its conversation read.
+        const source = await api.locateDashboardSource(noteId);
+        if (request !== selectionRequest.current) return;
+        if (source.chatId !== id) {
+          id = source.chatId;
+          detail = await api.getChat(id);
+        }
+        if (!detail.notes.some((note) => note.id === noteId))
+          throw new Error("The source message is no longer available.");
+      }
+      if (request !== selectionRequest.current) return;
+      if (fromDashboard) {
+        setReturnFocusId(noteId);
+        showChats();
+      }
       setExample(undefined);
       setExpandedProjects((current) =>
         new Set(current).add(detail.projectId ?? detail.id),
@@ -4794,7 +5031,12 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       focusMobileBackButton();
     } catch (caught) {
       if (request !== selectionRequest.current) return;
-      setError(errorMessage(caught, "The project could not be opened."));
+      if (fromDashboard) {
+        setSourceError(
+          "The source message could not be opened. Refresh the dashboard and try again.",
+        );
+        void dashboard.refresh();
+      } else setError(errorMessage(caught, "The project could not be opened."));
     } finally {
       if (request === selectionRequest.current)
         pendingSelection.current = undefined;
@@ -4804,6 +5046,8 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
   async function createChat(input: { title: string; accent: Accent }) {
     rememberConversation();
     const chat = await api.createChat(input);
+    showChats();
+    dashboard.invalidate();
     pendingCreatedProjectFocus.current = chat.id;
     setNavigationTarget(undefined);
     setExpandedProjects((current) => new Set(current).add(chat.id));
@@ -4842,7 +5086,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       });
       selectionRequest.current += 1;
       setExample(undefined);
-      setMode("projects");
+      showChats();
       setNavigationTarget(undefined);
       setExpandedProjects((current) =>
         new Set(current).add(chat.projectId ?? chat.id),
@@ -4877,6 +5121,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       summaryRequest.current += 1;
       for (const id of ids) projectMutations.current.delete(id);
       setProjectMutationIds(new Set(projectMutations.current));
+      dashboard.invalidate();
     }
   }
 
@@ -4954,6 +5199,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
   }) {
     if (!active) return;
     const projectId = active.id;
+    const selection = selectionRequest.current;
     const chat = await api.updateChat(active.id, input);
     activeMutationGeneration.current += 1;
     setWorkspace((current) => {
@@ -4985,9 +5231,13 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     });
     if (activeId.current === projectId) {
       setHistoryFilter((current) => reconcileHistoryFilters(current, chat));
-      setDialog(undefined);
-      setMode("projects");
-      focusMobileBackButton();
+      setEditingProjectId((current) =>
+        current === projectId ? undefined : current,
+      );
+      if (selection === selectionRequest.current) {
+        setDialog(undefined);
+        focusMobileBackButton();
+      }
     }
   }
 
@@ -5057,7 +5307,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       setError("");
       setEditingNote(undefined);
       setEditingAttachmentIds([]);
-      setMode((current) => (current === "projectEdit" ? "projects" : current));
+      setEditingProjectId(undefined);
     }
   }
 
@@ -5104,6 +5354,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
         const attempt = ++sendAttempt.current;
         setSendFeedback({ projectId, attempt });
         const note = await outgoing.session!.send(timestamp);
+        dashboard.invalidate();
         if (activeId.current === projectId)
           setSendFeedback({
             projectId,
@@ -5290,6 +5541,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     }
     if (epoch !== databaseEpoch.current) return;
     activeMutationGeneration.current += 1;
+    dashboard.invalidate();
     if (input.createdAt === undefined) {
       setWorkspace((current) =>
         commitProjectUpdate(
@@ -5386,6 +5638,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     }
     activeMutationGeneration.current += 1;
     removeFromSource(active, [note]);
+    dashboard.invalidate();
   }
 
   function removeFromSource(active: ChatDetail, removed: Note[]) {
@@ -5463,11 +5716,17 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     }
   }
 
-  async function setNoteTaskStatus(note: Note, status: TaskStatus | null) {
+  async function setNoteTaskStatus(
+    note: Pick<Note, "id" | "chatId" | "taskStatus"> & {
+      labels?: Note["labels"];
+    },
+    status: TaskStatus | null,
+  ) {
     const epoch = databaseEpoch.current;
     const expected = taskStatusOf(note);
     function commitStatus(taskStatus: TaskStatus | null) {
       if (epoch !== databaseEpoch.current) return;
+      dashboard.commitStatus(note.id, taskStatus);
       activeMutationGeneration.current += 1;
       setWorkspace((current) => {
         if (current.active?.id !== note.chatId) return current;
@@ -5492,7 +5751,13 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     } catch (caught) {
       if (caught instanceof TaskStatusConflictError)
         commitStatus(caught.taskStatus);
+      else if (epoch === databaseEpoch.current) {
+        // A lost reply can follow a committed write. Re-read the open conversation too.
+        window.dispatchEvent(new Event(WORKSPACE_REFRESH));
+      }
       throw caught;
+    } finally {
+      if (epoch === databaseEpoch.current) dashboard.invalidate();
     }
   }
 
@@ -5504,6 +5769,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       api.setNoteLabel(projectId, note.id, label, applied),
     );
     if (epoch !== databaseEpoch.current) return;
+    dashboard.invalidate();
     activeMutationGeneration.current += 1;
     const submittedDetail = {
       ...active,
@@ -5581,9 +5847,16 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       const result = await api.importDatabase(file, options);
       invalidate();
       if (options.mode === "replace") {
+        setEditingProjectId(undefined);
+        dashboard.reset();
+        setScope(null);
+        setReturnFocusId(undefined);
+        setVisitedDashboard(false);
         conversationSessions.current.clear();
         outgoing.clear();
         setExpandedProjects(new Set());
+        setExpandedDashboardProjects(new Set());
+        setDashboardSections(collapsedSections);
         setSubthreadSource(undefined);
         setNavigationTarget(undefined);
         activeId.current = undefined;
@@ -5624,6 +5897,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       invalidate();
       importInProgress.current = false;
       setImporting(false);
+      dashboard.invalidate();
       await workspacePreferences.resume();
     }
   }
@@ -5639,7 +5913,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     const exampleSlug = example?.slug;
     setExample(undefined);
     const projectId = active?.id;
-    setMode("projects");
+    showChats();
     setError("");
     selectionRequest.current += 1;
     setWorkspace((current) => ({ ...current, active: undefined }));
@@ -5675,7 +5949,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-workspace={mode}>
       {preferenceWarning && (
         <div className="global-error preference-error" role="alert">
           {preferenceWarning}{" "}
@@ -5693,323 +5967,401 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
           {exampleNotice}
         </p>
       )}
-      {mode === "settings" ? (
-        <SettingsRail
-          activeSection={settingsSection}
-          disabled={importing}
-          onBack={() => setMode("projects")}
-          onSelect={setSettingsSection}
-        />
-      ) : (
-        <ProjectRail
-          homeUtilities={
-            narrowHome &&
-            mode === "projects" &&
-            !active &&
-            !example &&
-            (placeholderState === "empty" || placeholderState === "choose") ? (
-              <HomeUtilities updates={homeUpdates} />
-            ) : undefined
-          }
-          onHome={backToProjects}
-          examplesSection={
-            showExamples ? (
-              <ExamplesSection
-                examples={examples}
-                collapsed={collapsedSections.Examples}
-                onToggle={() =>
-                  workspacePreferences.update({
-                    collapsedSections: {
-                      Examples: !collapsedSections.Examples,
-                    },
-                  })
-                }
-                onSelect={selectExample}
-                activeSlug={example?.slug}
-                disabled={savingNote || copyingExample}
-                error={examplesError}
-                onRetry={() => setExamplesReload((value) => value + 1)}
-              />
-            ) : undefined
-          }
-          collapsedSections={collapsedSections}
-          onToggleSection={(section) =>
-            workspacePreferences.update({
-              collapsedSections: { [section]: !collapsedSections[section] },
-            })
-          }
-          chats={chats}
-          activeId={active?.id ?? example?.id}
-          expandedProjects={expandedProjects}
-          onSelect={(id) => {
-            const chat = chats.find((item) => item.id === id);
-            if (active?.id === id && !chat?.projectId && mode === "projects") {
-              setExpandedProjects((current) => {
+      <ProjectRail
+        destination={mode}
+        onNavigate={changeMode}
+        settings={
+          mode === "settings" && (
+            <SettingsRail
+              activeSection={settingsSection}
+              disabled={importing}
+              backToDashboard={settingsOrigin.current === "dashboard"}
+              onBack={() => changeMode(settingsOrigin.current)}
+              onSelect={setSettingsSection}
+            />
+          )
+        }
+        detailOpen={Boolean(active || example)}
+        homeUtilities={
+          narrowHome &&
+          mode === "projects" &&
+          !active &&
+          !example &&
+          (placeholderState === "empty" || placeholderState === "choose") ? (
+            <HomeUtilities updates={homeUpdates} />
+          ) : undefined
+        }
+        onHome={backToProjects}
+        examplesSection={
+          showExamples ? (
+            <ExamplesSection
+              examples={examples}
+              collapsed={railSections.Examples}
+              onToggle={() => toggleRailSection("Examples")}
+              onSelect={selectExample}
+              activeSlug={isDashboard ? undefined : example?.slug}
+              disabled={savingNote || copyingExample}
+              error={examplesError}
+              onRetry={() => setExamplesReload((value) => value + 1)}
+            />
+          ) : undefined
+        }
+        collapsedSections={railSections}
+        onToggleSection={toggleRailSection}
+        chats={chats}
+        activeId={
+          isDashboard ? (scope ?? undefined) : (active?.id ?? example?.id)
+        }
+        expandedProjects={
+          isDashboard ? expandedDashboardProjects : expandedProjects
+        }
+        onSelect={(id) => {
+          const chat = chats.find((item) => item.id === id);
+          if (!chat) return;
+          setScopeNotice("");
+          setSourceError("");
+          setReturnFocusId(undefined);
+          const eligible =
+            chat.archivedAt == null &&
+            (!chat.projectId ||
+              chats.some(
+                (root) => root.id === chat.projectId && root.archivedAt == null,
+              ));
+          if (isDashboard && eligible) {
+            selectionRequest.current++;
+            pendingSelection.current = undefined;
+            setScope(id);
+            if (!chat.projectId)
+              setExpandedDashboardProjects((current) => {
                 const next = new Set(current);
-                if (next.has(id)) next.delete(id);
+                if (scope === id && next.has(id)) next.delete(id);
                 else next.add(id);
                 return next;
               });
-            } else void selectChat(id);
-          }}
-          onAction={runRailAction}
-          onTemporalBoundary={refreshProjectSummaries}
-          onCreate={() => {
-            selectionRequest.current++;
-            pendingSelection.current = undefined;
-            setDialog("create");
-          }}
-          onSettings={() => {
-            if (!copyInProgress.current) {
-              selectionRequest.current++;
-              pendingSelection.current = undefined;
-              setMode("settings");
-            }
-          }}
-          navigationDisabled={savingNote || copyingExample}
-          railErrors={railErrors}
-          projectMutationIds={projectMutationIds}
-        />
+          } else if (
+            active?.id === id &&
+            !chat.projectId &&
+            mode === "projects" &&
+            editingProjectId !== id
+          ) {
+            setExpandedProjects((current) => {
+              const next = new Set(current);
+              if (next.has(id)) next.delete(id);
+              else next.add(id);
+              return next;
+            });
+          } else void selectChat(id);
+        }}
+        onAction={runRailAction}
+        onTemporalBoundary={refreshProjectSummaries}
+        onCreate={() => {
+          selectionRequest.current++;
+          pendingSelection.current = undefined;
+          setDialog("create");
+        }}
+        navigationDisabled={savingNote || copyingExample || importing}
+        railErrors={railErrors}
+        projectMutationIds={projectMutationIds}
+      />
+      {scopeNotice && (
+        <p className="visually-hidden" role="status">
+          {scopeNotice}
+        </p>
       )}
-      {!active && !example && error && (
+      {!active && !example && !isDashboard && error && (
         <p className="global-error" role="alert">
           {error}
         </p>
       )}
-      {mode === "settings" ? (
-        settingsSection === "general" ? (
-          <GeneralSettingsWorkspace
-            showExamples={showExamples}
-            alwaysShowMessageTime={alwaysShowMessageTime}
-            onMessageTimeChange={(alwaysShowMessageTime) =>
-              workspacePreferences.update({ alwaysShowMessageTime })
-            }
-            onChange={updateExamplesVisibility}
-            warning=""
-          />
-        ) : settingsSection === "appearance" ? (
-          <AppearanceSettingsWorkspace
-            theme={theme}
-            onThemeChange={(theme) => workspacePreferences.update({ theme })}
-          />
-        ) : (
-          <BackupSettingsWorkspace
-            projects={chats.filter((chat) => !chat.projectId)}
-            onPreview={previewDatabase}
-            unavailable={
-              importing ||
-              savingNote ||
-              projectMutationIds.size > 0 ||
-              pendingNoteCount > 0
-            }
-            onExport={exportDatabase}
-            onImport={importDatabase}
-          />
-        )
-      ) : example ? (
-        <ExampleReadOnlyContext.Provider value={explainExampleReadOnly}>
-          <ChatWorkspace
-            alwaysShowMessageTime={alwaysShowMessageTime}
-            key={`${example.id}:${example.revision}`}
-            detail={{ ...example, id: `${example.id}:${example.revision}` }}
-            readingPositions={readingPositions}
-            searchQueries={searchQueries}
-            exampleGlow={exampleGlow}
-            exampleCopyAction={
-              <button
-                className="button button-primary example-copy-button"
-                disabled={copyingExample}
-                onClick={() => void createExampleCopy()}
-              >
-                {copyingExample ? "Creating copy…" : "Create editable copy"}
-              </button>
-            }
-            exampleError={
-              error ? (
-                <p role="alert" className="composer-error">
-                  {error}{" "}
-                  <button
-                    className="button button-quiet"
-                    onClick={() => {
-                      refreshProjectSummaries();
-                      void selectExample(example.slug);
-                    }}
-                  >
-                    Refresh example and projects
-                  </button>
-                </p>
-              ) : undefined
-            }
-            draft=""
-            draftSender=""
-            draftTimestamp=""
-            error=""
-            editingAttachmentIds={[]}
-            pendingFiles={[]}
-            historyFilter={historyFilter}
-            saving={false}
-            senderOpen={false}
-            timestampOpen={false}
-            onBack={backToProjects}
-            onCustomize={() => {}}
-            onCopyNote={copyNote}
-            onAttachmentAction={async () => {}}
-            onEditNote={() => {}}
-            onCancelEditNote={() => {}}
-            onDeleteNote={() => {}}
-            onDraftChange={() => {}}
-            onDraftSenderChange={() => {}}
-            onDraftTimestampChange={() => {}}
-            onFilesSelected={() => {}}
-            onHistoryFilterChange={setHistoryFilter}
-            onRemoveEditingAttachment={() => {}}
-            onRemovePendingFile={() => {}}
-            onSetNoteLabel={async () => {}}
-            onSubmit={() => {}}
-            onSenderOpenChange={() => {}}
-            onToggleTimestamp={() => {}}
-            copiedNoteId={copiedNoteId}
-            navigationDisabled={copyingExample}
-          />
-        </ExampleReadOnlyContext.Provider>
-      ) : mode === "projectEdit" && active ? (
-        <ProjectEditWorkspace
-          key={active.id}
-          chat={active}
-          mutationPending={projectMutationIds.has(active.id)}
-          onBack={() => setMode("projects")}
-          onSubmit={updateChat}
-        />
-      ) : active ? (
-        <ChatWorkspace
-          alwaysShowMessageTime={alwaysShowMessageTime}
-          key={`${active.id}:${navigationRevision}`}
-          chats={chats}
-          projectApi={api}
-          onBatchNotes={batchNotes}
-          subthreadBusy={
-            projectMutationIds.has(active.id) ||
-            projectMutationIds.has(active.projectId ?? active.id)
-          }
-          onNewSubthread={(sourceNoteId) =>
-            setSubthreadSource({ chatId: active.id, sourceNoteId })
-          }
-          onNavigate={(id, noteId, fallback) =>
-            void selectChat(id, noteId, fallback)
-          }
-          navigationTarget={navigationTarget}
-          onSearchDestinationOpened={clearNavigationTarget}
-          onOpenSearchResult={(id, noteId) =>
-            void selectChat(id, noteId, undefined, true)
-          }
-          onTaskChange={(note, body) =>
-            runNoteMutation(() => updateNote(note, { body }))
-          }
-          sendFeedback={
-            sendFeedback?.projectId === active.id ? sendFeedback : undefined
-          }
-          readingPositions={readingPositions}
-          searchQueries={searchQueries}
-          detail={active}
-          draft={editingNote ? draft : outgoing.view.body}
-          draftSender={editingNote ? draftSender : outgoing.view.sender}
-          draftTimestamp={
-            editingNote ? draftTimestamp : outgoing.view.timestamp
-          }
-          draftLocked={!editingNote && !outgoing.view.ready}
-          uploadFailed={
-            outgoing.view.status === "error" ||
-            outgoing.view.status === "conflict"
-          }
-          draftNotice={!editingNote && <DraftNotice outgoing={outgoing} />}
-          error={error}
-          editingNote={editingNote}
-          editingAttachmentIds={editingAttachmentIds}
-          pendingFiles={editingNote ? pendingFiles : outgoing.view.files}
-          historyFilter={historyFilter}
-          saving={savingNote}
-          senderOpen={
-            editingNote ? composerSenderOpen : outgoing.view.senderOpen
-          }
-          timestampOpen={
-            editingNote ? composerTimestampOpen : outgoing.view.timestampOpen
-          }
-          onBack={backToProjects}
-          onCustomize={() => setMode("projectEdit")}
-          onCopyNote={copyNote}
-          onAttachmentAction={attachmentAction}
-          onEditNote={startEditingNote}
-          onCancelEditNote={cancelEditingNote}
-          onDeleteNote={deleteNote}
-          onDraftChange={
-            editingNote ? setDraft : (body) => outgoing.session?.edit({ body })
-          }
-          onDraftSenderChange={
-            editingNote
-              ? setDraftSender
-              : (sender) => outgoing.session?.edit({ sender })
-          }
-          onDraftTimestampChange={
-            editingNote
-              ? setDraftTimestamp
-              : (timestamp) => outgoing.session?.edit({ timestamp })
-          }
-          onFilesSelected={editingNote ? addPendingFiles : attachToDraft}
-          onHistoryFilterChange={setHistoryFilter}
-          onRemoveEditingAttachment={removeEditingAttachment}
-          onRemovePendingFile={
-            editingNote
-              ? removePendingFile
-              : (index) =>
-                  outgoing.session?.edit({
-                    files: outgoing.view.files.filter((_, i) => i !== index),
-                  })
-          }
-          onSetNoteLabel={setNoteLabel}
-          onSetTaskStatus={setNoteTaskStatus}
-          onSubmit={appendNote}
-          onSenderOpenChange={
-            editingNote
-              ? setComposerSenderOpen
-              : (senderOpen) => outgoing.session?.edit({ senderOpen })
-          }
-          onToggleTimestamp={() => {
-            if (!editingNote) {
-              const timestampOpen = !outgoing.view.timestampOpen;
-              outgoing.session?.edit({
-                timestampOpen,
-                timestamp:
-                  outgoing.view.timestamp ||
-                  (timestampOpen ? toDateTimeLocalValue(Date.now()) : ""),
-              });
-              return;
-            }
-            setComposerTimestampOpen((current) => {
-              const next = !current;
-              if (next && !draftTimestamp) {
-                setDraftTimestamp(toDateTimeLocalValue(Date.now()));
-              }
-              return next;
-            });
-          }}
-          copiedNoteId={copiedNoteId}
-          navigationDisabled={savingNote}
-        />
-      ) : (
-        <HomeWorkspace
-          state={placeholderState}
-          onCreate={() => {
-            selectionRequest.current++;
-            pendingSelection.current = undefined;
-            setDialog("create");
-          }}
+      <div className="workspace-context">
+        <div
+          className="workspace-base"
+          inert={isDashboard}
+          aria-hidden={isDashboard || undefined}
         >
-          {!narrowHome &&
-            (placeholderState === "empty" || placeholderState === "choose") && (
-              <HomeUtilities updates={homeUpdates} />
-            )}
-        </HomeWorkspace>
-      )}
+          {mode === "settings" ? (
+            settingsSection === "general" ? (
+              <GeneralSettingsWorkspace
+                showExamples={showExamples}
+                alwaysShowMessageTime={alwaysShowMessageTime}
+                onMessageTimeChange={(alwaysShowMessageTime) =>
+                  workspacePreferences.update({ alwaysShowMessageTime })
+                }
+                onChange={updateExamplesVisibility}
+                warning=""
+              />
+            ) : settingsSection === "appearance" ? (
+              <AppearanceSettingsWorkspace
+                theme={theme}
+                onThemeChange={(theme) =>
+                  workspacePreferences.update({ theme })
+                }
+              />
+            ) : (
+              <BackupSettingsWorkspace
+                projects={chats.filter((chat) => !chat.projectId)}
+                onPreview={previewDatabase}
+                unavailable={
+                  importing ||
+                  savingNote ||
+                  projectMutationIds.size > 0 ||
+                  pendingNoteCount > 0
+                }
+                onExport={exportDatabase}
+                onImport={importDatabase}
+              />
+            )
+          ) : example ? (
+            <ExampleReadOnlyContext.Provider value={explainExampleReadOnly}>
+              <ChatWorkspace
+                alwaysShowMessageTime={alwaysShowMessageTime}
+                key={`${example.id}:${example.revision}`}
+                detail={{ ...example, id: `${example.id}:${example.revision}` }}
+                readingPositions={readingPositions}
+                searchQueries={searchQueries}
+                exampleGlow={exampleGlow}
+                exampleCopyAction={
+                  <button
+                    className="button button-primary example-copy-button"
+                    disabled={copyingExample}
+                    onClick={() => void createExampleCopy()}
+                  >
+                    {copyingExample ? "Creating copy…" : "Create editable copy"}
+                  </button>
+                }
+                exampleError={
+                  error ? (
+                    <p role="alert" className="composer-error">
+                      {error}{" "}
+                      <button
+                        className="button button-quiet"
+                        onClick={() => {
+                          refreshProjectSummaries();
+                          void selectExample(example.slug);
+                        }}
+                      >
+                        Refresh example and projects
+                      </button>
+                    </p>
+                  ) : undefined
+                }
+                draft=""
+                draftSender=""
+                draftTimestamp=""
+                error=""
+                editingAttachmentIds={[]}
+                pendingFiles={[]}
+                historyFilter={historyFilter}
+                saving={false}
+                senderOpen={false}
+                timestampOpen={false}
+                onBack={backToProjects}
+                onCustomize={() => {}}
+                onCopyNote={copyNote}
+                onAttachmentAction={async () => {}}
+                onEditNote={() => {}}
+                onCancelEditNote={() => {}}
+                onDeleteNote={() => {}}
+                onDraftChange={() => {}}
+                onDraftSenderChange={() => {}}
+                onDraftTimestampChange={() => {}}
+                onFilesSelected={() => {}}
+                onHistoryFilterChange={setHistoryFilter}
+                onRemoveEditingAttachment={() => {}}
+                onRemovePendingFile={() => {}}
+                onSetNoteLabel={async () => {}}
+                onSubmit={() => {}}
+                onSenderOpenChange={() => {}}
+                onToggleTimestamp={() => {}}
+                copiedNoteId={copiedNoteId}
+                navigationDisabled={copyingExample}
+              />
+            </ExampleReadOnlyContext.Provider>
+          ) : active && editingProjectId === active.id ? (
+            <ProjectEditWorkspace
+              key={active.id}
+              chat={active}
+              mutationPending={projectMutationIds.has(active.id)}
+              onBack={() => setEditingProjectId(undefined)}
+              onSubmit={updateChat}
+            />
+          ) : active ? (
+            <ChatWorkspace
+              alwaysShowMessageTime={alwaysShowMessageTime}
+              key={`${active.id}:${navigationRevision}`}
+              chats={chats}
+              projectApi={api}
+              onBatchNotes={batchNotes}
+              subthreadBusy={
+                projectMutationIds.has(active.id) ||
+                projectMutationIds.has(active.projectId ?? active.id)
+              }
+              onNewSubthread={(sourceNoteId) =>
+                setSubthreadSource({ chatId: active.id, sourceNoteId })
+              }
+              onNavigate={(id, noteId, fallback) =>
+                void selectChat(id, noteId, fallback)
+              }
+              navigationTarget={navigationTarget}
+              onSearchDestinationOpened={clearNavigationTarget}
+              onOpenSearchResult={(id, noteId) =>
+                void selectChat(id, noteId, undefined, true)
+              }
+              onTaskChange={(note, body) =>
+                runNoteMutation(() => updateNote(note, { body }))
+              }
+              sendFeedback={
+                sendFeedback?.projectId === active.id ? sendFeedback : undefined
+              }
+              readingPositions={readingPositions}
+              searchQueries={searchQueries}
+              detail={active}
+              draft={editingNote ? draft : outgoing.view.body}
+              draftSender={editingNote ? draftSender : outgoing.view.sender}
+              draftTimestamp={
+                editingNote ? draftTimestamp : outgoing.view.timestamp
+              }
+              draftLocked={!editingNote && !outgoing.view.ready}
+              uploadFailed={
+                outgoing.view.status === "error" ||
+                outgoing.view.status === "conflict"
+              }
+              draftNotice={!editingNote && <DraftNotice outgoing={outgoing} />}
+              error={error}
+              editingNote={editingNote}
+              editingAttachmentIds={editingAttachmentIds}
+              pendingFiles={editingNote ? pendingFiles : outgoing.view.files}
+              historyFilter={historyFilter}
+              saving={savingNote}
+              senderOpen={
+                editingNote ? composerSenderOpen : outgoing.view.senderOpen
+              }
+              timestampOpen={
+                editingNote
+                  ? composerTimestampOpen
+                  : outgoing.view.timestampOpen
+              }
+              onBack={backToProjects}
+              onCustomize={() => setEditingProjectId(active.id)}
+              onCopyNote={copyNote}
+              onAttachmentAction={attachmentAction}
+              onEditNote={startEditingNote}
+              onCancelEditNote={cancelEditingNote}
+              onDeleteNote={deleteNote}
+              onDraftChange={
+                editingNote
+                  ? setDraft
+                  : (body) => outgoing.session?.edit({ body })
+              }
+              onDraftSenderChange={
+                editingNote
+                  ? setDraftSender
+                  : (sender) => outgoing.session?.edit({ sender })
+              }
+              onDraftTimestampChange={
+                editingNote
+                  ? setDraftTimestamp
+                  : (timestamp) => outgoing.session?.edit({ timestamp })
+              }
+              onFilesSelected={editingNote ? addPendingFiles : attachToDraft}
+              onHistoryFilterChange={setHistoryFilter}
+              onRemoveEditingAttachment={removeEditingAttachment}
+              onRemovePendingFile={
+                editingNote
+                  ? removePendingFile
+                  : (index) =>
+                      outgoing.session?.edit({
+                        files: outgoing.view.files.filter(
+                          (_, i) => i !== index,
+                        ),
+                      })
+              }
+              onSetNoteLabel={setNoteLabel}
+              onSetTaskStatus={setNoteTaskStatus}
+              onSubmit={appendNote}
+              onSenderOpenChange={
+                editingNote
+                  ? setComposerSenderOpen
+                  : (senderOpen) => outgoing.session?.edit({ senderOpen })
+              }
+              onToggleTimestamp={() => {
+                if (!editingNote) {
+                  const timestampOpen = !outgoing.view.timestampOpen;
+                  outgoing.session?.edit({
+                    timestampOpen,
+                    timestamp:
+                      outgoing.view.timestamp ||
+                      (timestampOpen ? toDateTimeLocalValue(Date.now()) : ""),
+                  });
+                  return;
+                }
+                setComposerTimestampOpen((current) => {
+                  const next = !current;
+                  if (next && !draftTimestamp) {
+                    setDraftTimestamp(toDateTimeLocalValue(Date.now()));
+                  }
+                  return next;
+                });
+              }}
+              copiedNoteId={copiedNoteId}
+              navigationDisabled={savingNote}
+            />
+          ) : (
+            <HomeWorkspace
+              state={placeholderState}
+              onCreate={() => {
+                selectionRequest.current++;
+                pendingSelection.current = undefined;
+                setDialog("create");
+              }}
+            >
+              {!narrowHome &&
+                (placeholderState === "empty" ||
+                  placeholderState === "choose") && (
+                  <HomeUtilities updates={homeUpdates} />
+                )}
+            </HomeWorkspace>
+          )}
+        </div>
+        {visitedDashboard && (
+          <div
+            className="dashboard-layer"
+            inert={!isDashboard}
+            aria-hidden={!isDashboard || undefined}
+          >
+            <TaskDashboard
+              chats={chats}
+              tasks={dashboard.tasks}
+              scope={scope}
+              visible={isDashboard}
+              preferences={workspacePreferences.preferences.dashboard}
+              onPreferences={(patch) =>
+                workspacePreferences.update({ dashboard: patch })
+              }
+              onClearScope={clearBoardScope}
+              onOpenSource={(task: DashboardTask) =>
+                void selectChat(task.chatId, task.id, undefined, true, true)
+              }
+              onChangeStatus={setNoteTaskStatus}
+              returnFocusId={returnFocusId}
+              onReturnFocusRestored={() => setReturnFocusId(undefined)}
+              loading={loadState === "loading" || dashboard.loading}
+              error={
+                sourceError ||
+                dashboard.error ||
+                (loadState === "error"
+                  ? "The project list could not be loaded."
+                  : "")
+              }
+              onRetry={() => {
+                setSourceError("");
+                refreshProjectSummaries();
+                void dashboard.refresh();
+              }}
+            />
+          </div>
+        )}
+      </div>
       {subthreadSource && (
         <SubthreadForm
           source={subthreadSource}

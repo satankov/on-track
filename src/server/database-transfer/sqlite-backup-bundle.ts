@@ -52,7 +52,10 @@ import {
   LABELS,
   MAX_ATTACHMENTS_PER_MESSAGE,
 } from "../../domain/validation.js";
-import { applyBundledMigrations } from "../db/database.js";
+import {
+  applyBundledMigrations,
+  CURRENT_SCHEMA_VERSION,
+} from "../db/database.js";
 import {
   isCanonicalAttachmentFilename,
   isCanonicalAttachmentMediaType,
@@ -65,7 +68,7 @@ import {
 
 export const SQL_ON_TRACK_BACKUP_APPLICATION_ID = 0x4f545242;
 export const SQL_ON_TRACK_BACKUP_FORMAT_VERSION = 1;
-export const SQL_ON_TRACK_BACKUP_SCHEMA_VERSION = 16;
+export const SQL_ON_TRACK_BACKUP_SCHEMA_VERSION = CURRENT_SCHEMA_VERSION;
 const LEGACY_SCHEMA_MIGRATIONS: Readonly<
   Record<number, { migrationAt: number; migrationCount: number }>
 > = {
@@ -75,6 +78,8 @@ const LEGACY_SCHEMA_MIGRATIONS: Readonly<
   12: { migrationAt: 1794839960460, migrationCount: 13 },
   14: { migrationAt: 1794908242511, migrationCount: 15 },
   15: { migrationAt: 1794910558350, migrationCount: 16 },
+  16: { migrationAt: 1796986625698, migrationCount: 17 },
+  17: { migrationAt: 1797026442905, migrationCount: 18 },
   13: { migrationAt: 1794905488811, migrationCount: 14 },
   11: { migrationAt: 1793608243633, migrationCount: 12 },
   10: { migrationAt: 1793364000000, migrationCount: 11 },

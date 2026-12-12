@@ -241,7 +241,7 @@ may be smaller; verify target size/spacing and do not shrink them further.
 ### Project rail
 
 The rail header, footer and edge meet the surrounding surfaces without dividing lines.
-The footer contains the Settings icon. The conversation header shares the history surface.
+The footer holds an icon-only workspace switch in Dashboard, Chats, Settings order. Right-align its capsule 15px from the rail edge. At rail widths of 260–300px the capsule is 142–166px wide. Three equal cells center the 20px glyphs in 38px targets. The neutral thumb fills one cell, sits 3px inside the track and slides in 150ms. Give the track and thumb fully rounded ends. Their fills define both shapes. The conversation header shares the history surface.
 
 A project or child occupies one title row, at least 40px high (44px on narrow/touch layouts).
 Hover or keyboard focus reveals a trailing strip ordered **Alert, Pin/Unpin, Archive, Delete**.
@@ -256,6 +256,14 @@ both at rest and in the expanded strip. The inactive shortcut uses the muted dot
 Clearing it returns the row to its message-derived Attention state. Expose the meaning
 and current state in accessible text. Display mutation errors beside the affected row.
 Section headings contain their name and disclosure chevron. The wordmark stands alone.
+
+### Desktop task dashboard
+
+Keep the rail in place across Chats and Dashboard. Chats shows the open conversation with its project-colored leading mark and existing pin treatment. Dashboard uses a neutral selected row. Each workspace remembers its own selection, tree expansion and scroll position while switching. A first visit to Dashboard shows all active threads.
+
+Reveal the dashboard by extending `--rail` from left to right across the content area in 220ms. Reverse from the current position when switching back. Reduced motion switches immediately. Place Sort and View above the board in the 42px history-filter family. When a thread is selected, add **Clear selection** immediately after View. Use `--focus` blue for that action, a non-default sort and a customized view. Sort reveals Default, Attention and Date on hover or keyboard focus. Its expanded track and selected segment share the borderless, fully rounded Tasks treatment. View uses the standard square checkboxes and indents **Split by subthread** under **Split rows by project**.
+
+Give the two active columns the available width. Fold Done to its glyph, name, complete count and disclosure. Its heading and folded surface accept status drops. Cards use flat message surfaces, a 0.84rem read-only Markdown excerpt, the status capsule and the existing Attention mark. Show the full source path on a flat board. In project rows show only a child name when present. Nested Main and subthread headings supply the entire path. The card's accessible source action always names the full conversation. All rows share one batch of 20 completions. [Desktop dashboard specimen](branding/threadstr/ui/index.html#task-dashboard)
 
 ### Settings and Edit project
 
@@ -433,7 +441,7 @@ When Task status is enabled for the active conversation, the desktop Tasks row s
   within its viewport height cap, accounting for the two-row filter area.
 - Label chips are borderless muted tonal pills; icon-only labels have transparent
   backgrounds. Reuse `LabelGlyph`, existing SVG icon components and catalog.
-- A task sits first on the existing label line in a 25 × 18px capsule. Its solid project action fill and on-action ink distinguish it from ordinary chips. All three glyphs share a 14px canvas, centered ring and rounded stroke. To do is an empty ring, In progress fills its left half, and Done fills the whole circle with a check cut out of the center. The inline track stays label-sized. Its selected segment slides over 130ms and moves immediately with reduced motion. The trailing × clears the state.
+- A task sits first on the existing label line in a 25 × 18px capsule. Its solid project action fill and on-action ink distinguish it from ordinary chips. All three glyphs share a 14px canvas, centered ring and rounded stroke. To do is an empty ring, In progress fills its left half, and Done fills the whole circle with a check cut out of the center. Expanded Tasks uses a borderless capsule with fully rounded ends and equal insets around the selected segment. The inline track stays label-sized. Its selected segment slides over 130ms and moves immediately with reduced motion. The trailing × clears the state.
 - The label picker opens directly to a full-width horizontal status row. Status and ordinary rows share a minimum height of `max(34px, 2.125rem)`, 0.76rem type and 650 weight, so both scale with desktop text settings. A subtle divider separates the selector from the single column of ordinary labels in their configured order. Keep the fieldset’s name accessible. [Interactive cookbook specimen](branding/threadstr/ui/index.html#task-status)
 - Label popup: native checkbox choices, keyboard/Escape/focus behavior, automatic
   up/down placement within the viewport. Shadow separates the floating layer;

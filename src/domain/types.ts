@@ -56,6 +56,20 @@ export interface ChatDetail extends Chat {
   notes: Note[];
 }
 
+/** A saved message projected for the board. projectId is the root, including for Main. */
+export interface DashboardTask {
+  id: string;
+  chatId: string;
+  projectId: string;
+  /** A bounded excerpt of the original message. */
+  body: string;
+  createdAt: number;
+  taskStatus: TaskStatus;
+  attention: boolean;
+  firstFilename: string | null;
+  fileCount: number;
+}
+
 export interface NoteAttachment {
   id: string;
   noteId: string;

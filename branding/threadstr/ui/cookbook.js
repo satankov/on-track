@@ -291,9 +291,6 @@ railStrip.addEventListener("click", (event) => {
           ? "attention-dot attention-dot--today"
           : "attention-dot attention-dot--earlier";
     }
-  } else {
-    document.querySelector("#cb-shortcuts-status").textContent =
-      `${button.title} Navigation ideas — specimen only.`;
   }
 });
 
@@ -622,6 +619,539 @@ document.getElementById("cb-open-history").addEventListener("click", () => {
 });
 
 const pictureViewer = document.querySelector("#cb-picture-viewer");
+function setupDashboardSpecimen() {
+  const frame = document.querySelector(".cb-dashboard-frame");
+  const board = frame.querySelector(".task-dashboard");
+  const lanes = board.querySelector(".board-lanes");
+  const track = frame.querySelector(".workspace-switch-track");
+  const destinations = [...track.querySelectorAll("button")];
+  const tree = frame.querySelector("#cb-workspace-tree");
+  const rows = [...tree.querySelectorAll("[data-project-row]")];
+  const projects = rows.filter(
+    (row) => !row.classList.contains("project-row--subthread"),
+  );
+  const chats = new Map(
+    rows.map((row, index) => [
+      row.dataset.projectRow,
+      {
+        id: row.dataset.projectRow,
+        root: row.dataset.parent || row.dataset.projectRow,
+        name: row.querySelector("strong").textContent,
+        accent: row.dataset.accent,
+        index,
+      },
+    ]),
+  );
+  const messages = [
+    ...document.querySelector("#cb-board-messages").content.children,
+  ];
+  const options = frame.querySelector("#cb-board-view");
+  const sort = frame.querySelector(".board-sort");
+  const sortTrigger = sort.querySelector("button");
+  const sortOptions = sort.querySelector(".board-sort-options");
+  const viewTrigger = frame.querySelector(".board-view button");
+  const clear = frame.querySelector(".board-clear-scope");
+  const chatPane = frame.querySelector("#cb-dashboard-chat");
+  const settings = frame.querySelector("#cb-dashboard-settings");
+  const history = chatPane.querySelector(".cb-source-history");
+  const names = { todo: "To do", in_progress: "In progress", done: "Done" };
+  const glyphs = {
+    todo: "cb-task-todo",
+    in_progress: "cb-task-progress",
+    done: "cb-task-done",
+  };
+  const fields = Object.fromEntries(
+    [...options.elements].map((input) => [input.name, input]),
+  );
+  let mode = "dashboard",
+    activeChat = "navigation",
+    scope = null,
+    expanded = true;
+  let sorting = "default",
+    reverse = false,
+    done = false;
+  let sourceMessage = null;
+  let removedChat = null;
+  function icon(id, className) {
+    const namespace = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(namespace, "svg"),
+      use = document.createElementNS(namespace, "use");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", className);
+    use.setAttribute("href", "#" + id);
+    svg.append(use);
+    return svg;
+  }
+  function setMode(next) {
+    mode = next;
+    const dashboard = mode === "dashboard";
+    frame.dataset.workspace = mode;
+    const index = ["dashboard", "projects", "settings"].indexOf(mode);
+    track.style.setProperty("--destination-index", index);
+    destinations.forEach((btn, i) => {
+      if (index === i) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
+    });
+    frame.querySelector(".workspace-base").inert = dashboard;
+    frame.querySelector(".dashboard-layer").inert = !dashboard;
+    chatPane.hidden = mode === "settings";
+    settings.hidden = mode !== "settings";
+    frame.querySelector("#cb-settings-rail").hidden = mode !== "settings";
+    frame.querySelector("#cb-rail-create").hidden = mode === "settings";
+    frame.querySelector("#cb-tree-list").hidden = mode === "settings";
+    frame.querySelector("#cb-toggle-tree").hidden = mode === "settings";
+    if (mode === "settings")
+      frame.querySelector(
+        'input[name="workspace-theme"][value="' + root.dataset.theme + '"]',
+      ).checked = true;
+    refreshTree();
+    if (mode === "projects") renderChat();
+  }
+  function refreshTree() {
+    for (const row of rows) {
+      const chat = chats.get(row.dataset.projectRow);
+      const selected = chat.id === (mode === "dashboard" ? scope : activeChat);
+      row.hidden =
+        chat.id === removedChat || (chat.root !== chat.id && !expanded);
+      row.classList.toggle("project-row--active", selected);
+      const button = row.querySelector(".project-item");
+      button.classList.toggle("project-item--active", selected);
+      if (selected) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+      if (chat.id === "website")
+        button.setAttribute("aria-expanded", String(expanded));
+    }
+  }
+  function renderChat() {
+    const owner = chats.get(activeChat),
+      project = chats.get(owner.root);
+    chatPane.querySelector("h3").textContent =
+      owner.id === project.id
+        ? project.name
+        : project.name + " / " + owner.name;
+    history.replaceChildren();
+    for (const message of messages.filter(
+      (note) => note.dataset.chat === activeChat,
+    )) {
+      const bubble = element("article", "message-bubble");
+      bubble.dataset.accent = project.accent;
+      bubble.dataset.message = message.dataset.id;
+      bubble.tabIndex = -1;
+      const body = element("div", "note-body");
+      body.append(message.cloneNode(true));
+      const date = element("time", "message-time", message.dataset.created);
+      date.dateTime = message.dataset.created;
+      bubble.append(body, date);
+      history.append(bubble);
+    }
+  }
+  function openMessage(note) {
+    activeChat = note.dataset.chat;
+    sourceMessage = note.dataset.id;
+    if (chats.get(activeChat).root !== activeChat) expanded = true;
+    setPanel();
+    setMode("projects");
+    history
+      .querySelector('[data-message="' + sourceMessage + '"]')
+      .focus({ preventScroll: true });
+  }
+  function card(note) {
+    const owner = chats.get(note.dataset.chat),
+      project = chats.get(owner.root);
+    const main = owner.id === project.id,
+      status = note.dataset.status;
+    const fullPath = project.name + " / " + (main ? "Main" : owner.name);
+    const article = element("article", "board-card"),
+      action = element("button", "board-card-source");
+    article.dataset.accent = project.accent;
+    action.type = "button";
+    action.dataset.source = note.dataset.id;
+    action.setAttribute(
+      "aria-label",
+      "Open message in " + fullPath + ": " + note.textContent,
+    );
+    action.addEventListener("click", () => openMessage(note));
+    const excerpt = element("div", "board-card-excerpt note-body");
+    excerpt.append(note.cloneNode(true));
+    article.append(action, excerpt);
+    const path = fields.grouped.checked
+      ? !main && !fields.subthreads.checked
+        ? owner.name
+        : ""
+      : fullPath;
+    if (path) article.append(element("span", "board-card-path", path));
+    const marks = element("div", "message-labels board-card-marks");
+    const zone = element("span", "task-status-zone"),
+      mark = element(
+        "span",
+        "message-label task-status-summary task-status-static",
+      );
+    zone.dataset.placement = "message";
+    mark.title = names[status];
+    mark.append(
+      icon(glyphs[status], "task-status-glyph"),
+      element("span", "visually-hidden", names[status]),
+    );
+    zone.append(mark);
+    marks.append(zone);
+    if (note.hasAttribute("data-attention")) {
+      const attention = element(
+        "span",
+        "message-label message-label--icon-only",
+      );
+      attention.append(
+        element("span", "attention-dot attention-dot--today"),
+        element("span", "visually-hidden", "Attention"),
+      );
+      marks.append(attention);
+    }
+    article.append(marks);
+    return article;
+  }
+  function heading(status, count) {
+    const h = element("h4", "board-lane-title"),
+      part = status === "done" ? element("button", "board-done-toggle") : h;
+    part.append(
+      icon(glyphs[status], "task-status-glyph"),
+      names[status],
+      element("span", "history-filter-count", String(count)),
+    );
+    if (part !== h) {
+      part.type = "button";
+      part.setAttribute("aria-expanded", String(done));
+      part.append(
+        icon(
+          done ? "cb-board-open-icon" : "cb-board-folded-icon",
+          "board-tool-icon",
+        ),
+      );
+      part.addEventListener("click", () => {
+        done = !done;
+        renderBoard();
+        lanes
+          .querySelector(".board-done-toggle")
+          .focus({ preventScroll: true });
+      });
+      h.append(part);
+    }
+    return h;
+  }
+  function renderBoard() {
+    const filtered = messages.filter(
+      (note) =>
+        note.dataset.chat !== removedChat &&
+        (!scope ||
+          note.dataset.chat === scope ||
+          chats.get(note.dataset.chat).root === scope),
+    );
+    filtered.sort((a, b) => {
+      const defaultOrder =
+        chats.get(a.dataset.chat).index - chats.get(b.dataset.chat).index ||
+        a.dataset.created.localeCompare(b.dataset.created);
+      let priority = 0;
+      if (sorting === "attention")
+        priority =
+          Number(b.hasAttribute("data-attention")) -
+          Number(a.hasAttribute("data-attention"));
+      if (sorting === "date")
+        priority = b.dataset.created.localeCompare(a.dataset.created);
+      return (reverse ? -priority : priority) || defaultOrder;
+    });
+    const grouped = fields.grouped.checked,
+      nested = grouped && fields.subthreads.checked;
+    board.toggleAttribute("data-compact", fields.compact.checked);
+    options.querySelector(".board-subthreads-option").hidden = !grouped;
+    clear.hidden = scope === null;
+    if (scope)
+      clear.title =
+        "Show all threads (currently " + chats.get(scope).name + ")";
+    viewTrigger.classList.toggle(
+      "history-filter-button--active",
+      grouped || fields.compact.checked,
+    );
+    lanes.toggleAttribute("data-grouped", grouped);
+    lanes.toggleAttribute("data-done-open", done);
+    lanes.replaceChildren();
+    const headings = element("div", "board-group-headings");
+    for (const status of Object.keys(names)) {
+      const items = filtered.filter((note) => note.dataset.status === status);
+      const h = heading(status, items.length);
+      if (grouped) {
+        headings.append(h);
+        continue;
+      }
+      const lane = element("section", "board-lane");
+      lane.dataset.lane = status;
+      const list = element("div", "board-lane-list");
+      if (status !== "done" || done) list.append(...items.map(card));
+      lane.append(h, list);
+      lanes.append(lane);
+    }
+    if (!grouped) return;
+    lanes.append(headings);
+    for (const row of projects) {
+      const project = chats.get(row.dataset.projectRow);
+      const items = filtered.filter(
+        (note) => chats.get(note.dataset.chat).root === project.id,
+      );
+      if (!items.length) continue;
+      const group = element("section", "board-project");
+      group.dataset.accent = project.accent;
+      group.append(element("h5", "board-project-title", project.name));
+      const owners = nested
+        ? [...chats.values()].filter(
+            (chat) =>
+              chat.root === project.id &&
+              items.some((note) => note.dataset.chat === chat.id),
+          )
+        : [project];
+      for (const owner of owners) {
+        const parent = nested ? element("section", "board-owner") : group;
+        if (nested) {
+          parent.append(
+            element(
+              "h6",
+              "board-owner-title",
+              owner.id === project.id ? "Main" : owner.name,
+            ),
+          );
+          group.append(parent);
+        }
+        const cells = element("div", "board-project-cells");
+        for (const status of Object.keys(names)) {
+          const cell = element("section", "board-cell");
+          cell.dataset.lane = status;
+          const matches = items.filter(
+            (note) =>
+              note.dataset.status === status &&
+              (!nested || note.dataset.chat === owner.id),
+          );
+          cell.append(
+            element(
+              "div",
+              "board-cell-title",
+              names[status] + " " + matches.length,
+            ),
+          );
+          if (status === "done" && !done)
+            cell.append(
+              element("span", "board-folded-count", String(matches.length)),
+            );
+          else cell.append(...matches.map(card));
+          cells.append(cell);
+        }
+        parent.append(cells);
+      }
+      lanes.append(group);
+    }
+  }
+  function setPanel(panel) {
+    const sortOpen = panel === "sort",
+      viewOpen = panel === "view";
+    sort.dataset.open = String(sortOpen);
+    sortOptions.hidden = !sortOpen;
+    options.hidden = !viewOpen;
+    sortTrigger.setAttribute("aria-expanded", String(sortOpen));
+    viewTrigger.setAttribute("aria-expanded", String(viewOpen));
+  }
+  const sortButtons = ["default", "attention", "date"].map((key) => {
+    const button = element("button", "task-status-option");
+    const name = key[0].toUpperCase() + key.slice(1);
+    button.type = "button";
+    button.dataset.sort = key;
+    button.setAttribute("aria-label", name);
+    button.append(
+      key === "attention"
+        ? element("span", "attention-dot attention-dot--today")
+        : icon("cb-board-" + key + "-icon", "board-tool-icon"),
+      name,
+    );
+    if (key !== "default")
+      button.append(element("span", "board-sort-direction"));
+    button.addEventListener("click", () => {
+      reverse = key !== "default" && sorting === key && !reverse;
+      sorting = key;
+      paintSort();
+      renderBoard();
+    });
+    sortOptions.append(button);
+    return button;
+  });
+  function paintSort() {
+    sortTrigger.classList.toggle(
+      "history-filter-button--active",
+      sorting !== "default",
+    );
+    const direction =
+      sorting === "date"
+        ? reverse
+          ? "Oldest first"
+          : "Newest first"
+        : sorting === "attention"
+          ? reverse
+            ? "Unmarked first"
+            : "Attention first"
+          : "Chat order";
+    sortTrigger.title = direction;
+    for (const button of sortButtons) {
+      const selected = button.dataset.sort === sorting;
+      button.setAttribute("aria-pressed", String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      const mark = button.querySelector(".board-sort-direction");
+      if (mark) mark.textContent = reverse ? "↑" : "↓";
+    }
+  }
+  sort.addEventListener("pointerenter", () => {
+    if (options.hidden) setPanel("sort");
+  });
+  sort.addEventListener("pointerleave", () => {
+    if (inputMethod !== "keyboard" || !sort.contains(document.activeElement))
+      setPanel();
+  });
+  sortTrigger.addEventListener("focus", () => {
+    if (sortTrigger.matches(":focus-visible")) setPanel("sort");
+  });
+  sortTrigger.addEventListener("click", () => setPanel("sort"));
+  sort.addEventListener("keydown", (event) => {
+    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    setPanel("sort");
+    const i = sortButtons.indexOf(document.activeElement),
+      last = sortButtons.length - 1;
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? last
+          : event.key === "ArrowRight"
+            ? (i + 1) % sortButtons.length
+            : i <= 0
+              ? last
+              : i - 1;
+    sortButtons[next].focus();
+  });
+  viewTrigger.addEventListener("click", () => {
+    setPanel(options.hidden ? "view" : null);
+  });
+  options.addEventListener("change", renderBoard);
+  clear.addEventListener("click", () => {
+    scope = null;
+    setPanel();
+    refreshTree();
+    renderBoard();
+    viewTrigger.focus({ preventScroll: true });
+  });
+  const toolbar = frame.querySelector(".board-toolbar");
+  railStrip.addEventListener("click", (event) => {
+    const action = event.target.closest("button")?.dataset.projectAction;
+    if (action !== "archive" && action !== "delete") return;
+    if (
+      action === "delete" &&
+      !window.confirm("Delete Navigation ideas from this example?")
+    )
+      return;
+    removedChat = "navigation";
+    if (scope === removedChat) scope = null;
+    if (activeChat === removedChat) activeChat = "website";
+    showShortcuts(false);
+    setMode(mode);
+    renderBoard();
+    const notice = document.querySelector("#cb-shortcuts-status");
+    const undo = element("button", "text-button", "Undo");
+    undo.type = "button";
+    undo.addEventListener("click", () => {
+      removedChat = null;
+      notice.replaceChildren();
+      setMode(mode);
+      renderBoard();
+      railRow.querySelector(".project-item").focus({ preventScroll: true });
+    });
+    notice.replaceChildren(
+      action === "archive"
+        ? "Archived Navigation ideas. "
+        : "Deleted Navigation ideas. ",
+      undo,
+    );
+    rows[0].querySelector(".project-item").focus({ preventScroll: true });
+  });
+  const toggleTree = frame.querySelector("#cb-toggle-tree");
+  toggleTree.addEventListener("click", () => {
+    const open = frame
+      .querySelector(".project-rail")
+      .toggleAttribute("data-tree-open");
+    toggleTree.setAttribute("aria-expanded", String(open));
+  });
+  toolbar.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const trigger = options.hidden ? sortTrigger : viewTrigger;
+    trigger.focus({ preventScroll: true });
+    setPanel();
+    event.preventDefault();
+  });
+  toolbar.addEventListener("focusout", (event) => {
+    if (!toolbar.contains(event.relatedTarget)) setPanel();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!toolbar.contains(event.target)) setPanel();
+  });
+  rows.forEach((row) => {
+    row.querySelector(".project-item").addEventListener("click", () => {
+      const id = row.dataset.projectRow;
+      if (id === "website") expanded = scope === id ? !expanded : true;
+      scope = id;
+      if (mode !== "dashboard") activeChat = id;
+      frame.querySelector(".project-rail").removeAttribute("data-tree-open");
+      toggleTree.setAttribute("aria-expanded", "false");
+      refreshTree();
+      renderBoard();
+      if (mode === "projects") renderChat();
+    });
+  });
+  destinations.forEach((btn, index) => {
+    btn.addEventListener("click", () => {
+      setPanel();
+      setMode(["dashboard", "projects", "settings"][index]);
+      if (mode === "dashboard" && sourceMessage) {
+        board
+          .querySelector('[data-source="' + sourceMessage + '"]')
+          ?.focus({ preventScroll: true });
+        sourceMessage = null;
+      }
+    });
+    btn.addEventListener("keydown", (event) => {
+      const target = {
+        ArrowRight: (index + 1) % 3,
+        ArrowLeft: (index + 2) % 3,
+        Home: 0,
+        End: 2,
+      }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      destinations[target].focus();
+    });
+  });
+  settings.addEventListener("change", (event) => {
+    if (event.target.name === "workspace-theme")
+      document
+        .querySelector(
+          'input[name="theme"][value="' + event.target.value + '"]',
+        )
+        .click();
+  });
+  document
+    .querySelector(".cb-header .cb-theme-control")
+    .addEventListener("change", (event) => {
+      settings.querySelector(
+        'input[value="' + event.target.value + '"]',
+      ).checked = true;
+    });
+  paintSort();
+  renderBoard();
+  setMode(mode);
+}
+setupDashboardSpecimen();
 document
   .querySelector("#cb-picture-open")
   .addEventListener("click", () => pictureViewer.showModal());

@@ -660,6 +660,121 @@ describe("local project-chat API", () => {
     ).toBe(404);
   });
 
+  it("keeps the strict schema-16 preference responses usable alongside a dashboard client", async () => {
+    const legacy = {
+      theme: "light",
+      initialized: false,
+      showExamples: true,
+      alwaysShowMessageTime: true,
+      collapsedSections: {
+        Pinned: false,
+        Projects: false,
+        Archive: false,
+        Examples: false,
+      },
+    };
+    const path = "/api/preferences";
+    expect((await app.inject(path)).json()).toEqual(legacy);
+    const initialized = await app.inject({
+      method: "POST",
+      url: path + "/initialize",
+      payload: { theme: "dark" },
+    });
+    const dark = { ...legacy, theme: "dark", initialized: true };
+    expect(initialized.json()).toEqual(dark);
+    const dashboard = {
+      sort: "date",
+      reversed: true,
+      compact: true,
+      grouped: false,
+    };
+    const saved = await app.inject({
+      method: "PATCH",
+      url: path + "?dashboard=1",
+      payload: { dashboard },
+    });
+    expect(saved.json()).toEqual({ ...dark, dashboard });
+    const patched = await app.inject({
+      method: "PATCH",
+      url: path,
+      payload: { alwaysShowMessageTime: false },
+    });
+    const shared = { ...dark, alwaysShowMessageTime: false };
+    expect(patched.json()).toEqual(shared);
+    expect((await app.inject(path + "?dashboard=1")).json()).toEqual({
+      ...shared,
+      dashboard,
+    });
+    const reinitialized = await app.inject({
+      method: "POST",
+      url: path + "/initialize?dashboard=1",
+      payload: {},
+    });
+    expect(reinitialized.json()).toEqual({ ...shared, dashboard });
+    expect((await app.inject(path + "/bootstrap.js")).body).not.toContain(
+      '"dashboard":',
+    );
+    expect(
+      (await app.inject(path + "/bootstrap.js?dashboard=1")).body,
+    ).toContain(JSON.stringify(dashboard));
+  });
+
+  it("preserves nested rows across schema-17 dashboard writes and exposes them to schema-18 clients", async () => {
+    const path = "/api/preferences";
+    const newVersion = path + "?dashboard=2";
+    const first = await app.inject({
+      method: "POST",
+      url: path + "/initialize?dashboard=2",
+      payload: { dashboard: { grouped: true, subthreads: true } },
+    });
+    expect(first.statusCode).toBe(200);
+    expect(first.json().dashboard).toMatchObject({
+      grouped: true,
+      subthreads: true,
+    });
+    const previous = {
+      sort: "date",
+      reversed: false,
+      compact: true,
+      grouped: false,
+    };
+    const changed = await app.inject({
+      method: "PATCH",
+      url: path + "?dashboard=1",
+      payload: { dashboard: previous },
+    });
+    expect(changed.json().dashboard).toEqual(previous);
+    expect((await app.inject(path + "?dashboard=1")).json().dashboard).toEqual(
+      previous,
+    );
+    expect(
+      (await app.inject(path + "/bootstrap.js?dashboard=1")).body,
+    ).not.toContain('"subthreads"');
+    expect((await app.inject(newVersion)).json().dashboard).toEqual({
+      ...previous,
+      subthreads: true,
+    });
+    expect(
+      (await app.inject(path + "/bootstrap.js?dashboard=2")).body,
+    ).toContain('"subthreads":true');
+    const invalid = await app.inject({
+      method: "PATCH",
+      url: newVersion,
+      payload: { dashboard: { subthreads: "false" } },
+    });
+    expect(invalid.statusCode).toBe(400);
+    const saved = await app.inject({
+      method: "PATCH",
+      url: newVersion,
+      payload: { dashboard: { grouped: true } },
+    });
+    expect(saved.json().dashboard).toEqual({
+      ...previous,
+      grouped: true,
+      subthreads: true,
+    });
+  });
+
   it("persists workspace preferences and lets the database win over stale browser initialization", async () => {
     const get = await app.inject({ method: "GET", url: "/api/preferences" });
     expect(get.statusCode).toBe(200);

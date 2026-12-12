@@ -202,6 +202,19 @@ export class ChatService {
     return this.repository.listChats(this.clock());
   }
 
+  listDashboardTasks() {
+    return this.repository.listDashboardTasks();
+  }
+
+  locateDashboardSource(noteId: string) {
+    const source = this.repository.locateDashboardSource(noteId);
+    if (!source)
+      throw new ProjectNotFoundError(
+        "This message is no longer in an active conversation.",
+      );
+    return source;
+  }
+
   getChat(id: string): ChatDetail {
     const chat = this.repository.getChat(id, this.clock());
     if (!chat) throw new ProjectNotFoundError();

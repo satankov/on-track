@@ -1,8 +1,44 @@
 import { readFileSync } from "node:fs";
 import type Database from "better-sqlite3";
 
+export function rewindToSchema17(database: Database.Database): void {
+  const version = database
+    .prepare("SELECT schema_version FROM app_metadata")
+    .pluck()
+    .get();
+  if (version !== 18) return;
+  database.transaction(() => {
+    database.exec(`
+      ALTER TABLE workspace_preferences DROP COLUMN dashboard_subthreads;
+      DELETE FROM __drizzle_migrations WHERE created_at > 1797026442905;
+      UPDATE app_metadata SET schema_version=17;
+    `);
+  })();
+}
+
+/** Remove board preferences when reconstructing the released task-status database. */
+export function rewindToSchema16(database: Database.Database): void {
+  rewindToSchema17(database);
+  const version = database
+    .prepare("SELECT schema_version FROM app_metadata")
+    .pluck()
+    .get();
+  if (version !== 17) return;
+  database.transaction(() => {
+    database.exec(`
+      ALTER TABLE workspace_preferences DROP COLUMN dashboard_sort;
+      ALTER TABLE workspace_preferences DROP COLUMN dashboard_reversed;
+      ALTER TABLE workspace_preferences DROP COLUMN dashboard_compact;
+      ALTER TABLE workspace_preferences DROP COLUMN dashboard_grouped;
+      DELETE FROM __drizzle_migrations WHERE created_at > 1796986625698;
+      UPDATE app_metadata SET schema_version=16;
+    `);
+  })();
+}
+
 /** Restore the shipped assignment table and its legacy marker for tracked messages. */
 export function rewindToSchema15(database: Database.Database): void {
+  rewindToSchema16(database);
   const version = database
     .prepare("SELECT schema_version FROM app_metadata")
     .pluck()

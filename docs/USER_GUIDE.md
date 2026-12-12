@@ -110,6 +110,20 @@ installers are roadmap work. Open delegates to an
 installed default application; threadstr does not provide embedded PowerPoint or
 document editing.
 
+## Task dashboard
+
+Open **Dashboard**, the leftmost icon in the sidebar footer. Your first visit shows tasks from all active projects, including Main and subthreads. Select a project title to expand it and see its family's tasks. Select a child for that conversation alone. Use **Clear selection**, beside **View**, to see all threads again.
+
+You can switch between Chats and Dashboard without losing your place. Chats remembers the conversation, draft, filters and reading position. Dashboard remembers its selected thread, expanded branches, Done pages and scroll position during the session. Choosing a different chat leaves your Dashboard selection in place.
+
+**To do** and **In progress** show the active work. **Done** starts folded with its full count. Open it for the first 20 completions, then use **Show more** to read further. Select a card's message or source path to open that exact message. Browser Back returns to the board.
+
+Drag a card by its grip or use its status selector to update the source message. The selector also clears the status. Existing tasks stay editable when their conversation stops accepting new assignments. Archived conversations leave the board until restored.
+
+Hover or focus **Sort** to choose **Default**, **Attention** or **Date**. Default follows the pinned and activity order of the sidebar, with Main first and messages in chronological order. Attention puts marked tasks first. Date puts newer messages first. Select Attention or Date again to reverse it.
+
+Cards show a short formatted Markdown preview. **View → Compact view** fits it to one line. **Split rows by project** groups cards under their project and shows the child name on cards from a subthread. Turn on **Split by subthread** to give Main and each matching subthread their own row. The row headings then supply the full source path. Sort and View choices also survive reopening the app.
+
 ## Project subthreads
 
 Each project is its **Main** conversation. Create a named subthread for a side
@@ -221,8 +235,8 @@ Explicit project selections allow up to 10,000 projects and 1 MiB of options.
 A merge can grow the workspace beyond one bundle's limits; use selective export
 for smaller project sets.
 
-The v0.3.0 workspace uses schema 16 and backup format 1. It accepts current
-backups and migrates validated schema 3–15 bundles during import. Restoring a
+The dashboard workspace uses schema 18 and backup format 1. It accepts current
+backups and migrates validated schema 3–17 bundles during import. Restoring a
 v0.0.3/schema-2 bundle is unsupported. Supported older databases migrate during
 startup. Returning to v0.2.2 requires a pre-upgrade backup.
 Export a backup before upgrading. You can isolate evaluation data

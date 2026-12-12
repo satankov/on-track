@@ -83,6 +83,8 @@ function createApi(overrides: Partial<ApiClient> = {}): ApiClient {
     getExample: vi.fn(),
     copyExample: vi.fn(),
     listChats: vi.fn().mockResolvedValue([]),
+    listDashboardTasks: vi.fn().mockResolvedValue([]),
+    locateDashboardSource: vi.fn(),
     getChat: vi.fn(),
     createSubthread: vi.fn(),
     getProject: vi.fn(),
@@ -172,6 +174,285 @@ function createApi(overrides: Partial<ApiClient> = {}): ApiClient {
 
 describe("personal project chat workspace", () => {
   beforeEach(() => localStorage.clear());
+
+  it("keeps the conversation and its draft while the dashboard uses the rail for scope", async () => {
+    const user = userEvent.setup();
+    const root = {
+      id: "move",
+      title: "Move",
+      accent: "moss",
+      createdAt: 1,
+      updatedAt: 2,
+      enabledLabels: ["todo"],
+    };
+    const child = { ...root, projectId: root.id, id: "keys", title: "Keys" };
+    const api = createApi({
+      listChats: vi.fn().mockResolvedValue([root, child]),
+      getChat: vi.fn().mockResolvedValue({ ...root, notes: [] }),
+      listDashboardTasks: vi.fn().mockResolvedValue([]),
+    });
+    render(<App api={api} />);
+    const project = await screen.findByRole("button", { name: "Open Move" });
+    await user.click(project);
+    expect(
+      screen.queryByRole("button", { name: /Clear selection/ }),
+    ).toBeNull();
+    await user.type(
+      await screen.findByLabelText("Add a note"),
+      "Keep this draft",
+    );
+    await user.click(screen.getByRole("button", { name: "Dashboard" }));
+    expect(
+      await screen.findByRole("main", { name: "Dashboard" }),
+    ).toBeVisible();
+    const board = within(screen.getByRole("main", { name: "Dashboard" }));
+    const rail = within(screen.getByRole("navigation", { name: "Projects" }));
+    expect(rail.queryByRole("button", { name: /Clear selection/ })).toBeNull();
+    expect(board.queryByRole("button", { name: "Clear selection" })).toBeNull();
+    expect(project).toHaveAttribute("aria-expanded", "false");
+    await user.click(project);
+    expect(
+      board.getByRole("button", { name: "Clear selection" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Open Keys" }));
+    await user.click(screen.getByRole("button", { name: "Chats" }));
+    expect(project).toHaveAttribute("aria-current", "page");
+    expect(rail.getByRole("button", { name: "Open Keys" })).not.toHaveAttribute(
+      "aria-current",
+    );
+    await user.click(screen.getByRole("button", { name: "Dashboard" }));
+    expect(rail.getByRole("button", { name: "Open Keys" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await user.click(board.getByRole("button", { name: "Clear selection" }));
+    expect(board.getByRole("button", { name: "View" })).toHaveFocus();
+    expect(project).toHaveAttribute("aria-expanded", "true");
+    expect(api.getChat).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Back to dashboard" }));
+    expect(screen.getByRole("main", { name: "Dashboard" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Chats" }));
+    expect(await screen.findByLabelText("Add a note")).toHaveValue(
+      "Keep this draft",
+    );
+    const openMain = screen.getByRole("button", { name: "Open Move" });
+    await user.click(openMain);
+    expect(openMain).toHaveAttribute("aria-expanded", "false");
+    expect(api.getChat).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Dashboard" }));
+    expect(openMain).toHaveAttribute("aria-expanded", "true");
+    expect(board.queryByRole("button", { name: "Clear selection" })).toBeNull();
+  });
+
+  it.each(["unsaved", "saving"])(
+    "retains the Chats project settings while the dashboard is open (%s)",
+    async (state) => {
+      window.history.replaceState(null, "", "/");
+      const user = userEvent.setup();
+      const root = {
+        id: "move",
+        title: "Move",
+        accent: "moss" as const,
+        createdAt: 1,
+        updatedAt: 2,
+        enabledLabels: [],
+        collapseLongMessages: false,
+        archivedAt: null,
+        pinnedAt: null,
+        manualAlert: false,
+        latestAttentionAt: null,
+        nextAttentionAt: null,
+      };
+      const saved = deferred<typeof root>();
+      const api = createApi({
+        listChats: vi.fn().mockResolvedValue([root]),
+        getChat: vi.fn().mockResolvedValue({ ...root, notes: [] }),
+        updateChat: vi.fn(() => saved.promise),
+      });
+      render(<App api={api} />);
+      await user.click(
+        await screen.findByRole("button", { name: "Open Move" }),
+      );
+      await user.click(await screen.findByRole("button", { name: "Edit" }));
+      const title = screen.getByLabelText("Project name");
+      await user.clear(title);
+      await user.type(title, "New title");
+      if (state === "saving")
+        await user.click(screen.getByRole("button", { name: "Save changes" }));
+      await user.click(screen.getByRole("button", { name: "Dashboard" }));
+      const board = within(
+        await screen.findByRole("main", { name: "Dashboard" }),
+      );
+      const view = board.getByRole("button", { name: "View" });
+      act(() => view.focus());
+      if (state === "saving")
+        await act(async () => saved.resolve({ ...root, title: "New title" }));
+      expect(screen.getByRole("main", { name: "Dashboard" })).toBeVisible();
+      expect(view).toHaveFocus();
+      await user.click(screen.getByRole("button", { name: "Chats" }));
+      if (state === "unsaved")
+        expect(screen.getByLabelText("Project name")).toHaveValue("New title");
+      else
+        expect(
+          screen.getByRole("heading", { name: "New title" }),
+        ).toBeVisible();
+    },
+  );
+
+  it.each(["before", "after"])(
+    "returns Chats to Home when a deleted conversation's list arrives %s leaving the dashboard",
+    async (arrival) => {
+      window.history.replaceState(null, "", "/");
+      const user = userEvent.setup();
+      const root = {
+        id: "move",
+        title: "Move",
+        accent: "moss",
+        createdAt: 1,
+        updatedAt: 2,
+      };
+      const listChats = vi.fn().mockResolvedValue([root]);
+      const getChat = vi.fn().mockResolvedValue({ ...root, notes: [] });
+      const api = createApi({ listChats, getChat });
+      render(<App api={api} />);
+      await user.click(
+        await screen.findByRole("button", { name: "Open Move" }),
+      );
+      await user.click(await screen.findByRole("button", { name: "Edit" }));
+      await user.click(screen.getByRole("button", { name: "Dashboard" }));
+      const refreshed = deferred<never[]>();
+      listChats.mockReturnValue(refreshed.promise);
+      getChat.mockRejectedValue(new Error("Project no longer exists"));
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      if (arrival === "before") await act(async () => refreshed.resolve([]));
+      await user.click(screen.getByRole("button", { name: "Chats" }));
+      if (arrival === "after") await act(async () => refreshed.resolve([]));
+      expect(screen.queryByRole("button", { name: "Open Move" })).toBeNull();
+      expect(
+        screen.getByRole("heading", {
+          name: "A quiet place for every moving project.",
+        }),
+      ).toBeVisible();
+    },
+  );
+
+  it.each(["Settings", "Clear selection"])(
+    "ignores an unfinished source lookup after %s",
+    async (action) => {
+      const user = userEvent.setup();
+      const root = {
+        id: "move",
+        title: "Move",
+        accent: "moss",
+        createdAt: 1,
+        updatedAt: 2,
+      };
+      const task = {
+        id: "keys",
+        chatId: root.id,
+        projectId: root.id,
+        body: "Collect keys",
+        createdAt: 2,
+        taskStatus: "todo",
+        attention: false,
+        firstFilename: null,
+        fileCount: 0,
+      };
+      const lookup = deferred<{ chatId: string }>();
+      const api = createApi({
+        listChats: vi.fn().mockResolvedValue([root]),
+        listDashboardTasks: vi.fn().mockResolvedValue([task]),
+        locateDashboardSource: vi.fn(() => lookup.promise),
+      });
+      render(<App api={api} />);
+      await user.click(screen.getByRole("button", { name: "Dashboard" }));
+      await user.click(
+        await screen.findByRole("button", { name: "Open Move" }),
+      );
+      await user.click(
+        await screen.findByRole("button", {
+          name: /Open message in Move.*Collect keys/i,
+        }),
+      );
+      await user.click(screen.getByRole("button", { name: action }));
+      await act(async () => lookup.resolve({ chatId: root.id }));
+      if (action === "Settings") {
+        expect(
+          screen.getByRole("navigation", { name: "Settings sections" }),
+        ).toBeVisible();
+      } else {
+        expect(screen.getByRole("main", { name: "Dashboard" })).toBeVisible();
+        expect(screen.queryByRole("button", { name: action })).toBeNull();
+        await user.click(screen.getByRole("button", { name: "Chats" }));
+      }
+      expect(api.getChat).not.toHaveBeenCalled();
+    },
+  );
+
+  it("reconciles a board write that committed before its reply was lost with the open conversation", async () => {
+    const user = userEvent.setup();
+    const root = {
+      id: "move",
+      title: "Move",
+      accent: "moss",
+      enabledLabels: ["todo"],
+      createdAt: 1,
+      updatedAt: 2,
+      archivedAt: null,
+    };
+    const note = {
+      id: "keys",
+      chatId: root.id,
+      body: "Collect keys",
+      createdAt: 2,
+      taskStatus: "todo",
+      labels: [],
+      sender: null,
+    };
+    const getChat = vi
+      .fn()
+      .mockResolvedValueOnce({ ...root, notes: [note] })
+      .mockResolvedValue({ ...root, notes: [{ ...note, taskStatus: "done" }] });
+    const task = {
+      ...note,
+      projectId: root.id,
+      attention: false,
+      firstFilename: null,
+      fileCount: 0,
+    };
+    const api = createApi({
+      getChat,
+      listChats: vi.fn().mockResolvedValue([root]),
+      listDashboardTasks: vi
+        .fn()
+        .mockResolvedValueOnce([task])
+        .mockResolvedValue([{ ...task, taskStatus: "done" }]),
+      setTaskStatus: vi.fn().mockRejectedValue(new Error("Connection lost")),
+    });
+    render(<App api={api} />);
+    await user.click(await screen.findByRole("button", { name: "Open Move" }));
+    await user.click(screen.getByRole("button", { name: "Dashboard" }));
+    const board = within(
+      await screen.findByRole("main", { name: "Dashboard" }),
+    );
+    const control = await board.findByRole("button", {
+      name: "Change task status, To do",
+    });
+    act(() => control.focus());
+    await user.keyboard("{ArrowRight}{ArrowRight}{Enter}");
+    expect(api.setTaskStatus).toHaveBeenCalledExactlyOnceWith("move", "keys", {
+      expected: "todo",
+      status: "done",
+    });
+    await waitFor(() => expect(getChat).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole("button", { name: "Chats" }));
+    expect(
+      await screen.findByRole("button", { name: "Change task status, Done" }),
+    ).toBeVisible();
+  });
 
   it("exposes the attachment input only after the conversation can accept files", async () => {
     const user = userEvent.setup();
@@ -1200,6 +1481,7 @@ describe("personal project chat workspace", () => {
       ...example,
       id: "copied-trip",
       title: "🇳🇱 Trip to Amsterdam (copy)",
+      manualAlert: false,
       createdAt: 1,
       updatedAt: 2,
       pinnedAt: null,
@@ -1207,11 +1489,15 @@ describe("personal project chat workspace", () => {
       latestAttentionAt: null,
       nextAttentionAt: null,
     };
+    const listChats = vi.fn().mockResolvedValue([]);
     const api = createApi({
       listExamples: vi.fn().mockResolvedValue(listExamples()),
       getExample: vi.fn().mockResolvedValue(example),
-      copyExample: vi.fn().mockResolvedValue({ id: project.id, project }),
-      listChats: vi.fn().mockResolvedValue([]),
+      copyExample: vi.fn(async () => {
+        listChats.mockResolvedValue([project]);
+        return { id: project.id, project };
+      }),
+      listChats,
     });
     render(<App api={api} />);
     await user.click(

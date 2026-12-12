@@ -12,6 +12,7 @@ import type {
 import type {
   Chat,
   ChatDetail,
+  DashboardTask,
   Note,
   ProjectPinState,
   ProjectArchiveState,
@@ -95,6 +96,8 @@ export interface ApiClient {
   getExample(slug: string): Promise<ExampleDetail>;
   copyExample(slug: string, revision: number): Promise<CopyExampleResult>;
   listChats(): Promise<Chat[]>;
+  listDashboardTasks(): Promise<DashboardTask[]>;
+  locateDashboardSource(noteId: string): Promise<{ chatId: string }>;
   getChat(id: string): Promise<ChatDetail>;
   createSubthread(
     id: string,
@@ -200,14 +203,15 @@ export const apiClient: ApiClient = {
       method: "POST",
       body: JSON.stringify({ revision, createdAt }),
     }),
-  getPreferences: () => request("/api/preferences", { cache: "no-store" }),
+  getPreferences: () =>
+    request("/api/preferences?dashboard=2", { cache: "no-store" }),
   initializePreferences: (input) =>
-    request("/api/preferences/initialize", {
+    request("/api/preferences/initialize?dashboard=2", {
       method: "POST",
       body: JSON.stringify(input),
     }),
   updatePreferences: (input) =>
-    request("/api/preferences", {
+    request("/api/preferences?dashboard=2", {
       method: "PATCH",
       body: JSON.stringify(input),
     }),
@@ -252,6 +256,11 @@ export const apiClient: ApiClient = {
     }
   },
   listChats: () => request<Chat[]>("/api/chats"),
+  listDashboardTasks: () => request<DashboardTask[]>("/api/dashboard/tasks"),
+  locateDashboardSource: (noteId) =>
+    request<{ chatId: string }>(
+      `/api/dashboard/sources/${encodeURIComponent(noteId)}`,
+    ),
   getChat: (id) => request<ChatDetail>(`/api/chats/${encodeURIComponent(id)}`),
   createSubthread: (id, input) =>
     request<Chat>(`/api/chats/${encodeURIComponent(id)}/subthreads`, {

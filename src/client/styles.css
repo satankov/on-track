@@ -1,4 +1,5 @@
 @import "./task-status.css";
+@import "./workspace-switch.css";
 
 :root {
   color-scheme: light;

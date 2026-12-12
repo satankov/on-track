@@ -120,6 +120,20 @@
       "when": 1796986625698,
       "tag": "0016_message_task_status",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797026442905,
+      "tag": "0017_dashboard_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797029286538,
+      "tag": "0018_dashboard_subthreads",
+      "breakpoints": true
     }
   ]
 }

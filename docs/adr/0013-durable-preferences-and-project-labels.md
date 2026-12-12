@@ -63,6 +63,23 @@ without disabling custom labels. Schema 9 kept filter/search selections, drafts 
 Schema 15 persists outgoing message drafts and attachments per conversation.
 See [message drafts](../plans/0039-message-drafts-checklists-and-reading.md).
 
+Schema 17 adds the dashboard sort, direction, compact cards and project
+grouping to the same singleton. Partial writes from different dashboard
+controls preserve each other's fields. Full replacement adopts the source
+workspace's saved dashboard preferences. A full backup from schemas 8–16 with
+initialized preferences adopts chat order, standard cards and ungrouped columns.
+Selected exports omit workspace preferences, and merges retain the destination settings.
+
+Schema 18 adds a boolean for showing subthread rows inside project groups.
+Schema-17 workspaces keep their existing sort and view, with subthread rows
+initially off. Turning off project groups retains the nested preference.
+
+Current clients request `?dashboard=2` on preference reads, writes and the
+prepaint bootstrap script. The `?dashboard=1` form returns the original four
+dashboard fields, and unqualified endpoints return the schema-16 workspace
+fields. Open tabs from either version can continue changing their own settings
+after an application upgrade.
+
 ## Verification
 
 Domain validation, SQLite migration and ownership tests, preference API/restart

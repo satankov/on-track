@@ -3,6 +3,8 @@ import {
   rewindToSchema11,
   rewindToSchema12,
   rewindToSchema15,
+  rewindToSchema16,
+  rewindToSchema17,
 } from "../../test/legacy-database.js";
 import {
   createV010Database,
@@ -11,7 +13,7 @@ import {
   V010_MIGRATION_MARKER,
 } from "../../test/released-v010.js";
 import { DEFAULT_PREFERENCES } from "../../domain/preferences.js";
-import { readPreferences } from "./preferences.js";
+import { readPreferences, updatePreferences } from "./preferences.js";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -20,6 +22,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  applyBundledMigrations,
   CURRENT_SCHEMA_VERSION,
   LATEST_BUNDLED_MIGRATION_AT,
   openDatabase,
@@ -44,6 +47,155 @@ describe("SQLite project-chat persistence", () => {
   afterEach(() => {
     database.close();
     rmSync(directory, { recursive: true, force: true });
+  });
+
+  it("adds default dashboard preferences to a schema-16 workspace and preserves separate view and sort updates on restart", () => {
+    repository.createChat({
+      id: "p",
+      title: "My project",
+      accent: "moss",
+      now: 1,
+    });
+    repository.appendNote({ id: "n", chatId: "p", body: "My task", now: 2 });
+    repository.setNoteLabel("p", "n", "todo", true);
+    updatePreferences(database, { theme: "dark" });
+    rewindToSchema16(database);
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(readPreferences(database)).toMatchObject({
+      theme: "dark",
+      initialized: true,
+      dashboard: {
+        sort: "default",
+        reversed: false,
+        compact: false,
+        grouped: false,
+        subthreads: false,
+      },
+    });
+    expect(
+      database
+        .prepare("SELECT task_status FROM notes WHERE id='n'")
+        .pluck()
+        .get(),
+    ).toBe("todo");
+    updatePreferences(database, {
+      dashboard: { sort: "date", reversed: true },
+    });
+    updatePreferences(database, { dashboard: { compact: true } });
+    expect(() =>
+      updatePreferences(database, {
+        dashboard: { sort: "messages" as "date", grouped: true },
+      }),
+    ).toThrow();
+    expect(() =>
+      database.exec("UPDATE workspace_preferences SET dashboard_compact=2"),
+    ).toThrow(/CHECK constraint/);
+    expect(() =>
+      database.exec(
+        "UPDATE workspace_preferences SET dashboard_sort='messages'",
+      ),
+    ).toThrow(/CHECK constraint/);
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(readPreferences(database).dashboard).toEqual({
+      sort: "date",
+      reversed: true,
+      compact: true,
+      grouped: false,
+      subthreads: false,
+    });
+  });
+
+  it("rolls back earlier dashboard columns and the migration marker if an upgrade fails", () => {
+    updatePreferences(database, { theme: "neutral" });
+    rewindToSchema16(database);
+    database.exec(
+      "ALTER TABLE workspace_preferences ADD COLUMN dashboard_compact text",
+    );
+    expect(() => applyBundledMigrations(database)).toThrow(
+      /ADD COLUMN dashboard_compact/,
+    );
+    expect(
+      database
+        .prepare(
+          "SELECT name FROM pragma_table_info('workspace_preferences') WHERE name LIKE 'dashboard_%'",
+        )
+        .pluck()
+        .all(),
+    ).toEqual(["dashboard_compact"]);
+    expect(
+      database.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
+    ).toBe(16);
+    expect(
+      database
+        .prepare("SELECT max(created_at) FROM __drizzle_migrations")
+        .pluck()
+        .get(),
+    ).toBe(1796986625698);
+    expect(readPreferences(database, 16).theme).toBe("neutral");
+  });
+
+  it("upgrades schema 17 with subthreads off and remembers nested rows while project grouping is off", () => {
+    updatePreferences(database, {
+      dashboard: { sort: "date", compact: true, grouped: true },
+    });
+    rewindToSchema17(database);
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(readPreferences(database).dashboard).toEqual({
+      sort: "date",
+      reversed: false,
+      compact: true,
+      grouped: true,
+      subthreads: false,
+    });
+    updatePreferences(database, { dashboard: { subthreads: true } });
+    updatePreferences(database, { dashboard: { grouped: false } });
+    expect(() =>
+      database.exec("UPDATE workspace_preferences SET dashboard_subthreads=2"),
+    ).toThrow(/CHECK constraint/);
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(readPreferences(database).dashboard).toMatchObject({
+      grouped: false,
+      subthreads: true,
+    });
+    expect(
+      updatePreferences(database, { dashboard: { grouped: true } }).dashboard,
+    ).toMatchObject({ grouped: true, subthreads: true });
+  });
+
+  it("recovers a failed subthread preference migration without changing the schema-17 workspace", () => {
+    updatePreferences(database, { dashboard: { grouped: true } });
+    rewindToSchema17(database);
+    database.exec(`CREATE TRIGGER halt_schema_change BEFORE UPDATE ON app_metadata
+      WHEN NEW.schema_version=18 BEGIN SELECT RAISE(ABORT,'Simulated interruption'); END`);
+    expect(() => applyBundledMigrations(database)).toThrow(
+      /UPDATE app_metadata/,
+    );
+    expect(
+      database
+        .prepare(
+          "SELECT name FROM pragma_table_info('workspace_preferences') WHERE name='dashboard_subthreads'",
+        )
+        .get(),
+    ).toBeUndefined();
+    expect(
+      database
+        .prepare("SELECT max(created_at) FROM __drizzle_migrations")
+        .pluck()
+        .get(),
+    ).toBe(1797026442905);
+    expect(
+      database.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
+    ).toBe(17);
+    database.exec("DROP TRIGGER halt_schema_change");
+    applyBundledMigrations(database);
+    expect(readPreferences(database).dashboard).toMatchObject({
+      grouped: true,
+      subthreads: false,
+    });
   });
 
   it("migrates only built-in Todo assignments, including archived and disabled conversations, and enforces one storage path", () => {

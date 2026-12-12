@@ -22,6 +22,7 @@ import type Database from "better-sqlite3";
 
 import type {
   Chat,
+  DashboardTask,
   Note,
   NoteAttachment,
   ProjectPinState,
@@ -199,6 +200,11 @@ const CHAT_SELECT = `SELECT chats.*, COALESCE(root.accent, chats.accent) AS effe
   LEFT JOIN subthread_origins AS origin ON origin.chat_id = chats.id
   LEFT JOIN notes AS source_note ON source_note.id = origin.source_note_id`;
 
+const ACTIVE_DASHBOARD_SOURCES = `FROM notes
+  JOIN chats AS owner ON owner.id = notes.chat_id
+  JOIN chats AS root ON root.id = COALESCE(owner.project_id, owner.id)
+  WHERE owner.archived_at IS NULL AND root.archived_at IS NULL`;
+
 export class SqliteChatRepository {
   readonly drafts: DraftRepository;
   constructor(private readonly database: Database.Database) {
@@ -302,6 +308,34 @@ export class SqliteChatRepository {
     return rows.map((row) =>
       toChat(row, labelsByChat.get(row.id) ?? [], summariesByChat.get(row.id)),
     );
+  }
+
+  listDashboardTasks(): DashboardTask[] {
+    const tasks = this.database
+      .prepare<[], Omit<DashboardTask, "attention"> & { attention: number }>(
+        `SELECT notes.id, notes.chat_id AS chatId, root.id AS projectId,
+                substr(notes.body, 1, 512) AS body, notes.created_at AS createdAt,
+                notes.task_status AS taskStatus,
+                EXISTS(SELECT 1 FROM note_labels
+                       WHERE note_id = notes.id AND label = 'attention') AS attention,
+                (SELECT filename FROM note_attachments WHERE note_id = notes.id
+                 ORDER BY position IS NULL, position, created_at, id LIMIT 1) AS firstFilename,
+                (SELECT COUNT(*) FROM note_attachments WHERE note_id = notes.id) AS fileCount
+         ${ACTIVE_DASHBOARD_SOURCES} AND notes.task_status IS NOT NULL`,
+      )
+      .all();
+    return tasks.map((task) => ({
+      ...task,
+      attention: Boolean(task.attention),
+    }));
+  }
+
+  locateDashboardSource(noteId: string): { chatId: string } | undefined {
+    return this.database
+      .prepare<[string], { chatId: string }>(
+        `SELECT notes.chat_id AS chatId ${ACTIVE_DASHBOARD_SOURCES} AND notes.id = ?`,
+      )
+      .get(noteId);
   }
 
   getChat(id: string, now = Date.now()): Chat | undefined {

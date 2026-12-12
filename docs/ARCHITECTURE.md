@@ -5,6 +5,7 @@
 Version 0.3.0 adds one nullable task status per message in schema 16.
 Format-1 backups include it. The desktop conversation and Tasks filter share
 the three states defined in [ADR-0015](adr/0015-message-task-status.md).
+The desktop dashboard uses those same records. Schema 17 stores its sort and view choices in workspace preferences. Schema 18 adds the nested-subthread view preference, initially off. [Dashboard design](plans/0042-desktop-task-dashboard.md)
 Schema 12 adds a checked boolean to each conversation for manual Alert and a
 checked boolean to workspace preferences for timestamp visibility. Both use
 the existing database and format-1 backup lifecycle. Schema 13 adds a checked plain or gradient finish alongside the six stored
@@ -156,7 +157,7 @@ Uninstall retains ownership lock files on every platform. See [ADR-0012](adr/001
   a chat is active. A Markdown analysis helper reuses unified/remark-parse and GFM
   to derive readable keyword-search text and automatic Links filtering, using
   the renderer's URL policy without fetching destinations. Reading anchors live in the app
-  session. Sidebar disclosures, Appearance, Show examples and Always show message time persist in
+  session. Dashboard sort and view, sidebar disclosures, Appearance, Show examples and Always show message time persist in
   the database singleton `workspace_preferences`. Partial writes are serialized;
   failed fields remain retryable, focus refreshes are ordered, and import pauses
   pending writes. Valid legacy browser values initialize an uninitialized database
@@ -410,8 +411,8 @@ integrity, foreign-key, count, size, hash, and inventory checks run before the
 completed private file is streamed. Restore incrementally stages a bounded
 upload, rejects raw SQLite, schema-2, and other unsupported bundles, generates
 fresh managed paths, removes bundle payload tables, and compacts the current-
-schema candidate. Schema 3–15 bundles are checked against their trusted legacy descriptors
-before migration to schema 16 in staging. Legacy projects adopt the plain finish. Older conversations start with manual
+schema candidate. Schema 3–17 bundles are checked against their trusted legacy descriptors
+before migration to schema 18 in staging. Legacy projects adopt the plain finish. Older conversations start with manual
 Alert off. Older preference rows default to always displaying message time.
 It then uses the maintenance gate and
 restore journal to replace live state. Exact active-schema expectations come
@@ -544,6 +545,14 @@ project-scope results open the owning conversation before mutation. The context
 action restores All, focuses the original message, and briefly highlights its whole row. Search introduces no persistent data. This is linear search over a fully
 loaded, unvirtualized project, not an architecture for unbounded histories.
 
+## Desktop task dashboard
+
+`GET /api/dashboard/tasks` returns one record for each tracked message whose conversation and root project are active. Each record includes its owner and root IDs, creation time, status, a bounded excerpt, Attention membership, first filename and attachment count. The client renders read-only Markdown and uses the existing sidebar order for project and optional subthread rows. The response includes every eligible completion. The client folds Done to its count and reveals batches of 20 across all visible rows.
+
+The mounted Chats and Dashboard panes retain their own navigation and scrolling state when switching workspaces. Each rail tracks its own selection and expanded branches. Dashboard scope changes only through its rail, its toolbar clear action or loss of the selected conversation. Sort and View preferences live in the workspace database.
+
+`GET /api/dashboard/sources/:noteId` resolves the current owner before opening and focusing the original message. Dragging and the keyboard selector call the same expected-status write as Chats. After a write, other tabs receive a content-free invalidation and reread their local data. Window focus and dashboard entry also refresh the board. [Task model](adr/0015-message-task-status.md)
+
 ## Critical user journeys
 
 - Create an empty independent subthread or continue from a message, follow source
@@ -597,8 +606,9 @@ loaded, unvirtualized project, not an architecture for unbounded histories.
   80% behavior-bearing coverage thresholds.
 - `npm run test:migrations`: focused real-SQLite migration/integrity tests.
 - `npm run build` followed by `npx playwright test --project=desktop-chromium`
-  runs the local browser gate. It covers task status, subthreads, keyboard
-  focus, attachment actions through a test adapter and server restart.
+  runs the local browser gate. It covers task status, subthreads, switching
+  workspaces, dashboard source navigation and status edits, keyboard focus,
+  attachment actions through a test adapter and server restart.
 - `npx playwright test --config=branding/threadstr/task-status/playwright.config.ts --project=desktop-chromium`
   checks the approved design specimen, including its embedded cookbook view.
 - `npm run security:check`: production dependency audit.

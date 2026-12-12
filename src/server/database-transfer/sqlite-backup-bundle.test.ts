@@ -5,6 +5,8 @@ import {
   rewindToSchema13,
   rewindToSchema14,
   rewindToSchema15,
+  rewindToSchema16,
+  rewindToSchema17,
 } from "../../test/legacy-database.js";
 import { insertProjectLabel, seedProjectLabels } from "../db/project-labels.js";
 import { readPreferences, writePreferences } from "../db/preferences.js";
@@ -141,11 +143,11 @@ describe("SQLite backup bundle", () => {
     },
   );
 
-  it.each([11, 12, 13, 14, 15])(
+  it.each([11, 12, 13, 14, 15, 16, 17])(
     "restores schema %i projects with the original plain accent and note attachment",
     async (version) => {
       sourceDatabase.exec(
-        "UPDATE workspace_preferences SET theme='dark', initialized=1; UPDATE notes SET task_status='todo'",
+        "UPDATE workspace_preferences SET theme='dark', initialized=1, dashboard_compact=1, dashboard_subthreads=1; UPDATE notes SET task_status='todo'",
       );
       const store = new ManagedAttachmentStore(directory);
       const legacyFile = store.create({
@@ -165,7 +167,9 @@ describe("SQLite backup bundle", () => {
         attachmentStore: store,
       });
       mutateBundle(bundlePath, (legacy) => {
-        if (version === 15) rewindToSchema15(legacy);
+        if (version === 17) rewindToSchema17(legacy);
+        else if (version === 16) rewindToSchema16(legacy);
+        else if (version === 15) rewindToSchema15(legacy);
         else if (version === 14) rewindToSchema14(legacy);
         else if (version === 13) rewindToSchema13(legacy);
         else if (version === 12) rewindToSchema12(legacy);
@@ -204,6 +208,11 @@ describe("SQLite backup bundle", () => {
         expect(readPreferences(candidate)).toMatchObject({
           theme: "dark",
           alwaysShowMessageTime: true,
+          dashboard: {
+            ...DEFAULT_PREFERENCES.dashboard,
+            compact: version === 17,
+            subthreads: false,
+          },
         });
         expect(
           candidate.prepare("SELECT manual_alert FROM chats").pluck().all(),
@@ -241,7 +250,7 @@ describe("SQLite backup bundle", () => {
         selection: exportScope === "all" ? "all" : ["chat-a"],
         attachmentStore: { read: vi.fn() },
       });
-      expect(manifest.schemaVersion).toBe(16);
+      expect(manifest.schemaVersion).toBe(SQL_ON_TRACK_BACKUP_SCHEMA_VERSION);
       const prepared = prepareSqliteBackupBundle({
         bundlePath,
         workspace: createRestoreWorkspace(directory, "tasks"),
@@ -759,6 +768,9 @@ describe("SQLite backup bundle", () => {
     "UPDATE workspace_preferences SET theme='invalid'",
     "UPDATE workspace_preferences SET initialized=2",
     "UPDATE workspace_preferences SET always_show_message_time=2",
+    "UPDATE workspace_preferences SET dashboard_sort='invalid'",
+    "UPDATE workspace_preferences SET dashboard_grouped=2",
+    "UPDATE workspace_preferences SET dashboard_subthreads=2",
     "UPDATE chats SET manual_alert=2 WHERE id='chat-b'",
     "UPDATE chats SET accent_style='unknown' WHERE id='chat-b'",
     "UPDATE project_labels SET name_key='wrong' WHERE chat_id='chat-b' AND id='todo'",

@@ -5,6 +5,43 @@ import { apiClient, NoteBodyConflictError } from "./api.js";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("browser API client", () => {
+  it("requests dashboard-aware preference snapshots on every preference call", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => Response.json({}));
+    vi.stubGlobal("fetch", fetchMock);
+    await apiClient.getPreferences();
+    await apiClient.initializePreferences({});
+    await apiClient.updatePreferences({ theme: "dark" });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/preferences?dashboard=2",
+      "/api/preferences/initialize?dashboard=2",
+      "/api/preferences?dashboard=2",
+    ]);
+  });
+
+  it("reads dashboard cards and locates the current owner of an encoded message ID", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json({ chatId: "child" }))
+      .mockResolvedValueOnce(
+        Response.json({ message: "Message unavailable." }, { status: 404 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(apiClient.listDashboardTasks()).resolves.toEqual([]);
+    await expect(apiClient.locateDashboardSource("note/one")).resolves.toEqual({
+      chatId: "child",
+    });
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      "/api/dashboard/tasks",
+      "/api/dashboard/sources/note%2Fone",
+    ]);
+    await expect(apiClient.locateDashboardSource("gone")).rejects.toMatchObject(
+      { status: 404 },
+    );
+  });
+
   it("sends exact Markdown source and reports a conditional note conflict", async () => {
     const rejected = vi
       .fn<typeof fetch>()

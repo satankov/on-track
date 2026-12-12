@@ -29,6 +29,17 @@ export function readPreferences(
       schemaVersion >= 12
         ? boolean("always_show_message_time")
         : DEFAULT_PREFERENCES.alwaysShowMessageTime,
+    dashboard:
+      schemaVersion >= 17
+        ? {
+            sort: row.dashboard_sort,
+            reversed: boolean("dashboard_reversed"),
+            compact: boolean("dashboard_compact"),
+            grouped: boolean("dashboard_grouped"),
+            subthreads:
+              schemaVersion >= 18 ? boolean("dashboard_subthreads") : false,
+          }
+        : DEFAULT_PREFERENCES.dashboard,
     initialized: boolean("initialized"),
     collapsedSections: {
       Pinned: boolean("collapsed_pinned"),
@@ -46,21 +57,37 @@ export function writePreferences(
   const p = preferencesSchema.parse(value);
   database
     .prepare(
-      `INSERT INTO workspace_preferences (id, theme, show_examples, always_show_message_time, collapsed_pinned, collapsed_projects, collapsed_archive, collapsed_examples, initialized)
-    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET theme=excluded.theme, show_examples=excluded.show_examples, always_show_message_time=excluded.always_show_message_time,
-    collapsed_pinned=excluded.collapsed_pinned, collapsed_projects=excluded.collapsed_projects, collapsed_archive=excluded.collapsed_archive,
-    collapsed_examples=excluded.collapsed_examples, initialized=excluded.initialized`,
+      `INSERT INTO workspace_preferences (
+        id, theme, show_examples, always_show_message_time,
+        collapsed_pinned, collapsed_projects, collapsed_archive, collapsed_examples,
+        dashboard_sort, dashboard_reversed, dashboard_compact, dashboard_grouped, dashboard_subthreads, initialized
+      ) VALUES (
+        1, @theme, @showExamples, @alwaysShowMessageTime,
+        @pinned, @projects, @archive, @examples,
+        @sort, @reversed, @compact, @grouped, @subthreads, @initialized
+      ) ON CONFLICT(id) DO UPDATE SET
+        theme=excluded.theme, show_examples=excluded.show_examples, always_show_message_time=excluded.always_show_message_time,
+        collapsed_pinned=excluded.collapsed_pinned, collapsed_projects=excluded.collapsed_projects,
+        collapsed_archive=excluded.collapsed_archive, collapsed_examples=excluded.collapsed_examples,
+        dashboard_sort=excluded.dashboard_sort, dashboard_reversed=excluded.dashboard_reversed,
+        dashboard_compact=excluded.dashboard_compact, dashboard_grouped=excluded.dashboard_grouped,
+        dashboard_subthreads=excluded.dashboard_subthreads, initialized=excluded.initialized`,
     )
-    .run(
-      p.theme,
-      +p.showExamples,
-      +p.alwaysShowMessageTime,
-      +p.collapsedSections.Pinned,
-      +p.collapsedSections.Projects,
-      +p.collapsedSections.Archive,
-      +p.collapsedSections.Examples,
-      +p.initialized,
-    );
+    .run({
+      theme: p.theme,
+      showExamples: +p.showExamples,
+      alwaysShowMessageTime: +p.alwaysShowMessageTime,
+      pinned: +p.collapsedSections.Pinned,
+      projects: +p.collapsedSections.Projects,
+      archive: +p.collapsedSections.Archive,
+      examples: +p.collapsedSections.Examples,
+      sort: p.dashboard.sort,
+      reversed: +p.dashboard.reversed,
+      compact: +p.dashboard.compact,
+      grouped: +p.dashboard.grouped,
+      subthreads: +p.dashboard.subthreads,
+      initialized: +p.initialized,
+    });
 }
 
 export function updatePreferences(

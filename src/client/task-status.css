@@ -1,5 +1,6 @@
 /* The source stylesheet supplies chip and rail typography, padding, radii and colors. */
 .task-status-zone {
+  --segment-inset: 1px;
   --chip-height: max(18px, calc(0.78rem + 2px));
   --mark-width: 25px;
   --switch-host: var(--message-surface, var(--paper));
@@ -65,7 +66,8 @@
   transform: translateY(-50%);
   width: max-content;
   height: var(--chip-height);
-  padding: 1px;
+  padding: var(--segment-inset);
+  border-radius: 999px;
   gap: 0;
   align-items: stretch;
   isolation: isolate;
@@ -79,7 +81,7 @@
   position: absolute;
   z-index: -1;
   pointer-events: none;
-  inset: 1px auto 1px 0;
+  inset: var(--segment-inset) auto var(--segment-inset) 0;
   border-radius: inherit;
   width: var(--thumb-width, 0px);
   transform: translateX(var(--thumb-x, 0px));
@@ -88,11 +90,6 @@
 }
 .task-status-options[data-picked] .task-status-thumb {
   opacity: 1;
-}
-.task-status-thumb,
-.task-status-zone[data-placement="filter"]
-  .task-status-option[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 1px var(--status-ink);
 }
 .task-status-option,
 .task-status-clear {
@@ -133,14 +130,6 @@
 }
 .task-status-clear {
   padding: 0;
-}
-.task-status-clear::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  width: 1px;
-  height: 9px;
-  background: color-mix(in srgb, var(--message-muted) 24%, transparent);
 }
 .task-status-clear .task-status-glyph {
   width: 11px;
@@ -208,6 +197,7 @@
   }
 }
 .task-status-zone[data-placement="filter"] {
+  --segment-inset: 3px;
   --switch-host: var(--history);
   width: 100%;
   height: auto;
@@ -218,7 +208,6 @@
 .task-status-zone[data-placement="filter"] .task-status-options {
   left: 100%;
   height: 100%;
-  padding: 3px;
 }
 .task-status-zone[data-placement="filter"][data-open="true"]
   .task-status-summary {
@@ -265,6 +254,7 @@
   border-bottom: 1px solid var(--line);
 }
 .task-status-zone[data-placement="panel"] {
+  --segment-inset: 2px;
   display: flex;
   width: 100%;
   height: auto;
@@ -275,10 +265,6 @@
   transform: none;
   width: 100%;
   height: auto;
-  padding: 0 2px;
-}
-.task-status-zone[data-placement="panel"] .task-status-thumb {
-  inset-block: 2px;
 }
 .task-status-zone[data-placement="panel"] .task-status-option {
   flex: 1 1 auto;
@@ -332,8 +318,5 @@
   .task-status-options :focus-visible {
     outline: 2px solid CanvasText;
     outline-offset: 1px;
-  }
-  .task-status-clear::before {
-    background: ButtonText;
   }
 }

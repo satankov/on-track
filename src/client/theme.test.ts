@@ -193,9 +193,9 @@ describe("appearance theme contract", () => {
     for (const theme of THEMES) {
       expect(bootstrap).toContain(THEME_COLORS[theme]);
     }
-    expect(page.indexOf("/api/preferences/bootstrap.js")).toBeLessThan(
-      page.indexOf("/src/client/main.tsx"),
-    );
+    const script = page.indexOf("/api/preferences/bootstrap.js?dashboard=2");
+    expect(script).toBeGreaterThanOrEqual(0);
+    expect(script).toBeLessThan(page.indexOf("/src/client/main.tsx"));
   });
 
   it("keeps each miniature preview independent from the active outer theme", () => {

@@ -15,10 +15,7 @@ recovery parts of that promise.
 
 ## Current phase
 
-The local v0.3.0 release branch implements message task status and the Tasks
-filter. Each project and subthread controls task availability in Edit. The
-desktop conversation is the scope of this release. The kanban dashboard proposal
-was declined. [Completed v0.3.0 plan](plans/0041-v0.3.0-message-task-status.md)
+The local v0.3.0 release branch implements message task status, the Tasks filter and a desktop dashboard across active projects. Each project and subthread controls new task assignments in Edit. A dashboard card opens its original message and edits its current status. [Message status](plans/0041-v0.3.0-message-task-status.md) · [Desktop dashboard](plans/0042-desktop-task-dashboard.md)
 
 threadstr runs locally under Apache License 2.0. Its database, attachments and
 backups are unencrypted. Managed installations provide the `thr` CLI and the
@@ -27,12 +24,10 @@ backups are unencrypted. Managed installations provide the `thr` CLI and the
 
 ## Current objective
 
-Let someone scan, advance and filter tasks where the work was discussed. One
-current status appears first on the message’s label line. Selecting Tasks finds
-all tracked messages in scope. ⌘-click on macOS or Ctrl-click on other desktops
-combines statuses with each other and with ordinary filters. The [design
-contract](../DESIGN.md) and [live cookbook](../branding/threadstr/ui/index.html#task-status)
-define the desktop presentation.
+Let someone see what needs attention across projects, update a task, and open
+the conversation where it was discussed. Chats and Dashboard keep separate
+selections and reading positions when switching. [Desktop design contract](../DESIGN.md) ·
+[Dashboard cookbook](../branding/threadstr/ui/index.html#task-dashboard)
 
 Desktop browsers are the sole target for UI planning, prototypes, implementation
 and local verification. Exercise pointer and keyboard workflows at desktop
@@ -197,8 +192,8 @@ is tracked under [current risks](#current-risks).
 
 - Create and switch between personal project chats, return Home through the
   threadstr brand, and retain reading positions during the current browser session.
-- Independently collapse the Pinned, Projects, Archive, and Examples sidebar sections;
-  database preferences retain their state across reloads and cleared browser storage.
+- Independently collapse the Pinned, Projects, Archive, and Examples sidebar sections.
+  Chats saves these choices in the database. Dashboard keeps its own disclosures for the session.
   Pinned, Projects, and Archive headers remain visible when empty.
 - Pin and unpin projects in a stable sidebar section without changing their
   message-activity timestamps.
@@ -274,8 +269,8 @@ hosting, analytics, and telemetry.
 
 - A chat is a private project notebook, not a cooperative messenger.
 - Data is local by default and stored outside the Git checkout.
-- Settings is the sole action in the sidebar footer. The user guide and backup
-  settings explain the plaintext storage model.
+- The sidebar footer switches between Dashboard, Chats and Settings. The user
+  guide and backup settings explain the plaintext storage model.
 - Manual GitHub source installation supports Node.js 22 from 22.16.0 on macOS
   and Linux and Node.js 24 on Windows, macOS, and Linux. Managed CLI delivery
   adds a private pinned runtime and fixed source assets alongside that workflow;

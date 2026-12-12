@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { buildApp } from "../app.js";
-import { openDatabase } from "../db/database.js";
+import { CURRENT_SCHEMA_VERSION, openDatabase } from "../db/database.js";
 import { ManagedAttachmentStore } from "../attachments/managed-attachment-store.js";
 import { allocateImportedTitles } from "./project-import.js";
 import * as projectImport from "./project-import.js";
@@ -20,6 +20,8 @@ import Database from "better-sqlite3";
 import {
   rewindToSchema14,
   rewindToSchema15,
+  rewindToSchema16,
+  rewindToSchema17,
 } from "../../test/legacy-database.js";
 import { createV010Backup, V010_FILE } from "../../test/released-v010.js";
 
@@ -103,7 +105,7 @@ function importForm(backup: Buffer, options: unknown) {
   return form;
 }
 
-it.each([14, 15, 16])(
+it.each([14, 15, 16, 17, CURRENT_SCHEMA_VERSION])(
   "rejects a stale first draft save after replacing with a schema-%i backup",
   async (version) => {
     const project = (
@@ -124,11 +126,13 @@ it.each([14, 15, 16])(
     expect(backup.statusCode).toBe(200);
     const path = join(directory, "replacement.on-track-backup");
     writeFileSync(path, backup.rawPayload);
-    if (version < 16) {
+    if (version < CURRENT_SCHEMA_VERSION) {
       const db = new Database(path);
       try {
         if (version === 14) rewindToSchema14(db);
-        else rewindToSchema15(db);
+        else if (version === 15) rewindToSchema15(db);
+        else if (version === 16) rewindToSchema16(db);
+        else rewindToSchema17(db);
         db.prepare("UPDATE _on_track_bundle SET schema_version=?").run(version);
       } finally {
         db.close();
@@ -271,7 +275,7 @@ it.each(["replace", "merge"] as const)(
       try {
         expect(
           db.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
-        ).toBe(16);
+        ).toBe(CURRENT_SCHEMA_VERSION);
         const paths = db
           .prepare("SELECT storage_path FROM note_attachments")
           .pluck()
@@ -811,6 +815,7 @@ it.each(["all", "selected"])(
         theme: "dark",
         showExamples: false,
         alwaysShowMessageTime: false,
+        dashboard: { sort: "attention", compact: true, subthreads: true },
         collapsedSections: { Archive: true },
       },
     });
@@ -883,6 +888,12 @@ it.each(["all", "selected"])(
         theme: "neutral",
         showExamples: true,
         alwaysShowMessageTime: true,
+        dashboard: {
+          sort: "date",
+          compact: false,
+          grouped: true,
+          subthreads: false,
+        },
       },
     });
     const merged = await app.inject({
@@ -907,9 +918,17 @@ it.each(["all", "selected"])(
     expect(copiedLabel.id).not.toBe(custom.id);
     expect(detail.notes[0].labels).toEqual([copiedLabel.id]);
     expect(detail.labelConfigurationRevision).toBe(0);
-    expect((await app.inject("/api/preferences")).json()).toMatchObject({
+    expect(
+      (await app.inject("/api/preferences?dashboard=2")).json(),
+    ).toMatchObject({
       theme: "neutral",
       alwaysShowMessageTime: true,
+      dashboard: {
+        sort: "date",
+        compact: false,
+        grouped: true,
+        subthreads: false,
+      },
     });
     const replaced = await app.inject({
       method: "POST",
@@ -922,10 +941,17 @@ it.each(["all", "selected"])(
     });
     expect(replaced.statusCode, replaced.body).toBe(200);
     expect((await app.inject(url)).json().notes[0].labels).toEqual([custom.id]);
-    const preferences = (await app.inject("/api/preferences")).json();
+    const preferences = (
+      await app.inject("/api/preferences?dashboard=2")
+    ).json();
     expect(preferences.theme).toBe(scope === "all" ? "dark" : "neutral");
     expect(preferences.initialized).toBe(true);
     expect(preferences.alwaysShowMessageTime).toBe(scope !== "all");
+    expect(preferences.dashboard).toMatchObject(
+      scope === "all"
+        ? { sort: "attention", compact: true, grouped: false, subthreads: true }
+        : { sort: "date", compact: false, grouped: true, subthreads: false },
+    );
     expect((await app.inject(url)).json().manualAlert).toBe(true);
   },
 );

@@ -429,6 +429,19 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.get("/api/chats", async () =>
     maintenanceGate.runRead(() => service.listChats()),
   );
+  app.get("/api/dashboard/tasks", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return maintenanceGate.runRead(() => service.listDashboardTasks());
+  });
+  app.get<{ Params: { noteId: string } }>(
+    "/api/dashboard/sources/:noteId",
+    async (request, reply) => {
+      reply.header("Cache-Control", "no-store");
+      return maintenanceGate.runRead(() =>
+        service.locateDashboardSource(request.params.noteId),
+      );
+    },
+  );
   app.post("/api/chats", async (request, reply) => {
     const chat = await maintenanceGate.runMutation(() =>
       service.createChat(request.body),
