@@ -2,7 +2,7 @@ import { memo, useId, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Root, RootContent } from "hast";
-import { remarkSoftBreaks } from "./markdown-parser.js";
+import { remarkSoftBreaks } from "../domain/markdown-parser.js";
 
 const heading = ({ children }: { children?: ReactNode }) => (
   <strong className="board-excerpt-heading">{children}</strong>

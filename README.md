@@ -34,7 +34,15 @@
 - **Keep a notebook for each project.** Capture progress, decisions, and context
   in a chronological thread. Pin active projects and archive finished ones.
 - **Write rich notes.** Use Markdown, checklists, tables, links, and dated plans.
-- **Find what matters.** Mark important notes and filter by labels, files, or links.
+- **Find what matters.** Use **Search all projects** in Chats to find titles,
+  messages, senders, and filenames, including archived conversations. Enter at
+  least one word of three or more characters to search messages. The first
+  search prepares a temporary local index and can take longer in large notebooks.
+  Open a result to see nearby messages. Load earlier or later messages for more context.
+- **Filter by date.** Choose the calendar beside search, select a start and end
+  date, then choose **Apply**. Chats and messages follow the same dates, including
+  both days. Select the dates again to edit them or use × to clear them. You can
+  also filter messages by labels, files, or links.
 - **Keep files in context.** See attached JPEG and PNG pictures as you read a
   thread. Select a picture for a larger view, or use Open to edit a supported
   file in its usual application.

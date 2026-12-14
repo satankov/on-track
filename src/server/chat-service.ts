@@ -1,3 +1,4 @@
+import type { HistoryRequest } from "../domain/workspace-search.js";
 import {
   saveDraftSchema,
   sendDraftSchema,
@@ -215,16 +216,26 @@ export class ChatService {
     return source;
   }
 
-  getChat(id: string): ChatDetail {
-    const chat = this.repository.getChat(id, this.clock());
+  getChat(id: string, request?: HistoryRequest): ChatDetail {
+    // The rail owns whole-chat attention. A page must never scan the full history for it.
+    const chat = this.repository.getChat(id, this.clock(), !request);
     if (!chat) throw new ProjectNotFoundError();
-    const notes = this.repository.listStoredNotes(id).map((note) => ({
-      ...note,
-      attachments: note.attachments.map((attachment) =>
-        this.refreshAttachment(attachment),
-      ),
-    }));
-    return { ...chat, notes };
+    const page = request
+      ? this.repository.listHistoryPage(id, request)
+      : undefined;
+    if (request && !page)
+      throw new ProjectNotFoundError(
+        "This message is no longer available in this selection.",
+      );
+    const notes = (page?.notes ?? this.repository.listStoredNotes(id)).map(
+      (note) => ({
+        ...note,
+        attachments: note.attachments.map((attachment) =>
+          this.refreshAttachment(attachment),
+        ),
+      }),
+    );
+    return { ...chat, notes, ...(page ? { window: page.window } : {}) };
   }
 
   createChat(input: unknown): Chat {

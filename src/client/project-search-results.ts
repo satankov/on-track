@@ -1,5 +1,5 @@
 import type { ChatDetail, Note } from "../domain/types.js";
-import { analyzeMarkdown } from "./markdown-analysis.js";
+import { analyzeMarkdown } from "../domain/markdown-analysis.js";
 import {
   buildSearchDocument,
   matchesSearch,

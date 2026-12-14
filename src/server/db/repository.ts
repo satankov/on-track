@@ -1,3 +1,8 @@
+import type {
+  DateRange,
+  HistoryRequest,
+  HistoryCursor,
+} from "../../domain/workspace-search.js";
 import { DraftRepository } from "./drafts.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -346,7 +351,11 @@ export class SqliteChatRepository {
       .get(noteId);
   }
 
-  getChat(id: string, now = Date.now()): Chat | undefined {
+  getChat(
+    id: string,
+    now = Date.now(),
+    includeAttention = true,
+  ): Chat | undefined {
     const row = this.database
       .prepare(`${CHAT_SELECT} WHERE chats.id = ?`)
       .get(id) as ChatRow | undefined;
@@ -354,7 +363,9 @@ export class SqliteChatRepository {
     return toChat(
       row,
       readProjectLabels(this.database, id),
-      this.listSidebarSummariesForChats([id], now).get(id),
+      includeAttention
+        ? this.listSidebarSummariesForChats([id], now).get(id)
+        : undefined,
     );
   }
 
@@ -578,22 +589,93 @@ export class SqliteChatRepository {
          ORDER BY created_at ASC, id ASC`,
       )
       .all(chatId) as NoteRow[];
+    return this.hydrateNotes(rows, chatId);
+  }
+
+  matchingChats({ from, until }: DateRange): string[] {
+    return this.database
+      .prepare(
+        `SELECT c.id FROM chats c WHERE EXISTS (
+      SELECT 1 FROM notes n WHERE n.chat_id=c.id AND n.created_at>=? AND n.created_at<?
+    )`,
+      )
+      .pluck()
+      .all(from, until) as string[];
+  }
+
+  listHistoryPage(chatId: string, request: HistoryRequest) {
+    const { range, around, before, after } = request;
+    const bounds = range ? " AND created_at>=? AND created_at<?" : "";
+    const values = range ? [range.from, range.until] : [];
+    function cursor(row: NoteRow) {
+      return { id: row.id, createdAt: row.created_at };
+    }
+    const read = (
+      direction: "<" | ">" | ">=",
+      limit: number,
+      anchor?: HistoryCursor,
+    ) => {
+      const order = direction === "<" ? "DESC" : "ASC";
+      const bound = anchor ? ` AND (created_at,id) ${direction} (?,?)` : "";
+      return this.database
+        .prepare(
+          `SELECT * FROM notes WHERE chat_id=?${bound}${bounds}
+        ORDER BY created_at ${order},id ${order} LIMIT ?`,
+        )
+        .all(
+          chatId,
+          ...(anchor ? [anchor.createdAt, anchor.id] : []),
+          ...values,
+          limit,
+        ) as NoteRow[];
+    };
+    let rows: NoteRow[];
+    if (around) {
+      const target = this.database
+        .prepare(`SELECT * FROM notes WHERE chat_id=?${bounds} AND id=?`)
+        .get(chatId, ...values, around) as NoteRow | undefined;
+      if (!target) return undefined;
+      const point = cursor(target);
+      rows = [...read("<", 50, point).reverse(), ...read(">=", 50, point)];
+    } else
+      rows = after ? read(">", 100, after) : read("<", 100, before).reverse();
+    const first = rows[0],
+      last = rows.at(-1);
+    return {
+      notes: this.hydrateNotes(rows),
+      window: {
+        first: first && cursor(first),
+        last: last && cursor(last),
+        earlier: !!first && read("<", 1, cursor(first)).length > 0,
+        later: !!last && read(">", 1, cursor(last)).length > 0,
+      },
+    };
+  }
+
+  private hydrateNotes(rows: NoteRow[], chatId?: string) {
+    if (!rows.length) return [];
+    const filter =
+      chatId === undefined
+        ? "WHERE a.note_id IN (SELECT value FROM json_each(?))"
+        : "INNER JOIN notes n ON n.id=a.note_id WHERE n.chat_id=?";
+    const key = chatId ?? JSON.stringify(rows.map((row) => row.id));
     const attachmentRows = this.database
       .prepare(
-        `SELECT note_attachments.*
-         FROM note_attachments
-         INNER JOIN notes ON notes.id = note_attachments.note_id
-         WHERE notes.chat_id = ?
-         ORDER BY note_attachments.position IS NULL, note_attachments.position, note_attachments.created_at ASC, note_attachments.id ASC`,
+        `SELECT a.* FROM note_attachments a ${filter}
+         ORDER BY a.position IS NULL, a.position, a.created_at ASC, a.id ASC`,
       )
-      .all(chatId) as NoteAttachmentRow[];
+      .all(key) as NoteAttachmentRow[];
     const attachmentsByNote = new Map<string, StoredNoteAttachment[]>();
     for (const row of attachmentRows) {
       const current = attachmentsByNote.get(row.note_id) ?? [];
       current.push(toStoredAttachment(row));
       attachmentsByNote.set(row.note_id, current);
     }
-    const labelsByNote = readNoteLabelFields(this.database, "chat", chatId);
+    const labelsByNote = readNoteLabelFields(
+      this.database,
+      chatId === undefined ? "notes" : "chat",
+      key,
+    );
     return rows.map((row) => ({
       ...toNote(row, [], labelsByNote.get(row.id)),
       attachments: attachmentsByNote.get(row.id) ?? [],

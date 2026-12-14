@@ -1136,3 +1136,48 @@ it("does not accept a child as a selected project export", async () => {
   expect(result.statusCode).toBe(400);
   expect((await app.inject("/api/chats")).json()).toHaveLength(2);
 });
+
+it.each(["merge", "replace"] as const)(
+  "refreshes a live search after %s without backing up its index",
+  async (mode) => {
+    const search = async (query: string) => {
+      for (let i = 0; i < 20; i++) {
+        const result = await app.inject({
+          method: "POST",
+          url: "/api/search/messages",
+          payload: { query },
+        });
+        expect(result.statusCode, result.body).toBe(200);
+        const page = result.json();
+        if (!page.indexing) return page.hits;
+      }
+      throw Error("Search did not finish");
+    };
+    expect(await search("decision")).toHaveLength(0);
+    const { a, b, backup, preview } = await fixture();
+    expect(await search("decision data.txt")).toHaveLength(1);
+    const extra = new FormData();
+    extra.set("body", "Destination only");
+    const saved = await app.inject({
+      method: "POST",
+      url: "/api/chats/" + b.id + "/notes",
+      payload: extra,
+    });
+    expect(saved.statusCode).toBe(201);
+    expect(await search("destination")).toHaveLength(1);
+    const result = await app.inject({
+      method: "POST",
+      url: "/api/database/import",
+      payload: importForm(backup, {
+        mode,
+        selection: [a.id],
+        digest: preview.digest,
+      }),
+    });
+    expect(result.statusCode, result.body).toBe(200);
+    expect(await search("decision data.txt")).toHaveLength(
+      mode === "merge" ? 2 : 1,
+    );
+    expect(await search("destination")).toHaveLength(mode === "merge" ? 1 : 0);
+  },
+);

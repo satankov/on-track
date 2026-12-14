@@ -287,6 +287,34 @@ current preferences. Custom label definitions and assignments travel with their 
 - [Managed CLI delivery decision](adr/0008-managed-install-and-cli.md)
 - [Security policy](../SECURITY.md)
 
+## Search all projects and filter by date
+
+In **Chats**, type in **Search all projects** above the list. Titles match as
+you type. For messages, enter at least one word or fragment with three or more
+characters. The other words can be shorter. All terms must match the same
+message. Search includes pinned projects, subthreads and Archive. It skips
+unsaved drafts, built-in examples and the contents of attachments.
+
+The first message search after starting the local server prepares a temporary
+index. You can keep working while it builds. **Show more** reveals the next
+20 results. Select a result to open the original message with nearby context.
+Use **Load earlier messages** and **Load later messages** to extend that view.
+In a partial conversation, the in-thread search and filter counts cover the
+messages loaded so far.
+
+Choose the calendar beside the field, select **From** and **To**, then **Apply**.
+Choose the same day twice for a single date. You can use the arrow keys to move
+by day or week, Page Up or Page Down to change months, and Enter to select.
+Both dates count in your local time. Only chats with a message in the
+range appear in the list. A matching subthread stays visible even if Main has
+no matches. The open conversation keeps its draft and shows only messages
+from those days. A new note outside those dates is still saved.
+
+Select the date label to edit the range, or its × to clear the dates. The ×
+inside the search field clears only the words. Dashboard keeps its own
+selection. Opening a task source from Dashboard clears the dates so the source
+can be shown.
+
 ## Navigate long histories and send notes
 
 Use the magnifier beside Edit to search the open conversation. Enable **Project**

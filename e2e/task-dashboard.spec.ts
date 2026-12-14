@@ -251,6 +251,12 @@ test("retains the project rail and opens a card at its exact source", async ({
       ),
     );
   const original = await frame();
+  const tools = page.locator(".rail-tools");
+  await expect(tools).toHaveCSS("height", "38px");
+  // Only the conversation rows move up when leaving the Chats search toolbar.
+  const dashboardFrame = original.map((box, index) =>
+    box && index < 2 ? { ...box, y: box.y - 38 } : box,
+  );
   await dash.click();
   await expect(clear(page)).toHaveAttribute("title", new RegExp(move.title));
   await expect(
@@ -258,7 +264,8 @@ test("retains the project rail and opens a card at its exact source", async ({
       .locator(".project-rail")
       .getByRole("button", { name: /clear selection/i }),
   ).toHaveCount(0);
-  expect(await frame()).toEqual(original);
+  await expect(tools).toHaveCount(0);
+  expect(await frame()).toEqual(dashboardFrame);
   await expect(openChat(page, child)).toHaveAccessibleDescription(
     /Included in the selected project/,
   );

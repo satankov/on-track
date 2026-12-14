@@ -1,6 +1,6 @@
 import type { Definition, FootnoteDefinition, Root, RootContent } from "mdast";
 import remarkStringify from "remark-stringify";
-import { markdownParser, remarkSoftBreaks } from "./markdown-parser.js";
+import { markdownParser, remarkSoftBreaks } from "../domain/markdown-parser.js";
 
 const writer = markdownParser()
   .use(remarkStringify, {

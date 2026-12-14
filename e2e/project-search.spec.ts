@@ -16,7 +16,7 @@ test("search remains usable in read-only examples at narrow widths and 200 perce
   });
   await expect(toggle).toBeInViewport();
   await toggle.click();
-  const input = page.getByRole("searchbox");
+  const input = page.getByRole("searchbox", { name: "Search messages" });
   await input.fill("museum");
   await expect(page.locator(".message-body mark").first()).toBeVisible();
   const more = page
@@ -153,11 +153,11 @@ test("searches locally with a compact field, restores reading positions and open
     await expect(more).toBeFocused();
   }
   await search.focus();
-  await expect(page.locator(".project-search-field")).toHaveCSS(
+  await expect(page.locator(".project-search .project-search-field")).toHaveCSS(
     "outline-style",
     "none",
   );
-  await expect(page.locator(".project-search-field")).toHaveCSS(
+  await expect(page.locator(".project-search .project-search-field")).toHaveCSS(
     "border-radius",
     "999px",
   );

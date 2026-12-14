@@ -1,3 +1,9 @@
+import type {
+  DateRange,
+  HistoryRequest,
+  MessageSearch,
+  SearchPage,
+} from "../domain/workspace-search.js";
 import type { ConversationDraft, DraftFields } from "../domain/drafts.js";
 import type {
   PreferenceInput,
@@ -95,6 +101,16 @@ export interface ApiClient {
   listExamples(): Promise<ExampleSummary[]>;
   getExample(slug: string): Promise<ExampleDetail>;
   copyExample(slug: string, revision: number): Promise<CopyExampleResult>;
+  matchingChats(range: DateRange, signal: AbortSignal): Promise<string[]>;
+  searchMessages(
+    input: MessageSearch,
+    signal: AbortSignal,
+  ): Promise<SearchPage>;
+  getHistory(
+    id: string,
+    input: HistoryRequest,
+    signal?: AbortSignal,
+  ): Promise<ChatDetail>;
   listChats(): Promise<Chat[]>;
   listDashboardTasks(): Promise<DashboardTask[]>;
   locateDashboardSource(noteId: string): Promise<{ chatId: string }>;
@@ -255,6 +271,24 @@ export const apiClient: ApiClient = {
       throw unknown();
     }
   },
+  matchingChats: (range, signal) =>
+    request<string[]>("/api/search/dates", {
+      method: "POST",
+      body: JSON.stringify(range),
+      signal,
+    }),
+  searchMessages: (input, signal) =>
+    request<SearchPage>("/api/search/messages", {
+      method: "POST",
+      body: JSON.stringify(input),
+      signal,
+    }),
+  getHistory: (id, input, signal) =>
+    request<ChatDetail>(`/api/chats/${encodeURIComponent(id)}/history`, {
+      method: "POST",
+      body: JSON.stringify(input),
+      signal,
+    }),
   listChats: () => request<Chat[]>("/api/chats"),
   listDashboardTasks: () => request<DashboardTask[]>("/api/dashboard/tasks"),
   locateDashboardSource: (noteId) =>

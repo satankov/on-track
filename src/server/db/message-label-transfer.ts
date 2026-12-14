@@ -15,18 +15,23 @@ type AssignedLabel = {
 
 function readAssignments(
   database: Database.Database,
-  scope: "chat" | "note",
+  scope: "chat" | "note" | "notes",
   id: string,
   projectLegacyTodo: boolean,
 ): AssignedLabel[] {
-  const column = scope === "chat" ? "n.chat_id" : "n.id";
+  const condition =
+    scope === "notes"
+      ? "n.id IN (SELECT value FROM json_each(@id))"
+      : scope === "chat"
+        ? "n.chat_id=@id"
+        : "n.id=@id";
   // Legacy readers use the project catalog position for the Todo marker.
   // Transfers read descriptive assignments only; task_status belongs to the note.
   const legacyTodo = projectLegacyTodo
     ? `UNION ALL
        SELECT n.id, p.id, p.name, p.symbol, p.position, 0
        FROM notes n JOIN project_labels p ON p.chat_id=n.chat_id AND p.id='todo'
-       WHERE ${column}=@id AND n.task_status IS NOT NULL`
+       WHERE ${condition} AND n.task_status IS NOT NULL`
     : "";
   return database
     .prepare(
@@ -34,12 +39,12 @@ function readAssignments(
     SELECT a.note_id, a.label, p.name, p.symbol, p.position, 0 AS snapshot
     FROM notes n JOIN note_labels a ON a.note_id=n.id
     JOIN project_labels p ON p.chat_id=a.chat_id AND p.id=a.label
-    WHERE ${column}=@id
+    WHERE ${condition}
     ${legacyTodo}
     UNION ALL
     SELECT s.note_id, s.label, s.name, s.symbol, s.position, 1 AS snapshot
     FROM notes n JOIN note_label_snapshots s ON s.note_id=n.id
-    WHERE ${column}=@id
+    WHERE ${condition}
     ORDER BY note_id, snapshot, position, label
   `,
     )
@@ -48,7 +53,7 @@ function readAssignments(
 
 export function readNoteLabelFields(
   database: Database.Database,
-  scope: "chat" | "note",
+  scope: "chat" | "note" | "notes",
   id: string,
 ) {
   const groups = new Map<string, Pick<Note, "labels" | "labelSnapshots">>();

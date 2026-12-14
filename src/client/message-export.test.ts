@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { markdownParser } from "./markdown-parser.js";
+import { markdownParser } from "../domain/markdown-parser.js";
 import { exportBody } from "./message-export-markdown.js";
 import { selectedMessageSource } from "./message-export-source.js";
 import { defaultProjectLabels } from "../domain/labels.js";

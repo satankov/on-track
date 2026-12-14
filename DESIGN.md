@@ -242,6 +242,8 @@ may be smaller; verify target size/spacing and do not shrink them further.
 ### Project rail
 
 The rail header, footer and edge meet the surrounding surfaces without dividing lines.
+In Chats, keep **Search all projects** visible between the rail header and the scrolling list. Use the paper search pill at 34px high with the existing 18px magnifier and a 38px calendar command. Keep the standard in-thread field at 44px. Applied dates occupy a compact 34px row below the field. Reuse the Dashboard selection fill and foreground, calendar glyph, and independent trailing ×. Omit the repeated month and current year. A single day appears once. The accessible name and tooltip include both full dates. The date picker uses the message popover surface with 16px corners, primary endpoints, a continuous selection fill, and Cancel and Apply. Keep the field fixed as results scroll. Group title matches by rail section and put message excerpts below them.
+
 The footer holds an icon-only workspace switch in Dashboard, Chats, Settings order. Right-align its capsule 15px from the rail edge. At rail widths of 260–300px the capsule is 142–166px wide. Three equal cells center the 20px glyphs in 38px targets. The blue thumb uses a white glyph, fills one cell, sits 3px inside the track and slides in 150ms. Give the track and thumb fully rounded ends. Their fills define both shapes. The conversation header shares the history surface.
 
 A project or child occupies one title row, at least 40px high (44px on narrow/touch layouts).

@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { remarkSoftBreaks } from "./markdown-parser.js";
+import { remarkSoftBreaks } from "../domain/markdown-parser.js";
 import type { Element, ElementContent, Root } from "hast";
 import { rehypeSearchHighlight } from "./search-highlight.js";
 

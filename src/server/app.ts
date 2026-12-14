@@ -1,3 +1,9 @@
+import {
+  dateRangeSchema,
+  historySchema,
+  messageSearchSchema,
+} from "../domain/workspace-search.js";
+import { WorkspaceSearch } from "./workspace-search.js";
 import { registerDraftRoutes } from "./draft-routes.js";
 import { DraftConflictError, DraftFileSelectionError } from "./db/drafts.js";
 import {
@@ -105,6 +111,7 @@ function isNativeActionRateLimitError(error: unknown): boolean {
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit: MULTIPART_BODY_LIMIT_BYTES });
   let database = options.database;
+  let search: WorkspaceSearch | undefined;
   const dataDirectory =
     options.dataDirectory ??
     (options.databasePath ? dirname(options.databasePath) : undefined);
@@ -133,6 +140,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   }
 
   function reopenDatabase(databasePath: string): void {
+    search?.close();
+    search = undefined;
     database = openDatabase(databasePath);
     repository = new SqliteChatRepository(database);
     service = createService();
@@ -426,6 +435,33 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }),
   );
 
+  app.post("/api/search/dates", { bodyLimit: 4096 }, async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const range = dateRangeSchema.parse(request.body);
+    return maintenanceGate.runRead(() => repository.matchingChats(range));
+  });
+  app.post(
+    "/api/search/messages",
+    { bodyLimit: 4096 },
+    async (request, reply) => {
+      reply.header("Cache-Control", "no-store");
+      const input = messageSearchSchema.parse(request.body);
+      return maintenanceGate.runRead(() =>
+        (search ??= new WorkspaceSearch(database)).search(input),
+      );
+    },
+  );
+  app.post<{ Params: { id: string } }>(
+    "/api/chats/:id/history",
+    { bodyLimit: 4096 },
+    async (request, reply) => {
+      reply.header("Cache-Control", "no-store");
+      const input = historySchema.parse(request.body);
+      return maintenanceGate.runMutation(() =>
+        service.getChat(request.params.id, input),
+      );
+    },
+  );
   app.get("/api/chats", async () =>
     maintenanceGate.runRead(() => service.listChats()),
   );
@@ -702,6 +738,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
 
   app.addHook("onClose", async () => {
     try {
+      search?.close();
       if (database.open) database.close();
     } finally {
       await options.onDatabaseClosed?.();

@@ -57,7 +57,8 @@ test("keeps text entry borderless and primary actions visible in every theme", a
     );
   }
   for (const selector of [
-    ".new-project-button",
+    ".rail-header .new-project-button",
+    ".rail-calendar",
     ".settings-icon-button",
     ".edit-project-button",
     ".new-subthread-button",
@@ -100,7 +101,15 @@ test("keeps text entry borderless and primary actions visible in every theme", a
       .click();
     const search = page.getByRole("searchbox", { name: "Search messages" });
     await expect(search).toBeFocused();
-    for (const field of [page.locator(".project-search-field"), search]) {
+    const globalSearch = page.getByRole("searchbox", {
+      name: "Search all projects",
+    });
+    for (const field of [
+      page.locator(".project-search .project-search-field"),
+      search,
+      page.locator(".global-search"),
+      globalSearch,
+    ]) {
       await expect(field).toHaveCSS("outline-style", "none");
       await expect(field).toHaveCSS("border-top-width", "0px");
       await expect(field).toHaveCSS("box-shadow", "none");

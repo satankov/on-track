@@ -186,15 +186,18 @@ Uninstall retains ownership lock files on every platform. See [ADR-0012](adr/001
   Both navigation and feedback respect reduced motion.
   A pure sender helper maps a normalized sender name deterministically onto a closed set of theme-safe color
   roles; only the sender text, not a color value, crosses the API boundary.
-- `src/domain`: shared data contracts, immutable built-in labels, bounded custom definitions, and
-  validation rules with no UI or persistence dependency.
+- `src/domain`: shared contracts, label definitions, validation, query normalization
+  and readable Markdown analysis used by the browser and search worker.
 - `src/server/app.ts`: Fastify transport, boundary controls, safe error mapping,
   and route wiring.
 - `src/server/chat-service.ts`: use cases and transactional project/note behavior.
 - `src/server/attachments` and `src/server/native-file-actions.ts`: canonical
   managed-file resolution and shell-free platform dispatch.
-- `src/server/db`: the sole SQLite boundary, repositories, schema, migration
-  startup, permissions, integrity checks, and downgrade refusal.
+- `src/server/db`: project repositories, schema, migration startup, permissions,
+  integrity checks and downgrade refusal.
+- `src/server/workspace-search.ts`: reads batches and tracks changes on the
+  existing project connection. The search worker owns a separate temporary
+  SQLite database. [ADR-0016](adr/0016-disposable-workspace-search.md)
 - `src/server/runtime`: shared data ownership, authenticated local process
   control, build identity, and journaled update/checkpoint primitives. Operational
   locks use auxiliary SQLite files outside the project schema.
@@ -524,6 +527,16 @@ response. A stale save retains the local composer contents. Edit sessions use a
 separate in-memory buffer. Project-scoped backups carry draft text, picker states
 and attachment bytes. Merge remaps owners, and restore renews revision tokens.
 
+## Search all projects and filter by date
+
+The Chats rail searches conversation titles directly. A message search waits 150ms and requires at least one normalized term with three Unicode characters. All terms must occur within one saved message across readable Markdown, displayed sender and attachment filenames. Archive participates. Drafts, file contents and read-only Examples do not. Matching text stays literal. The client cancels superseded requests and shows preparation or failure explicitly.
+
+- `POST /api/search/dates` checks for at least one message in each conversation with the existing `(chat_id, created_at, id)` index. The browser supplies local midnight at From and the midnight after To as an exclusive upper bound. This includes both selected dates across clock changes. Dates affect the Chats rail and timeline. Dashboard keeps independent scope. A source jump from Dashboard clears dates.
+- `POST /api/search/messages` accepts a query, optional dates and an optional previous result cursor. It returns up to 20 newest excerpts ordered by timestamp and message ID. While the worker builds or refreshes the temporary FTS5 index, the client polls for a consistent page. Clearing the query stops polling. See [ADR-0016](adr/0016-disposable-workspace-search.md) for storage, change tracking and failure handling.
+- `POST /api/chats/:id/history` loads up to 100 messages, including the requested result or one adjacent page. Stable cursors track the loaded edges independently of new sends. Only page labels and attachments are hydrated. The rail owns whole-conversation attention summaries. In a partial view, timeline filters and conversation search cover loaded messages. Users can load more at either edge. Ordinary navigation keeps the full chat read. Project search still loads the complete project and applies the dates before matching.
+
+These local reads use validated JSON bodies and non-cacheable responses. No search terms or date choices are written to preferences or backups. First search costs depend on message volume, Markdown complexity and temporary storage. They are distinct from warm query latency.
+
 ## Project keyword search
 
 Search defaults to the loaded conversation. Project scope loads the root and all
@@ -541,12 +554,10 @@ the timeline until the debounced query commits. Deletion/replacement clears the
 relevant memory. A rehype transform highlights rendered text nodes (including
 across inline formatting), preserving link attributes and skipping raw HTML;
 Unicode match offsets map back to original graphemes. No raw HTML is injected;
-no search query, index, or history enters an API, URL, persistent browser storage,
-SQLite, or backups. The memory-only history-position hook isolates search anchors
+the in-thread query stays in browser memory. The memory-only history-position hook isolates search anchors
 from ordinary All/filter navigation. Current-conversation results reuse original message rendering and actions;
 project-scope results open the owning conversation before mutation. The context
-action restores All, focuses the original message, and briefly highlights its whole row. Search introduces no persistent data. This is linear search over a fully
-loaded, unvirtualized project, not an architecture for unbounded histories.
+action restores All, focuses the original message, and briefly highlights its whole row. Project search runs linearly over a fully loaded, unvirtualized project.
 
 ## Desktop task dashboard
 
@@ -558,6 +569,9 @@ The mounted Chats and Dashboard panes retain independent selections, expanded br
 
 ## Critical user journeys
 
+- Search across projects, apply an inclusive range of local dates, open a
+  matching subthread or archived message in context and clear either filter
+  independently.
 - Create an empty independent subthread or continue from a message, follow source
   links, and branch again into a sibling while preserving independent settings
   and saved outgoing drafts.

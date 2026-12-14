@@ -1,3 +1,4 @@
+import type { HistoryCursor } from "./workspace-search.js";
 import type { TaskStatus } from "./task-status.js";
 import type { ProjectLabel } from "./labels.js";
 import type { Accent, ConfigurableLabel, Label } from "./validation.js";
@@ -53,6 +54,12 @@ export interface Note {
 }
 
 export interface ChatDetail extends Chat {
+  window?: {
+    earlier: boolean;
+    later: boolean;
+    first?: HistoryCursor;
+    last?: HistoryCursor;
+  };
   notes: Note[];
 }
 

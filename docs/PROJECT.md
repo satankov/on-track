@@ -15,7 +15,11 @@ recovery parts of that promise.
 
 ## Current phase
 
-The local v0.3.0 release branch implements message task status, the Tasks filter and a desktop dashboard across active projects. Each project and subthread controls new task assignments in Edit. A dashboard card opens its original message and edits its current status. [Message status](plans/0041-v0.3.0-message-task-status.md) · [Desktop dashboard](plans/0042-desktop-task-dashboard.md) · [Rounded controls, tree selection and project colors](plans/0043-rounded-workspace.md)
+The local v0.3.0 release branch adds message task status, the Tasks filter,
+a desktop dashboard across active projects, and search and date filtering in Chats.
+Each project and subthread controls new task assignments in Edit. A dashboard
+card opens its original message and edits its current status.
+[Message status](plans/0041-v0.3.0-message-task-status.md) · [Desktop dashboard](plans/0042-desktop-task-dashboard.md) · [Rounded controls, tree selection and project colors](plans/0043-rounded-workspace.md) · [Search and dates](plans/0044-global-search-and-dates.md)
 
 threadstr runs locally under Apache License 2.0. Its database, attachments and
 backups are unencrypted. Managed installations provide the `thr` CLI and the
@@ -170,8 +174,13 @@ is tracked under [current risks](#current-risks).
   filters, highlights matches, shows counts, restores reading positions, and opens
   matching messages in context. Last queries are remembered per conversation for the
   app session until cleared. Project scope includes Main and every child,
-  including archives; query matching remains local. No search index is required. See
+  including archives. In-thread queries run in browser memory. See
   [plan 0028](plans/0028-project-keyword-search.md).
+
+- In Chats, **Search all projects** finds project and subthread titles, plus saved
+  message text, sender names and filenames including Archive. A calendar narrows
+  conversations and messages to the same local dates. Global message search
+  prepares a temporary index on demand.
 
 - Current source adds contextual beginning/end history controls, a short accent
   response when sending or saving an edited note, and managed uninstall with separate opt-in data
@@ -261,7 +270,7 @@ nearer priorities.
 
 ## Current non-goals
 
-Collaboration, accounts, cross-project or semantic search, encryption,
+Collaboration, accounts, semantic search, encryption,
 NDA-safe claims, native installers, mobile apps, peer-to-peer sync, public
 hosting, analytics, and telemetry.
 
@@ -312,6 +321,10 @@ live in `docs/adr/`; significant work lives in `docs/plans/`.
 
 ## Current risks
 
+- The first global message search can take tens of seconds in a large workspace.
+  The proposed 10% limit on routine latency increases remains unverified.
+  [Issue #103](https://github.com/satankov/on-track/issues/103) tracks the
+  benchmark, temporary storage and impact on everyday actions.
 - A copied threadstr database is readable because at-rest encryption is absent.
 - Plaintext backup bundles contain readable database metadata and attached file
   bytes. Replace mode removes all current projects and files; Merge mode adds

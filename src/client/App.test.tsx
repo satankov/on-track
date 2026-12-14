@@ -82,6 +82,9 @@ function createApi(overrides: Partial<ApiClient> = {}): ApiClient {
     listExamples: vi.fn().mockResolvedValue([]),
     getExample: vi.fn(),
     copyExample: vi.fn(),
+    matchingChats: vi.fn(),
+    searchMessages: vi.fn(),
+    getHistory: vi.fn(),
     listChats: vi.fn().mockResolvedValue([]),
     listDashboardTasks: vi.fn().mockResolvedValue([]),
     locateDashboardSource: vi.fn(),
@@ -1088,7 +1091,10 @@ describe("personal project chat workspace", () => {
       await screen.findByRole("button", { name: "Open Search saves" }),
     );
     await user.click(screen.getByRole("button", { name: "Search messages" }));
-    await user.type(screen.getByRole("searchbox"), "hotel");
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+      "hotel",
+    );
     await waitFor(() =>
       expect(screen.getByLabelText("Matching messages")).toHaveTextContent("1"),
     );
@@ -1294,16 +1300,22 @@ describe("personal project chat workspace", () => {
     );
     expect(document.activeElement).toHaveAttribute("data-search-destination");
     expect(screen.getAllByRole("article")).toHaveLength(3);
-    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("searchbox", { name: "Search messages" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByLabelText("Add a note")).toHaveValue("Keep my draft");
     expect(api.getChat).toHaveBeenCalledTimes(1);
     await user.click(toggle);
-    expect(screen.getByRole("searchbox")).toHaveValue("HOTEL budget");
+    expect(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+    ).toHaveValue("HOTEL budget");
     expect(screen.getAllByRole("article")).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     await user.keyboard("{Escape}");
     await user.click(toggle);
-    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+    ).toHaveValue("");
     expect(screen.getAllByRole("article")).toHaveLength(3);
   });
 
@@ -1337,15 +1349,25 @@ describe("personal project chat workspace", () => {
     );
     await user.click(screen.getByRole("button", { name: "Files 0" }));
     await user.click(screen.getByRole("button", { name: "Search messages" }));
-    await user.type(screen.getByRole("searchbox"), "hotel");
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+      "hotel",
+    );
     await user.click(
       await screen.findByRole("button", { name: "Search all messages" }),
     );
     expect(screen.getAllByRole("article")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(screen.getByRole("searchbox")).toHaveValue("");
-    expect(screen.getByRole("searchbox")).toHaveFocus();
-    await user.type(screen.getByRole("searchbox"), "absent");
+    expect(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+    ).toHaveValue("");
+    expect(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+    ).toHaveFocus();
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+      "absent",
+    );
     expect(await screen.findByText("No matching messages")).toBeVisible();
     await user.keyboard("{Escape}");
     expect(
@@ -1353,20 +1375,39 @@ describe("personal project chat workspace", () => {
     ).toHaveFocus();
     expect(screen.getAllByRole("article")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Search messages" }));
-    expect(screen.getByRole("searchbox")).toHaveValue("absent");
-    await user.clear(screen.getByRole("searchbox"));
-    await user.type(screen.getByRole("searchbox"), "hotel");
+    expect(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+    ).toHaveValue("absent");
+    await user.clear(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+    );
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+      "hotel",
+    );
     await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Back to project" }));
-    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("searchbox", { name: "Search messages" }),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Search messages" }));
-    expect(screen.getByRole("searchbox")).toHaveValue("hotel");
-    fireEvent.change(screen.getByRole("searchbox"), {
-      target: { value: "pending draft" },
-    });
-    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+    expect(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+    ).toHaveValue("hotel");
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+      {
+        target: { value: "pending draft" },
+      },
+    );
+    fireEvent.keyDown(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+      { key: "Escape" },
+    );
     await user.click(screen.getByRole("button", { name: "Search messages" }));
-    expect(screen.getByRole("searchbox")).toHaveValue("pending draft");
+    expect(
+      screen.getByRole("searchbox", { name: "Search messages" }),
+    ).toHaveValue("pending draft");
     expect(screen.getByText("No matching messages")).toBeVisible();
   });
 
@@ -7702,5 +7743,56 @@ describe("bulk message actions", () => {
     expect(screen.getByRole("textbox", { name: "Add a note" })).toHaveValue(
       "Unsent draft",
     );
+  });
+});
+
+describe("Chats search", () => {
+  it("finds titles without message reads, cancels stale searches and recovers on retry", async () => {
+    const user = userEvent.setup();
+    const first = deferred<{ hits: never[] }>();
+    const searchMessages = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockRejectedValueOnce(Error("offline"))
+      .mockResolvedValue({ hits: [] });
+    const api = createApi({
+      searchMessages,
+      listChats: vi.fn().mockResolvedValue([
+        {
+          id: "a",
+          title: "Winter trip",
+          accent: "iris",
+          updatedAt: 2,
+          createdAt: 1,
+        },
+      ]),
+    });
+    render(<App api={api} />);
+    const input = await screen.findByRole("searchbox", {
+      name: "Search all projects",
+    });
+    await user.type(input, "wi");
+    expect(await screen.findByText(/at least 3 characters/)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Open Winter trip" }),
+    ).toBeVisible();
+    expect(searchMessages).not.toHaveBeenCalled();
+    await user.type(input, "n");
+    await waitFor(() => expect(searchMessages).toHaveBeenCalledTimes(1));
+    await user.clear(input);
+    await user.type(input, "other");
+    await user.click(
+      await screen.findByRole("button", { name: "Retry search" }),
+    );
+    expect(searchMessages.mock.calls[0][1].aborted).toBe(true);
+    await act(async () => first.resolve({ hits: [] }));
+    expect(await screen.findByText("No results")).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Clear global search" }),
+    );
+    expect(input).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "Open Winter trip" }),
+    ).toBeVisible();
   });
 });

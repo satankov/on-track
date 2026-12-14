@@ -138,7 +138,9 @@ test("reveals a message time on demand without moving its bubble", async ({
   await page
     .getByRole("button", { name: "Search messages", exact: true })
     .click();
-  await page.getByRole("searchbox").fill("send time");
+  await page
+    .getByRole("searchbox", { name: "Search messages" })
+    .fill("send time");
   await page.getByRole("checkbox", { name: "Project", exact: true }).check();
   await expect(page.locator(".project-search-result time")).toHaveCSS(
     "opacity",

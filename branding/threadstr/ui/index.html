@@ -90,6 +90,7 @@
         <a href="#settings">05 &nbsp; Settings recipe</a>
         <a href="#messages">06 &nbsp; Messages & fade</a>
         <a href="#subthreads">Subthreads</a>
+        <a href="#workspace-search">Search and dates</a>
         <a href="#message-selection">Message selection</a>
         <a href="#task-status">Task status</a>
         <a href="#task-dashboard">Task dashboard</a>
@@ -1226,6 +1227,122 @@
             Both header titles truncate independently. More includes Continue in
             subthread and uses the same branch icon.
           </p>
+        </section>
+        <section id="workspace-search" class="cb-section">
+          <h2>Search and dates</h2>
+          <p>
+            Keep the 34px search field above the scrolling list in Chats. Select
+            the calendar to choose two inclusive dates. The compact selection
+            opens the picker again. Its × clears the dates and leaves the search
+            in place.
+          </p>
+          <div class="cb-state-grid">
+            <article class="cb-rail project-rail">
+              <div class="rail-tools">
+                <div class="search-tools">
+                  <div class="project-search-field global-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                      <path d="m16 16 5 5"></path></svg
+                    ><input
+                      type="search"
+                      aria-label="Search all projects"
+                      placeholder="Search all projects"
+                      readonly
+                    />
+                  </div>
+                  <button
+                    class="new-project-button rail-calendar"
+                    type="button"
+                    aria-label="Filter by date"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="3.5" y="5" width="17" height="16" rx="3"></rect>
+                      <path
+                        d="M7.5 3v4m9-4v4m-13 3h17M8 14h.1m3.9 0h.1m3.9 0h.1M8 17.5h.1m3.9 0h.1"
+                      ></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </article>
+            <article class="cb-rail project-rail">
+              <div class="rail-tools" data-dates="true">
+                <div class="search-tools">
+                  <div class="project-search-field global-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                      <path d="m16 16 5 5"></path></svg
+                    ><input
+                      type="search"
+                      aria-label="Search all projects with dates"
+                      placeholder="Search all projects"
+                      value="museum"
+                      readonly
+                    />
+                    <button
+                      type="button"
+                      class="project-search-clear"
+                      aria-label="Clear global search"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18 6 6 18M6 6l12 12"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="board-toolbar selection">
+                  <div
+                    role="group"
+                    aria-label="Active date filter"
+                    class="history-filter-button board-tool board-clear-scope range-pill"
+                  >
+                    <button
+                      type="button"
+                      class="change-range"
+                      aria-label="Change date filter, December 7 – December 11, 2026"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect
+                          x="3.5"
+                          y="5"
+                          width="17"
+                          height="16"
+                          rx="3"
+                        ></rect>
+                        <path
+                          d="M7.5 3v4m9-4v4m-13 3h17M8 14h.1m3.9 0h.1m3.9 0h.1M8 17.5h.1m3.9 0h.1"
+                        ></path></svg
+                      ><span>Dec 7–11</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="drop-range"
+                      aria-label="Clear date filter"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18 6 6 18M6 6l12 12"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="project-list">
+                <section class="project-section">
+                  <h2 class="rail-section-label">Messages</h2>
+                  <button type="button" class="message-hit">
+                    <span class="result-line"
+                      ><strong>Amsterdam</strong
+                      ><time datetime="2026-12-07">Dec 7</time></span
+                    >
+                    <span class="excerpt"
+                      ><mark class="search-highlight">Museum</mark> passes</span
+                    >
+                  </button>
+                </section>
+              </div>
+            </article>
+          </div>
         </section>
         <section id="task-dashboard" class="cb-section">
           <h2>Task dashboard</h2>
