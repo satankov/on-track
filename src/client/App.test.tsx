@@ -2103,7 +2103,7 @@ describe("personal project chat workspace", () => {
     ).toHaveLength(0);
   });
 
-  it("keeps Save changes last in Edit and preserves its fields while using rail shortcuts", async () => {
+  it("keeps Save changes before the first Edit field and preserves its fields while using rail shortcuts", async () => {
     const user = userEvent.setup();
     const chat = {
       id: "archive",
@@ -2131,11 +2131,8 @@ describe("personal project chat workspace", () => {
     expect(
       editor.queryByRole("button", { name: /Archive|Restore|Delete/ }),
     ).not.toBeInTheDocument();
-    const lastField = editor.getByRole("checkbox", {
-      name: "Collapse long messages by default",
-    });
-    lastField.focus();
-    await user.tab();
+    expect(editor.getByRole("textbox", { name: "Project name" })).toHaveFocus();
+    await user.tab({ shift: true });
     expect(editor.getByRole("button", { name: "Save changes" })).toHaveFocus();
     await user.clear(screen.getByLabelText("Project name"));
     await user.type(screen.getByLabelText("Project name"), "Unsaved name");
@@ -3680,6 +3677,9 @@ describe("personal project chat workspace", () => {
       "Lagoon",
       "Orchid",
       "Periwinkle",
+      "Graphite",
+      "Mist",
+      "Linen",
     ]);
     expect(within(picker).getByRole("radio", { name: "Coral" })).toBeChecked();
     await user.click(within(picker).getByRole("radio", { name: "Guava" }));
@@ -3754,7 +3754,7 @@ describe("personal project chat workspace", () => {
     ).toBeVisible();
   });
 
-  it("shows save failures beside the bottom Save button and preserves edits for retry", async () => {
+  it("shows save failures beside the pinned Save button and preserves edits for retry", async () => {
     const user = userEvent.setup();
     const chat = {
       id: "chat-1",
@@ -3786,7 +3786,7 @@ describe("personal project chat workspace", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Database busy");
     expect(save).toHaveAccessibleDescription("Database busy");
-    expect(alert.nextElementSibling).toBe(save);
+    expect(alert.previousElementSibling).toBe(save);
     expect(name).toHaveValue("Research");
     await user.click(save);
     expect(

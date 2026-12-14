@@ -5,6 +5,7 @@ import {
   rewindToSchema15,
   rewindToSchema16,
   rewindToSchema17,
+  rewindToSchema18,
 } from "../../test/legacy-database.js";
 import {
   createV010Database,
@@ -47,6 +48,55 @@ describe("SQLite project-chat persistence", () => {
   afterEach(() => {
     database.close();
     rmSync(directory, { recursive: true, force: true });
+  });
+
+  it("migrates existing hues and inherits neutral accents through edits and restarts", () => {
+    repository.createChat({
+      id: "p",
+      title: "Print",
+      accent: "slate-gradient",
+      now: 1,
+    });
+    rewindToSchema18(database);
+    database.exec(`CREATE TRIGGER halt_schema_change BEFORE UPDATE ON app_metadata
+      WHEN NEW.schema_version=19 BEGIN SELECT RAISE(ABORT,'Simulated interruption'); END`);
+    expect(() => applyBundledMigrations(database)).toThrow(
+      /UPDATE app_metadata/,
+    );
+    expect(
+      database.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
+    ).toBe(18);
+    expect(
+      database
+        .prepare(
+          "SELECT name FROM pragma_table_info('chats') WHERE name='accent_neutral'",
+        )
+        .get(),
+    ).toBeUndefined();
+    database.exec("DROP TRIGGER halt_schema_change");
+    applyBundledMigrations(database);
+    expect(repository.getChat("p")?.accent).toBe("slate-gradient");
+    expect(() =>
+      database.exec("UPDATE chats SET accent_neutral='mist'"),
+    ).toThrow(/CHECK constraint/);
+    repository.updateChat("p", { accent: "graphite", now: 2 });
+    repository.createSubthread("p", { id: "child", title: "Proof", now: 3 });
+    expect(repository.getChat("child")?.accent).toBe("graphite");
+    expect(
+      repository.updateChat("p", { accent: "mist", now: 4 }),
+    ).toMatchObject({ accent: "mist", updatedAt: 4 });
+    expect(
+      repository.updateChat("p", { accent: "mist", now: 5 })?.updatedAt,
+    ).toBe(4);
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    repository = new SqliteChatRepository(database);
+    expect(repository.getChat("child")?.accent).toBe("mist");
+    repository.updateChat("p", { accent: "slate", now: 6 });
+    expect(repository.getChat("child")?.accent).toBe("slate");
+    expect(() =>
+      database.exec("UPDATE chats SET accent_neutral='random'"),
+    ).toThrow(/CHECK constraint/);
   });
 
   it("adds default dashboard preferences to a schema-16 workspace and preserves separate view and sort updates on restart", () => {

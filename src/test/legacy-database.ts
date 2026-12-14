@@ -1,7 +1,23 @@
 import { readFileSync } from "node:fs";
 import type Database from "better-sqlite3";
 
+export function rewindToSchema18(database: Database.Database): void {
+  const version = database
+    .prepare("SELECT schema_version FROM app_metadata")
+    .pluck()
+    .get();
+  if (version !== 19) return;
+  database.transaction(() => {
+    database.exec(`
+      ALTER TABLE chats DROP COLUMN accent_neutral;
+      DELETE FROM __drizzle_migrations WHERE created_at > 1797029286538;
+      UPDATE app_metadata SET schema_version=18;
+    `);
+  })();
+}
+
 export function rewindToSchema17(database: Database.Database): void {
+  rewindToSchema18(database);
   const version = database
     .prepare("SELECT schema_version FROM app_metadata")
     .pluck()

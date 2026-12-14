@@ -1,9 +1,5 @@
 .task-dashboard {
   --board-gutter: clamp(16px, 2vw, 32px);
-  --board-selected: var(
-    --workspace-selected,
-    color-mix(in srgb, var(--focus) 8%, var(--paper))
-  );
   container: task-board / inline-size;
   display: flex;
   flex-direction: column;
@@ -20,6 +16,10 @@
   z-index: 4;
   flex: none;
   padding: 0 var(--board-gutter) 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 18px;
 }
 .board-header h1 {
   display: flex;
@@ -34,36 +34,92 @@
 .board-toolbar {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   width: max-content;
   max-width: 100%;
   min-height: 42px;
+  grid-column: 1/-1;
 }
 .board-toolbar .board-tool {
   width: auto;
   min-height: 42px;
-}
-.board-toolbar .board-tool[aria-expanded="true"] {
   background: var(--paper);
   color: var(--ink);
+  padding: 0 14px;
+  gap: 7px;
 }
-.board-toolbar .board-tool.history-filter-button--active,
-.board-toolbar .board-clear-scope,
-.board-toolbar
-  .board-sort[data-placement="filter"]
-  .board-tool.history-filter-button--active {
-  color: var(--focus);
-  background: var(--board-selected);
+.board-toolbar .board-tool:hover {
+  background: var(--hover);
+  color: var(--ink);
 }
-.board-toolbar .board-tool.history-filter-button--active::before {
-  background: var(--focus);
+.board-toolbar .board-tool.board-clear-scope {
+  color: var(--current-ink);
+  background: var(--current);
+}
+.board-toolbar .board-tool.board-clear-scope:hover {
+  background: var(--current-hover);
+}
+.scope-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  min-width: 0;
+}
+.scope-line svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.scope-line strong,
+.scope-line span:last-child {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scope-line strong {
+  font-weight: 650;
+  max-width: 55%;
+}
+.scope-line span:last-child {
+  font-weight: 600;
+  color: var(--current-ink);
+}
+@container task-board (max-width:42em) {
+  .board-toolbar .board-tool {
+    padding-inline: 9px;
+  }
+  .scope-line {
+    gap: 4px;
+  }
+}
+@container task-board (max-width:30em) {
+  .board-header {
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .scope-line {
+    max-width: 100%;
+    margin-bottom: 10px;
+  }
+  .board-toolbar {
+    flex-wrap: wrap;
+  }
 }
 .board-toolbar .board-sort[data-placement="filter"] {
   width: auto;
   min-width: var(--board-sort-space, 0px);
   height: 42px;
   --switch-host: var(--rail);
-  --status-ink: var(--focus);
+  --status-ink: var(--current-ink);
 }
 .board-toolbar .history-filter-icon,
 .board-toolbar .board-sort[data-placement="filter"] .history-filter-icon {
@@ -89,13 +145,8 @@
   color: var(--muted);
 }
 .board-sort[data-placement="filter"] .task-status-option[aria-pressed="true"] {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 17%, var(--rail));
-}
-.board-sort[data-placement="filter"]
-  .task-status-option[aria-pressed="true"]:not([data-sort="default"]) {
-  color: var(--focus);
-  background: color-mix(in srgb, var(--focus) 14%, var(--rail));
+  color: var(--current-ink);
+  background: var(--current);
 }
 .board-sort-direction {
   display: inline-flex;
@@ -122,7 +173,7 @@
   margin: 4px 0 0;
   padding: 6px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--group-radius);
   background: var(--paper);
   box-shadow: 0 5px 18px
     color-mix(in srgb, var(--shadow-overlay) 18%, transparent);
@@ -130,7 +181,7 @@
 .board-view-options .project-label-option {
   min-height: 36px;
   padding: 0 7px;
-  border-radius: 6px;
+  border-radius: var(--pill);
   font-size: 0.8rem;
   font-weight: 600;
   gap: 8px;
@@ -142,15 +193,15 @@
   padding-inline-start: 29px;
 }
 .board-view-options .project-label-option input:checked {
-  border-color: var(--focus);
-  color: var(--paper);
-  background: var(--focus);
+  border-color: var(--button-primary);
+  color: var(--on-action);
+  background: var(--button-primary);
 }
 .board-lanes {
   --board-columns: repeat(2, minmax(0, 1fr)) max-content;
   display: grid;
   grid-template-columns: var(--board-columns);
-  gap: 16px;
+  gap: 14px;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -164,7 +215,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-radius: 8px;
+  border-radius: var(--group-radius);
 }
 .board-lane[data-lane="done"] {
   min-width: 8rem;
@@ -183,9 +234,12 @@
   font-size: 0.9rem;
   font-weight: 650;
   letter-spacing: -0.02em;
+  padding-inline: 6px;
 }
 .board-lane-title .task-status-glyph {
   color: var(--muted);
+  width: 17px;
+  height: 17px;
 }
 .board-lane-title .history-filter-count,
 .board-cell-title .history-filter-count {
@@ -197,7 +251,7 @@
 .board-done-toggle {
   padding: 0 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--pill);
   color: var(--ink);
   background: transparent;
   font: inherit;
@@ -210,7 +264,7 @@
 }
 .board-done-toggle:hover,
 .board-show-more:hover {
-  background: var(--selection);
+  background: var(--hover);
 }
 .board-lane-list {
   flex: 1;
@@ -221,8 +275,8 @@
   padding: 2px 3px 6px;
 }
 .board-card {
-  --card-pad: 12px;
-  --card-gap: 8px;
+  --card-pad: 15px 16px 13px;
+  --card-gap: 11px;
   position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -231,8 +285,8 @@
   row-gap: var(--card-gap);
   align-items: start;
   padding: var(--card-pad);
-  margin-bottom: 8px;
-  border-radius: 8px;
+  margin-bottom: 10px;
+  border-radius: var(--group-radius);
   background: var(--paper);
 }
 .board-card-source {
@@ -267,10 +321,11 @@
   font-weight: 400;
   line-height: 1.52;
 }
-.board-card-source:hover + .board-card-excerpt {
-  text-decoration: underline;
-  text-decoration-color: var(--muted);
-  text-underline-offset: 3px;
+.board-card:has(.board-card-source:hover) {
+  background: color-mix(in srgb, var(--hover) 68%, var(--paper));
+}
+.board-card:has(.board-card-source:active) {
+  background: var(--press);
 }
 .board-card-excerpt.note-body :is(p, ul, ol, pre, blockquote, table) {
   margin-block: 0;
@@ -325,10 +380,10 @@
   display: grid;
   place-items: center;
   width: 30px;
-  height: 32px;
+  height: 30px;
   padding: 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 50%;
   opacity: 0;
   color: var(--muted);
   background: transparent;
@@ -341,7 +396,7 @@
 .board-card-grip:hover,
 .board-card-grip:focus-visible {
   color: var(--ink);
-  background: var(--selection);
+  background: var(--hover);
 }
 .board-card-grip:active {
   cursor: grabbing;
@@ -356,12 +411,12 @@
 .board-lanes [data-over] {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
-  background: var(--selection);
+  background: var(--current);
 }
 .task-dashboard[data-compact] .board-card {
-  --card-pad: 7px 10px;
-  --card-gap: 3px;
-  margin-bottom: 4px;
+  --card-pad: 9px 13px;
+  --card-gap: 4px;
+  margin-bottom: 5px;
 }
 .task-dashboard[data-compact] .board-card-excerpt {
   max-block-size: 1.52em;
@@ -375,7 +430,7 @@
 .board-show-more {
   min-height: 36px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--pill);
   padding: 8px 12px;
   background: transparent;
   cursor: pointer;
@@ -456,7 +511,7 @@
 .board-cell {
   min-width: 0;
   min-height: 52px;
-  border-radius: 8px;
+  border-radius: var(--group-radius);
   padding-top: 2px;
 }
 .board-folded-count {
@@ -540,13 +595,12 @@
   }
 }
 @media (forced-colors: active) {
-  .board-toolbar .history-filter-button--active {
+  .board-toolbar .board-clear-scope {
     outline: 2px solid Highlight;
     outline-offset: -3px;
   }
-  .board-sort[data-placement="filter"] .task-status-option[aria-pressed="true"],
   .board-sort[data-placement="filter"]
-    .task-status-option[aria-pressed="true"]:not([data-sort="default"]) {
+    .task-status-option[aria-pressed="true"] {
     forced-color-adjust: none;
     color: HighlightText;
     background: Highlight;

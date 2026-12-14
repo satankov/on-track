@@ -4,8 +4,10 @@ Open [index.html](index.html) for the interactive visual reference. The normativ
 rules are in [DESIGN.md](../../../DESIGN.md). This accompanies the logo handoff;
 it is not an application route or a new design-system dependency.
 
-The [palette preview](preview.png) shows outgoing messages, picker swatches and Add buttons for all twelve project accents in Light.
-Use the theme control in the cookbook to compare them in Neutral and Dark.
+The [palette preview](preview.png) shows outgoing messages, picker swatches and Add buttons for all 15 project accents in Light.
+Use the theme control in the cookbook to compare them in Neutral and Dark. The six gradients use OKLCH hue interpolation. Graphite, Mist and Linen use dedicated neutral surfaces.
+
+In [Edit](index.html#settings), scroll the fields below Back and Save changes. In the [task dashboard](index.html#task-dashboard), compare the selected branch with a single child, then switch to Chats. Both workspaces keep their selection and expansion state.
 
 The [Task status section](index.html#task-status) embeds the approved desktop
 prototype. Its messages, picker and filter use the same production styles as the
@@ -55,15 +57,6 @@ Product UI changes also need the app’s focused tests and desktop journeys.
 
 ## Verification baseline
 
-2026-10-26: Light/Neutral/Dark switching, checkbox states, Show more/less, Save
-preview, and modal open/Escape/Cancel/Create were exercised in Chromium. Layout
-checks at 1440, 1024, 390, and 320px found no document overflow. Settings and
-typography specimens were also visually reviewed. Only the six expected local
-assets loaded; no storage writes or JavaScript errors occurred.
+On 14 December 2026, the [rounded workspace checks](../../../docs/plans/0043-rounded-workspace.md#verification) covered Light, Neutral and Dark in desktop Chromium at 1440 × 900 and 1024 × 768. They exercised selection and folding in both workspaces, pinned Edit actions, all 15 project accents and the embedded task controls. The cookbook loaded offline without script errors or missing local links.
 
-`node --check branding/threadstr/ui/cookbook.js`, focused ESLint and Prettier,
-local-link validation, and both design skill validators passed. An independent
-review exercised the skill against a new Settings-section scenario and found
-enough concrete guidance to specify layout, controls, type, and feedback.
-This evidence covers the documentation, not a new app release or a complete
-assistive-technology audit.
+The lowest sampled text contrast across message colors, links, metadata and label backgrounds was 4.58∶1. These measurements cover the rendered palette in Chromium. Assistive technology and other browsers still need separate evaluation.

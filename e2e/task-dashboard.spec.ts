@@ -227,14 +227,23 @@ test("retains the project rail and opens a card at its exact source", async ({
     rootRow.getByRole("button", { name: /clear selection/i }),
   ).toHaveCount(0);
   await expect(openChat(page, move)).toHaveAttribute("aria-current", "page");
+  await page.mouse.move(0, 0);
+  await expect(rootRow).toHaveCSS(
+    "background-color",
+    await tokenColor(rootRow, "--current"),
+  );
   expect(
-    await rootRow.evaluate((row) => getComputedStyle(row, "::before").content),
-  ).not.toBe("none");
+    await rootRow.evaluate((row) => getComputedStyle(row, "::after").content),
+  ).toBe("none");
   expect(
-    await rootRow.evaluate(
-      (row) => getComputedStyle(row, "::before").backgroundColor,
+    await childRow.evaluate(
+      (row) => getComputedStyle(row, "::before").borderLeftStyle,
     ),
-  ).toBe(await tokenColor(rootRow, "--accent"));
+  ).toBe("solid");
+  await expect(childRow).not.toHaveCSS(
+    "background-color",
+    await tokenColor(rootRow, "--branch"),
+  );
   const frame = async () =>
     Promise.all(
       [rootRow, childRow, page.locator(".rail-header"), dash].map((el) =>
@@ -250,10 +259,30 @@ test("retains the project rail and opens a card at its exact source", async ({
       .getByRole("button", { name: /clear selection/i }),
   ).toHaveCount(0);
   expect(await frame()).toEqual(original);
+  await expect(openChat(page, child)).toHaveAccessibleDescription(
+    /Included in the selected project/,
+  );
+  await expect(childRow).toHaveCSS(
+    "background-color",
+    await tokenColor(rootRow, "--branch"),
+  );
+  await expect(openChat(page, child)).not.toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.locator(".scope-line")).toContainText("Main + 1 subthread");
+  await openChat(page, move).click();
+  await expect(childRow).toHaveCount(0);
+  await expect(page.locator(".scope-line")).toContainText("Main + 1 subthread");
+  await expect(card(page, freight)).toBeVisible();
+  await openChat(page, move).click();
   await expect(card(page, proof)).toHaveCount(0);
   await expect(card(page, deposit)).toBeVisible();
   await openChat(page, child).click();
   await expect(clear(page)).toHaveAttribute("title", new RegExp(child.title));
+  await expect(openChat(page, child)).not.toHaveAccessibleDescription(
+    /Included in the selected project/,
+  );
   await expect(card(page, deposit)).toHaveCount(0);
   await button(page, "Chats").click();
   await expect(openChat(page, move)).toHaveAttribute("aria-current", "page");
@@ -262,6 +291,9 @@ test("retains the project rail and opens a card at its exact source", async ({
   ).toBeVisible();
   await dash.click();
   await expect(clear(page)).toHaveAttribute("title", new RegExp(child.title));
+  await expect(openChat(page, child)).not.toHaveAccessibleDescription(
+    /Included in the selected project/,
+  );
   await source(page, freight).press("Enter");
   await expect(
     page.locator(`.message-row[data-note-id="${freight.id}"]`),
@@ -269,6 +301,9 @@ test("retains the project rail and opens a card at its exact source", async ({
   await page.goBack();
   await expect(source(page, freight)).toBeFocused();
   await expect(clear(page)).toHaveAttribute("title", new RegExp(child.title));
+  await expect(openChat(page, child)).not.toHaveAccessibleDescription(
+    /Included in the selected project/,
+  );
   await expect(card(page, proof)).toHaveCount(0);
   await clear(page).press("Enter");
   await expect(button(page, "View")).toBeFocused();
@@ -333,6 +368,10 @@ test("a board move updates its source in another window and a chat edit returns 
     page
       .getByRole("region", { name: `${title} tasks`, exact: true })
       .locator('[data-lane="done"]');
+  // Previous projects in this worker can leave the grip inside the scroll edge.
+  await card(page, lift).evaluate((el) =>
+    el.scrollIntoView({ block: "center" }),
+  );
   await grip.dragTo(groupedCell(website.title));
   await expect(card(page, lift)).toBeVisible();
   expect(await savedStatus(request, url, lift)).toBe("todo");
@@ -810,7 +849,7 @@ test("groups compact Markdown tasks by project and subthread while preserving th
   await expect(proofRow).toBeVisible();
 });
 
-test("uses neutral workspace segments and keeps the scoped clear action after View", async ({
+test("highlights the workspace and Clear selection while keeping Sort and View neutral", async ({
   page,
   request,
   localApp,
@@ -858,13 +897,29 @@ test("uses neutral workspace segments and keeps the scoped clear action after Vi
         .getByRole("button", { name: /clear selection/i }),
     ).toHaveCount(0);
     const shell = page.locator(".app-shell");
-    const [focus, ink] = await Promise.all([
-      tokenColor(shell, "--focus"),
-      tokenColor(shell, "--ink"),
-    ]);
-    await expect(dash).toHaveCSS("color", ink);
-    for (const control of [clear(page), view, sort])
-      await expect(control).toHaveCSS("color", focus);
+    const action = await tokenColor(shell, "--button-primary");
+    const current = await tokenColor(shell, "--current");
+    const currentInk = await tokenColor(shell, "--current-ink");
+    await expect(page.locator(".workspace-switch-thumb")).toHaveCSS(
+      "background-color",
+      action,
+    );
+    await expect(dash).toHaveCSS(
+      "color",
+      await tokenColor(shell, "--on-action"),
+    );
+    for (const control of [view, sort]) {
+      await expect(control).toHaveCSS(
+        "color",
+        await tokenColor(shell, "--ink"),
+      );
+      await expect(control).toHaveCSS(
+        "background-color",
+        await tokenColor(shell, "--paper"),
+      );
+    }
+    await expect(clear(page)).toHaveCSS("color", currentInk);
+    await expect(clear(page)).toHaveCSS("background-color", current);
     await expect(clear(page)).toHaveAttribute(
       "title",
       new RegExp(project.title),
@@ -887,21 +942,17 @@ test("uses neutral workspace segments and keeps the scoped clear action after Vi
     );
     expect(clearBox!.x - (viewBox!.x + viewBox!.width)).toBeLessThan(20);
     const title = openChat(page, project).locator("strong");
-    expect(await title.evaluate(color)).toBe(
-      await openChat(page, other).locator("strong").evaluate(color),
-    );
-    expect(await title.evaluate(color)).not.toBe(focus);
-    const row = page.locator(`[data-project-row="${project.id}"]`);
+    expect(await title.evaluate(color)).toBe(currentInk);
     expect(
-      await row.evaluate((el) => {
-        const before = getComputedStyle(el, "::before");
-        return (
-          before.content === "none" ||
-          before.display === "none" ||
-          before.backgroundColor === "rgba(0, 0, 0, 0)"
-        );
-      }),
-    ).toBe(true);
+      await openChat(page, other).locator("strong").evaluate(color),
+    ).not.toBe(currentInk);
+    const row = page.locator(`[data-project-row="${project.id}"]`);
+    await expect(row).toHaveCSS("background-color", current);
+    await row.hover();
+    await expect(row).toHaveCSS(
+      "background-color",
+      await tokenColor(shell, "--current-hover"),
+    );
   }
   const thumb = page.locator(".workspace-switch-thumb");
   for (const width of [1440, 1024]) {

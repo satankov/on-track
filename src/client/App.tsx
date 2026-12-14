@@ -157,6 +157,9 @@ const ACCENT_NAMES: Record<Accent, string> = {
   "ocean-gradient": "Lagoon",
   "iris-gradient": "Orchid",
   "slate-gradient": "Periwinkle",
+  graphite: "Graphite",
+  mist: "Mist",
+  linen: "Linen",
 };
 
 const LABEL_MARKS: Partial<Record<Label, string>> = {
@@ -769,75 +772,79 @@ function ProjectEditWorkspace({
         className="project-edit-form project-settings-fields"
         onSubmit={handleSubmit}
       >
-        <button
-          className="settings-back-button"
-          type="button"
-          aria-label="Back to project"
-          onClick={onBack}
-          disabled={saving || mutationPending}
-        >
-          <ArrowLeftIcon />
-        </button>
-        <div>
-          <label className="field-label" htmlFor="project-edit-name">
-            {isSubthread ? "Subthread name" : "Project name"}
-          </label>
-          <input
-            autoFocus
-            id="project-edit-name"
-            className="text-input"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            maxLength={80}
-            required
-          />
-        </div>
-        {!isSubthread && (
-          <ProjectAccentPicker
-            accent={accent}
-            onChange={setAccent}
-            name="project-edit-accent"
-          />
-        )}
-        <ProjectLabelsEditor
-          labels={labelDrafts}
-          onChange={setLabelDrafts}
-          glyph={(label) => <LabelGlyph label={label} />}
-          showErrors={showLabelErrors}
-          disabled={saving || mutationPending}
-        />
-        <fieldset
-          className="project-message-display-fieldset"
-          aria-describedby="project-message-display-help"
-        >
-          <legend>Message display</legend>
-          <label className="project-message-display-option">
-            <span>Collapse long messages by default</span>
+        <header className="project-edit-header">
+          <button
+            className="settings-back-button"
+            type="button"
+            aria-label="Back to project"
+            onClick={onBack}
+            disabled={saving || mutationPending}
+          >
+            <ArrowLeftIcon />
+          </button>
+          <button
+            className="button button-primary project-edit-save"
+            type="submit"
+            aria-describedby={error ? "project-edit-error" : undefined}
+            disabled={saving || mutationPending}
+          >
+            {saving ? "Saving…" : "Save changes"}
+          </button>
+          {error && (
+            <p id="project-edit-error" role="alert" className="form-error">
+              {error}
+            </p>
+          )}
+        </header>
+        <div className="project-edit-fields">
+          <div>
+            <label className="field-label" htmlFor="project-edit-name">
+              {isSubthread ? "Subthread name" : "Project name"}
+            </label>
             <input
-              type="checkbox"
-              checked={collapseLongMessages}
-              onChange={(event) =>
-                setCollapseLongMessages(event.target.checked)
-              }
+              autoFocus
+              id="project-edit-name"
+              className="text-input"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={80}
+              required
             />
-          </label>
-          <p id="project-message-display-help" className="field-help">
-            You can still expand or collapse each message.
-          </p>
-        </fieldset>
-        {error && (
-          <p id="project-edit-error" role="alert" className="form-error">
-            {error}
-          </p>
-        )}
-        <button
-          className="button button-primary project-edit-save"
-          type="submit"
-          aria-describedby={error ? "project-edit-error" : undefined}
-          disabled={saving || mutationPending}
-        >
-          {saving ? "Saving…" : "Save changes"}
-        </button>
+          </div>
+          {!isSubthread && (
+            <ProjectAccentPicker
+              accent={accent}
+              onChange={setAccent}
+              name="project-edit-accent"
+            />
+          )}
+          <ProjectLabelsEditor
+            labels={labelDrafts}
+            onChange={setLabelDrafts}
+            glyph={(label) => <LabelGlyph label={label} />}
+            showErrors={showLabelErrors}
+            disabled={saving || mutationPending}
+          />
+          <fieldset
+            className="project-message-display-fieldset"
+            aria-describedby="project-message-display-help"
+          >
+            <legend>Message display</legend>
+            <label className="project-message-display-option">
+              <span>Collapse long messages by default</span>
+              <input
+                type="checkbox"
+                checked={collapseLongMessages}
+                onChange={(event) =>
+                  setCollapseLongMessages(event.target.checked)
+                }
+              />
+            </label>
+            <p id="project-message-display-help" className="field-help">
+              You can still expand or collapse each message.
+            </p>
+          </fieldset>
+        </div>
       </form>
     </main>
   );
@@ -1019,7 +1026,11 @@ function ProjectRail({
     };
   }, [temporalKey]);
 
-  function renderRow(chat: Chat, section: RailSection) {
+  function renderRow(
+    chat: Chat,
+    section: RailSection,
+    branch?: "included" | "child",
+  ) {
     const attention = projectAttentionState(chat, now);
     const error = railErrors[chat.id];
     const isPinned = chat.pinnedAt != null;
@@ -1059,6 +1070,7 @@ function ProjectRail({
         data-accent={chat.accent}
         data-attention-state={attention}
         data-project-row={chat.id}
+        data-branch={branch}
         data-shortcuts-open={open}
         key={chat.id}
         onPointerEnter={(event) => {
@@ -1189,6 +1201,7 @@ function ProjectRail({
           )}
         </button>
         <span className="visually-hidden" id={statusId}>
+          {branch === "included" && "Included in the selected project. "}
           {isArchived
             ? "Archived project. "
             : isPinned
@@ -1240,6 +1253,12 @@ function ProjectRail({
               ),
             );
             const expanded = expandedProjects.has(chat.id);
+            const branch =
+              destination === "dashboard" &&
+              activeId === chat.id &&
+              chat.archivedAt == null
+                ? "included"
+                : "child";
             const all = showAll.has(chat.id);
             let visible = all ? children : children.slice(0, 5);
             const selected = children.find((child) => child.id === activeId);
@@ -1248,9 +1267,10 @@ function ProjectRail({
             return (
               <Fragment key={chat.id}>
                 {renderRow(chat, label)}
-                {expanded && visible.map((child) => renderRow(child, label))}
+                {expanded &&
+                  visible.map((child) => renderRow(child, label, branch))}
                 {expanded && children.length > 5 && (
-                  <li className="subthread-disclosure-row">
+                  <li className="subthread-disclosure-row" data-branch={branch}>
                     <button
                       type="button"
                       className="subthread-disclosure"

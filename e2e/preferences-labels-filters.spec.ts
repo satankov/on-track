@@ -210,7 +210,7 @@ test("creates five compact custom labels, combines filters and retains disabled 
       exact: true,
     });
     await first.scrollIntoViewIfNeeded();
-    const scroller = page.getByRole("main", { name: "Edit project" });
+    const scroller = page.locator(".project-edit-fields");
     const before = await scroller.evaluate((element) => element.scrollTop);
     const origin = (await first.boundingBox())!;
     await page.mouse.move(
@@ -411,7 +411,7 @@ test("creates five compact custom labels, combines filters and retains disabled 
   const enabledBounds = (await page
     .getByRole("checkbox", { name: "Enable Checked", exact: true })
     .boundingBox())!;
-  expect(removeBounds.x).toBeGreaterThan(enabledBounds.x + enabledBounds.width);
+  expect(removeBounds.x + removeBounds.width).toBeLessThan(enabledBounds.x);
   await remove.click();
   await expect(
     page.getByRole("button", { name: "Reorder Checked" }),
@@ -602,6 +602,38 @@ test("validates inline, aligns rows and saves cleared custom labels without losi
       }),
     );
   for (const row of dimensions) expect(row).toEqual(dimensions[0]);
+  const editor = page.locator(".project-edit-workspace");
+  const actions = [
+    page.getByRole("button", { name: "Back to project" }),
+    page.getByRole("button", { name: "Save changes" }),
+  ];
+  await page.setViewportSize({ width: 1024, height: 580 });
+  const actionY = async () =>
+    Promise.all(
+      actions.map((el) =>
+        el.evaluate((node) => node.getBoundingClientRect().y),
+      ),
+    );
+  const before = await actionY();
+  await editor
+    .getByText("Collapse long messages by default")
+    .scrollIntoViewIfNeeded();
+  for (const action of actions)
+    await expect(action).toBeInViewport({ ratio: 1 });
+  expect(await actionY()).toEqual(before);
+  const margins = await editor
+    .locator("input[type=checkbox]")
+    .evaluateAll((inputs) =>
+      inputs.map(
+        (n) =>
+          n
+            .closest(".project-label-options, .project-message-display-option")!
+            .getBoundingClientRect().right - n.getBoundingClientRect().right,
+      ),
+    );
+  expect(margins.length).toBeGreaterThan(5);
+  for (const margin of margins) expect(margin).toBeCloseTo(11, 0);
+  await page.setViewportSize({ width: 1440, height: 900 });
   for (const theme of ["light", "neutral", "dark"]) {
     await request.patch(`${localApp.url}/api/preferences`, { data: { theme } });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));

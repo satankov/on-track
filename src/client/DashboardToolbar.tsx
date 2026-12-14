@@ -92,7 +92,6 @@ export function DashboardToolbar({
   const keyboard = useRef(false);
   const skipFocus = useRef(false);
   const waitingChoice = useRef<Sort | null>(null);
-  const viewChanged = preferences.compact || preferences.grouped;
   const sortState =
     sortNames[preferences.sort] +
     ", " +
@@ -284,12 +283,7 @@ export function DashboardToolbar({
         <button
           ref={trigger}
           type="button"
-          className={
-            "history-filter-button task-status-summary board-tool" +
-            (preferences.sort !== "default"
-              ? " history-filter-button--active"
-              : "")
-          }
+          className="history-filter-button task-status-summary board-tool"
           aria-label="Sort"
           aria-expanded={open === "sort"}
           aria-controls={open === "sort" ? id + "-sort" : undefined}
@@ -355,10 +349,7 @@ export function DashboardToolbar({
         <button
           type="button"
           ref={viewTrigger}
-          className={
-            "history-filter-button board-tool" +
-            (viewChanged ? " history-filter-button--active" : "")
-          }
+          className="history-filter-button board-tool"
           aria-label="View"
           aria-expanded={open === "view"}
           aria-controls={open === "view" ? id + "-view" : undefined}

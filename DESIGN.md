@@ -47,36 +47,39 @@ the complete active palette, including inherited values, directly from CSS.
 | ----------------------------------- | ------- | ------- | ------- |
 | App canvas `--canvas`               | #f3f5f7 | #30343a | #111417 |
 | Group / bubble `--paper`            | #ffffff | #383d44 | #181c20 |
-| Sidebar `--rail`                    | #eef1f4 | #292d32 | #0d1013 |
-| Workspace `--history`               | #f6f7f9 | #32373d | #13171b |
+| Sidebar `--rail`                    | #f0f2f6 | #292d34 | #0e1116 |
+| Workspace `--history`               | #f6f7fa | #32373e | #14181d |
 | Icon control `--control`            | #ffffff | #444a52 | #242a30 |
-| Selected / hover `--selection`      | #f8fafc | #454b53 | #222830 |
+| Hover `--hover`                     | #e3e7ee | #454c57 | #262e38 |
+| Pressed `--press`                   | #d7dee8 | #505966 | #303b49 |
+| Selected `--current`                | #dce7ff | #344e77 | #203963 |
+| Selected hover `--current-hover`    | #ceddff | #405984 | #2a4777 |
+| Selected text `--current-ink`       | #1d489f | #c9ddff | #b4cfff |
+| Included branch `--branch`          | #e8eef9 | #303d50 | #192638 |
+| Branch text `--branch-ink`          | #425d88 | #aec4e1 | #95afd3 |
+| Branch line `--guide`               | #547ac0 | #95b2ed | #7a9cd7 |
 | Composer `--field`                  | #ffffff | #3e444b | #20262c |
-| Primary text `--ink`                | #17191c | #f4f6f8 | #f4f6f8 |
-| Secondary text `--muted`            | #626a75 | #c4cbd3 | #b6bec8 |
-| Placeholder `--placeholder`         | #6f7780 | #aeb6c0 | #929ca8 |
+| Primary text `--ink`                | #191c24 | #f4f6f8 | #f4f6f8 |
+| Secondary text `--muted`            | #586275 | #c7ced9 | #b6c0cf |
+| Placeholder `--placeholder`         | #616b79 | #bdc6d1 | #a6b2c2 |
 | Structural separator `--line`       | #e8ebef | #3a4047 | #252b31 |
 | Strong separator `--line-strong`    | #d8dde3 | #626b76 | #444c56 |
 | Control boundary `--control-border` | #8a929c | #939eaa | #6e7a87 |
-| Control focus `--focus`             | #0b63ce | #8bb8ff | #8bb8ff |
-| Primary action `--button-primary`   | #20242a | #1f66ad | #1f66ad |
+| Control focus `--focus`             | #1d52bc | #a4c4ff | #98bdff |
+| Primary action `--button-primary`   | #295acb | #3264ce | #3264ce |
 | Action text `--on-action`           | #ffffff | #ffffff | #ffffff |
 
 ### Accents and specialized surfaces
 
-- The single Accent picker lists Coral, Amber, Moss, Ocean, Iris and Slate, then
-  Guava, Honey, Jade, Lagoon, Orchid and Periwinkle. Both Create and Edit use
-  this order. The name beside Accent follows the checked swatch.
-- The first six use the original flat palette, with solid action fills and a
-  message tint mixed into paper at 36% in Light and 8% in Neutral and Dark.
+- Create and Edit share a wrapping radio group. Start with Coral, Amber, Moss, Ocean, Iris and Slate, followed by Guava, Honey, Jade, Lagoon, Orchid and Periwinkle. Graphite, Mist and Linen finish the group. Show the selected name next to Accent. New projects start on Coral.
+- Mix plain project color into paper at 24% in Light, 8% in Neutral and 10% in Dark. The three neutral choices have dedicated surfaces for each theme. Keep a contrasting edge around dark swatches on dark backgrounds.
 - Guava moves from apricot to rose, Honey from gold to copper, Jade from sage
   to teal, Lagoon from teal to blue, Orchid from lavender to plum and
   Periwinkle from powder blue to violet. Each conversation paints one 165° gradient
   across the bounds of its outgoing bubbles, with the project tint at 47%.
   Dates and replies interrupt the paint. Scrolling keeps the color anchored to
   each message. Filtering and layout changes fit it to the rendered messages.
-  Project search fits each conversation separately. Composer actions use deeper
-  hues for white text. Swatches and the rail marker share the project hue.
+  Project search fits each conversation separately. Interpolate swatches and message gradients in [OKLCH with the shorter hue arc](https://www.w3.org/TR/css-color-4/#interpolation-space), keeping the same sRGB stops as a fallback. Sample contrast throughout the ramp, including links and labels.
 - Participant messages use solid paper in conversation history and search.
 - Message links and metadata use `--message-link` and `--message-muted`.
   Attachments use their own `--attachment-*` foreground, status, and surface
@@ -129,22 +132,22 @@ Default spacing vocabulary for new compositions: **4, 8, 12, 16, 24, 32, 48px**.
 Existing component contracts below include deliberate 6/10/14/20/28px values;
 reuse them inside those families rather than rounding every value globally.
 
-| Relationship             | Contract                                                                      |
-| ------------------------ | ----------------------------------------------------------------------------- |
-| App frame                | 100dvh; rail `clamp(260px, 22vw, 300px)`; remaining workspace `minmax(0,1fr)` |
-| History column           | `--chat-column-width: 1040px`; filter rail 128px                              |
-| Settings right gutter    | `--settings-gutter: clamp(20px, 3vw, 40px)`                                   |
-| Settings left gutter     | **3 × right gutter**, measured from workspace edge, after sidebar             |
-| Desktop settings content | max 840px; left aligned; no auto-centered narrow card                         |
-| Settings heading         | 28px above; align left edge with panels and backup feedback                   |
-| Settings sections        | 24px vertical margin; clear background on outer panel                         |
-| Edit form                | 24px top, 32px bottom; content width plus both gutters, capped at 100%        |
-| Edit controls            | Back at the top left, Save changes at the bottom right after the fields       |
-| Field groups             | 24px between; label 8px above; help 8px below, inset 4px                      |
-| Group row                | min 48px, padding 10px 14px, gap 12px; natural height for wrapped text        |
-| Name / General row       | min or fixed height 50px as implemented                                       |
-| Messages                 | 18px between day groups; 10px date-to-list; 8px between messages              |
-| Bubble                   | padding 10px 12px 6px; max stack `min(760px,82%)`                             |
+| Relationship             | Contract                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| App frame                | 100dvh; rail `clamp(260px, 22vw, 300px)`; remaining workspace `minmax(0,1fr)`         |
+| History column           | `--chat-column-width: 1040px`; filter rail 128px                                      |
+| Settings right gutter    | `--settings-gutter: clamp(20px, 3vw, 40px)`                                           |
+| Settings left gutter     | **3 × right gutter**, measured from workspace edge, after sidebar                     |
+| Desktop settings content | max 840px; left aligned; no auto-centered narrow card                                 |
+| Settings heading         | 28px above; align left edge with panels and backup feedback                           |
+| Settings sections        | 24px vertical margin; clear background on outer panel                                 |
+| Edit form                | Content width plus both gutters, capped at 100%. Fields have 6px above and 32px below |
+| Edit controls            | Back and Save changes stay in a fixed header with 16px vertical padding               |
+| Field groups             | 24px between; label 8px above; help 8px below, inset 4px                              |
+| Group row                | min 48px, padding 10px 14px, gap 12px; natural height for wrapped text                |
+| Name / General row       | min or fixed height 50px as implemented                                               |
+| Messages                 | 18px between day groups; 10px date-to-list; 8px between messages                      |
+| Bubble                   | padding 11px 15px 8px; max stack `min(760px,82%)`                                     |
 
 At a 1440px viewport, sidebar ends at x=300 and settings content starts at x=420:
 120px left gutter, 840px maximum content, 40px minimum right gutter. At 1024px,
@@ -182,7 +185,7 @@ arrow, label popup, or settings group. Never nest a cosmetic card behind a group
 | 1px `--line`                    | Composer toolbar separators and table cells                                      |
 | 1px `--line-strong`             | Existing compact sender/timestamp control boundaries                             |
 | 1.5px `--muted`                 | Unchecked square checkbox; meaningful off-state affordance                       |
-| 1px `--focus`, offset 1px       | Keyboard focus for non-text controls                                             |
+| 2px `--focus`, offset 1px       | Keyboard focus for non-text controls                                             |
 | `0 12px 34px` shadow at 22%     | Floating message action and label popups                                         |
 | `0 20px 60px` shadow at 22%     | Create dialog only                                                               |
 | Transparent → `--history`, 32px | Composer's top fade; `pointer-events:none`; no black band                        |
@@ -217,22 +220,20 @@ does not fix clipping or a parent stacking context.
 
 ## Shapes
 
-| Family                                           | Radius / size                                          |
-| ------------------------------------------------ | ------------------------------------------------------ |
-| Settings groups, fields, composer, theme preview | 12px                                                   |
-| Create dialog                                    | 16px; max-width 560px; padding `clamp(20px,4vw,32px)`  |
-| Standard buttons                                 | 8px; min-height 40px; horizontal padding 15px          |
-| Rail Add / Settings                              | 9px; 38×38px; visible keyboard focus                   |
-| History arrows                                   | Circle; 44×44px; 20px icon                             |
-| Checkbox                                         | 5px; 22×22px square inside a clickable row             |
-| Accent swatch                                    | Circle 28px inside a 44px target; wrap at tight widths |
-| Own bubble                                       | 14px 14px 5px 14px; participant: 14px 14px 14px 5px    |
-| Message-label popup                              | 9px radius, 10px padding, 218px or 20.5rem with tasks  |
-| Text label                                       | Pill 999px; min-height 18px; padding 1px 6px           |
-| Attachment group / row                           | 10px / 7px                                             |
+| Family                                      | Radius / size                                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Settings groups, fields, task cards, popups | 16px                                                                                     |
+| Composer                                    | 20px                                                                                     |
+| Create dialog                               | 24px, max-width 560px, padding `clamp(20px,4vw,32px)`                                    |
+| Text commands, filters and navigation rows  | Full pill ends. Standard commands have a 40px minimum height and 15px horizontal padding |
+| Square icon actions                         | Circle. Rail Add and Back are 38×38px, composer tools 36×36px, history arrows 44×44px    |
+| Checkbox                                    | 5px, 22×22px square inside a clickable row                                               |
+| Accent swatch                               | Circle 28px inside a 44px target                                                         |
+| Message bubble                              | 20px with one 8px corner at bottom right for own notes and bottom left for replies       |
+| Text label                                  | Pill, min-height 18px, padding 1px 6px                                                   |
+| Attachment group and row                    | 16px and 8px respectively                                                                |
 
-Radii are component families, not permission to round every wrapper. A new
-settings surface uses 12px; it does not get an arbitrary 18px radius.
+Use the shared radius tokens on the interactive surface. Keep the workspace edges straight.
 Prefer 44px targets for new standalone icon actions. Existing compact controls
 may be smaller; verify target size/spacing and do not shrink them further.
 
@@ -241,7 +242,7 @@ may be smaller; verify target size/spacing and do not shrink them further.
 ### Project rail
 
 The rail header, footer and edge meet the surrounding surfaces without dividing lines.
-The footer holds an icon-only workspace switch in Dashboard, Chats, Settings order. Right-align its capsule 15px from the rail edge. At rail widths of 260–300px the capsule is 142–166px wide. Three equal cells center the 20px glyphs in 38px targets. The neutral thumb fills one cell, sits 3px inside the track and slides in 150ms. Give the track and thumb fully rounded ends. Their fills define both shapes. The conversation header shares the history surface.
+The footer holds an icon-only workspace switch in Dashboard, Chats, Settings order. Right-align its capsule 15px from the rail edge. At rail widths of 260–300px the capsule is 142–166px wide. Three equal cells center the 20px glyphs in 38px targets. The blue thumb uses a white glyph, fills one cell, sits 3px inside the track and slides in 150ms. Give the track and thumb fully rounded ends. Their fills define both shapes. The conversation header shares the history surface.
 
 A project or child occupies one title row, at least 40px high (44px on narrow/touch layouts).
 Hover or keyboard focus reveals a trailing strip ordered **Alert, Pin/Unpin, Archive, Delete**.
@@ -259,9 +260,9 @@ Section headings contain their name and disclosure chevron. The wordmark stands 
 
 ### Desktop task dashboard
 
-Keep the rail in place across Chats and Dashboard. Chats shows the open conversation with its project-colored leading mark and existing pin treatment. Dashboard uses a neutral selected row. Each workspace remembers its own selection, tree expansion and scroll position while switching. A first visit to Dashboard shows all active threads.
+Keep the rail in place across Chats and Dashboard. Both workspaces join visible children with a tree line. The current row has a blue fill and heavier type without a checkmark. Chats highlights only the open conversation. On Dashboard, Main includes every active subthread. Give these children a dimmer blue group fill, softer text and an accessible description of their inclusion. Only the selected row is current. The heading keeps the full active count when folded or clipped. Each workspace remembers its own selection, tree expansion and scroll position while switching. A first visit to Dashboard shows all active threads.
 
-Reveal the dashboard by extending `--rail` from left to right across the content area in 220ms. Reverse from the current position when switching back. Reduced motion switches immediately. Place Sort and View above the board in the 42px history-filter family. When a thread is selected, add **Clear selection** immediately after View. Use `--focus` blue for that action, a non-default sort and a customized view. Sort reveals Default, Attention and Date on hover or keyboard focus. Its expanded track and selected segment share the borderless, fully rounded Tasks treatment. View uses the standard square checkboxes and indents **Split by subthread** under **Split rows by project**.
+Reveal the dashboard by extending `--rail` from left to right across the content area in 220ms. Reverse from the current position when switching back. Reduced motion switches immediately. Place Sort and View above the board in the 42px history-filter family. When a thread is selected, add **Clear selection** immediately after View. Use the selected blue fill and text for Clear selection. Sort and View keep their neutral surface with any saved preferences. Show the choices inside the menus. Sort reveals Default, Attention and Date on hover or keyboard focus. Its expanded track and selected segment share the borderless, fully rounded Tasks treatment. View uses the standard square checkboxes and indents **Split by subthread** under **Split rows by project**.
 
 Give the two active columns the available width. Fold Done to its glyph, name, complete count and disclosure. Its heading and folded surface accept status drops. Cards use flat message surfaces, a 0.84rem read-only Markdown excerpt, the status capsule and the existing Attention mark. Show the full source path on a flat board. In project rows show only a child name when present. Nested Main and subthread headings supply the entire path. The card's accessible source action always names the full conversation. All rows share one batch of 20 completions. [Desktop dashboard specimen](branding/threadstr/ui/index.html#task-dashboard)
 
@@ -274,14 +275,13 @@ introductory sentence explaining that this is the settings screen.
 
 - Edit has an accessible main landmark named Edit project, no visible duplicate
   title. The Settings-style back arrow (accessible name “Back to project”) comes first,
-  at the top left. Save changes follows the last field at the bottom right.
+  at the top left. Save changes sits on the right in the same pinned header. Only the fields scroll. From the name, Shift+Tab focuses Save, then Back.
 - Project accent: one wrapping swatch strip, native radios, visible check on
   selected swatch. Color names remain accessible, not printed beside every dot.
 - Task status has a fixed group above Project labels in both project and subthread
   settings. Show the three named status glyphs at 18px on a single flat settings
   row. Align its square checkbox and the Message display checkbox with the 44px
-  checkbox column in Project labels. Reserve the trailing delete-action column
-  in all three groups. The note below Task status explains what turning it off does.
+  checkbox column at the far right of Project labels. Center each 22px checkbox in that column with 11px to the right edge. The note below Task status explains what turning it off does.
 - Project labels: one column, icon then name then right-aligned square checkbox.
   On = filled square with check; off = empty outlined square. No iPhone switch.
   Optional rows use a quiet two-line drag handle in a 36px left column with a
@@ -296,7 +296,7 @@ introductory sentence explaining that this is the settings screen.
   columns, flexible name, 44px controls, and settings-row typography. Built-in
   values stay read-only. Custom inputs have accessible names and visible `☆` /
   `Label name` placeholders; no field headings. Every filled custom row has a
-  small × action right of its checkbox, including saved and shuffled labels;
+  small × action left of its checkbox, including saved and shuffled labels;
   removal applies on Save and restores focus to a neighboring control. Keep one empty
   row last until five custom slots are occupied. Typing a name or symbol
   activates it and reveals the next empty row without losing focus. Empty rows
@@ -311,7 +311,7 @@ introductory sentence explaining that this is the settings screen.
 - General uses the same row/checkbox. Backups keep left-side selection checkboxes
   because these are bulk selection lists, not setting switches.
 - Archive, Restore and Delete belong to the project or subthread’s rail shortcuts.
-  A save error appears beside the bottom submit button, with the draft ready to retry.
+  A save error appears in the pinned header, with the draft ready to retry.
 - Create project reuses the same field/swatch treatment in a real modal dialog.
   Keep its accessible title, Cancel/Create actions, Escape and focus restoration.
   Place “More settings in Edit project.” in the action footer using `.field-help`,
@@ -330,9 +330,10 @@ introductory sentence explaining that this is the settings screen.
 
 ### Buttons, fields, and state
 
-New project, Edit and Settings use transparent, borderless controls. Primary
-commands such as Save changes and Create use the theme’s primary fill and action
-text. The composer’s Add and Save buttons use the project’s accent-action fill.
+New project and Edit use a borderless paper surface. Save changes, Create and
+the composer’s Add and Save share the primary blue fill and white text. Use
+`--hover` for neutral hover, `--current` and `--current-ink` for selection,
+`--current-hover` for a hovered selection, and `--focus` for keyboard focus.
 Attachment actions use their local surface and foreground pair. Preserve disabled,
 pressed and keyboard-focus states.
 
@@ -347,8 +348,7 @@ with their fields and announce submission feedback near its action.
 
 The project row is Main, with no project-level chevron. Clicking it opens Main
 and reveals children; clicking the already-open Main collapses children without
-closing Main. Child text and Show all indent 24px; child titles use normal (400)
-weight. Child hover/selection backgrounds span the same full width as Main.
+closing Main. Child text and Show all indent 24px. Child titles use regular weight except on the selected row. Child hover/selection backgrounds span the same full width as Main.
 Show five active children, pins first, keeping the selected child visible;
 Show all expands in place. Preserve
 candidate title-only rows and Attention indicators.
@@ -441,12 +441,12 @@ When Task status is enabled for the active conversation, the desktop Tasks row s
   within its viewport height cap, accounting for the two-row filter area.
 - Label chips are borderless muted tonal pills; icon-only labels have transparent
   backgrounds. Reuse `LabelGlyph`, existing SVG icon components and catalog.
-- A task sits first on the existing label line in a 25 × 18px capsule. Its solid project action fill and on-action ink distinguish it from ordinary chips. All three glyphs share a 14px canvas, centered ring and rounded stroke. To do is an empty ring, In progress fills its left half, and Done fills the whole circle with a check cut out of the center. Expanded Tasks uses a borderless capsule with fully rounded ends and equal insets around the selected segment. The inline track stays label-sized. Its selected segment slides over 130ms and moves immediately with reduced motion. The trailing × clears the state.
+- A task sits first on the existing label line in a 25 × 18px capsule. Its muted project color and white glyph distinguish it from ordinary chips. All three glyphs share a 14px canvas, centered ring and rounded stroke. To do is an empty ring, In progress fills its left half, and Done fills the whole circle with a check cut out of the center. Expanded Tasks uses a borderless capsule with fully rounded ends and equal insets around the selected segment. The inline track stays label-sized. Its selected segment slides over 130ms and moves immediately with reduced motion. The trailing × clears the state.
 - The label picker opens directly to a full-width horizontal status row. Status and ordinary rows share a minimum height of `max(34px, 2.125rem)`, 0.76rem type and 650 weight, so both scale with desktop text settings. A subtle divider separates the selector from the single column of ordinary labels in their configured order. Keep the fieldset’s name accessible. [Interactive cookbook specimen](branding/threadstr/ui/index.html#task-status)
 - Label popup: native checkbox choices, keyboard/Escape/focus behavior, automatic
   up/down placement within the viewport. Shadow separates the floating layer;
   do not add a bright keyline. In forced colors, restore a system-colored border.
-- Attachments share one inset surface, compact metadata, and named Open/Show in
+- Attachments use the same neutral inset across project accents, with compact metadata and named Open/Show in
   Folder actions. Missing/unavailable/error states remain readable. Never make
   a decorative card imply that a blocked native action is available.
   Wrap explanations instead of ellipsizing them. The visible file-picker button

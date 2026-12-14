@@ -66,9 +66,15 @@
   width: 18px;
   height: 18px;
 }
-.format-row label:hover,
+.format-row label:hover {
+  background: var(--hover);
+}
 .format-row label:has(:checked) {
-  background: var(--selection);
+  background: var(--current);
+  color: var(--current-ink);
+}
+.format-row label:has(:checked):hover {
+  background: var(--current-hover);
 }
 .format-row small,
 .file-name,

@@ -105,9 +105,9 @@
           <p class="cb-kicker">01 / The design contract</p>
           <h1>Quiet surfaces.<br />Clear decisions.</h1>
           <p class="cb-lead">
-            The working reference for every threadstr screen. Flat controls,
-            compact typography, deliberate space, and a restrained project
-            accent.
+            The working reference for every threadstr screen. Rounded controls,
+            compact typography and a shared blue for actions and selection.
+            Choose a bold gradient or a quieter neutral for each project.
           </p>
           <p class="cb-meta">
             Established 26 October 2026 · All three themes · Desktop
@@ -144,8 +144,9 @@
           <div class="cb-accent-specimen" id="project-accents">
             <h2>Project accents</h2>
             <p>
-              Each project accent is shown on a message, its picker swatch and
-              the Add button.
+              Six solids, six gradients and three neutrals. Compare the message
+              tint and swatch. Add stays blue in every project. The gradients
+              use OKLCH to keep the color vivid between stops.
             </p>
             <div id="cb-accents" class="cb-accent-grid"></div>
           </div>
@@ -246,27 +247,32 @@
           </p>
           <div class="cb-shapes">
             <div>
-              <i style="border-radius: 5px"></i><b>5px</b><span>Checkbox</span>
+              <i style="width: 22px; height: 22px; border-radius: 5px"></i
+              ><b>5px</b><span>Checkbox</span>
             </div>
             <div>
-              <i style="border-radius: 8px"></i><b>8px</b><span>Button</span>
+              <i style="width: 38px; height: 38px; border-radius: 50%"></i
+              ><b>Circle</b><span>Icon button</span>
             </div>
             <div>
-              <i style="border-radius: 12px"></i><b>12px</b
-              ><span>Group / composer</span>
+              <i style="height: 40px; border-radius: var(--pill)"></i><b>Pill</b
+              ><span>Text button</span>
             </div>
             <div>
-              <i style="border-radius: 16px"></i><b>16px</b><span>Dialog</span>
+              <i style="border-radius: var(--group-radius)"></i><b>16px</b
+              ><span>Group or popup</span>
             </div>
             <div>
-              <i style="border-radius: 14px 14px 5px 14px"></i><b>14 / 5px</b
+              <i style="border-radius: 20px 20px 8px 20px"></i><b>20 / 8px</b
               ><span>Own bubble</span>
+            </div>
+            <div>
+              <i style="border-radius: 24px"></i><b>24px</b><span>Dialog</span>
             </div>
           </div>
           <p class="cb-note">
-            Use the family's radius. Popups and rail buttons retain 9px;
-            attachment groups 10px. Do not round every wrapper or invent a new
-            size for each component.
+            Use a 20px radius on the composer. The 8px corner of a message
+            points to its sender. Keep layout edges straight.
           </p>
         </section>
 
@@ -275,307 +281,321 @@
           <h2>Heading → group → note.</h2>
           <p>
             One adjustable block per purpose. The same field and swatch styling
-            belongs in Edit and Create project.
+            belongs in Edit and Create project. Scroll the fields to check that
+            Back and Save changes stay visible. The arrow resets this example.
           </p>
-          <div class="cb-specimen settings-workspace" data-accent="ocean">
+          <div
+            class="cb-specimen settings-workspace project-edit-workspace"
+            data-accent="ocean"
+          >
             <form
               class="project-edit-form project-settings-fields cb-demo-form"
               id="cb-settings-form"
             >
-              <button
-                class="settings-back-button"
-                type="button"
-                id="cb-reset"
-                aria-label="Reset specimen"
-                title="Reset specimen"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="m15 18-6-6 6-6" />
-                </svg>
-              </button>
-              <label class="field-label" for="cb-project-name"
-                >Project name</label
-              ><input
-                id="cb-project-name"
-                class="text-input"
-                value="A winter weekend"
-                maxlength="80"
-                required
-              />
-              <fieldset class="accent-fieldset">
-                <legend>
-                  Accent
-                  <span class="accent-selection-name" aria-hidden="true"
-                    >Ocean</span
-                  >
-                </legend>
-                <div class="accent-options" id="cb-swatch-options"></div>
-              </fieldset>
-              <fieldset>
-                <legend id="cb-task-legend">Task status</legend>
-                <label class="project-message-display-option"
-                  ><span class="project-task-states"
-                    ><span class="project-task-state"
-                      ><svg
-                        class="task-status-glyph"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <use href="#cb-task-todo" /></svg
-                      >To do</span
-                    ><span class="project-task-state"
-                      ><svg
-                        class="task-status-glyph"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <use href="#cb-task-progress" /></svg
-                      >In progress</span
-                    ><span class="project-task-state"
-                      ><svg
-                        class="task-status-glyph"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                        focusable="false"
-                      >
-                        <use href="#cb-task-done" /></svg
-                      >Done</span
-                    ></span
+              <header class="project-edit-header">
+                <button
+                  class="settings-back-button"
+                  type="button"
+                  id="cb-reset"
+                  aria-label="Reset specimen"
+                  title="Reset specimen"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </button>
+                <button
+                  class="button button-primary project-edit-save"
+                  type="submit"
+                >
+                  Save changes
+                </button>
+                <p class="form-status" role="status" id="cb-save-status"></p>
+              </header>
+              <div class="project-edit-fields">
+                <div>
+                  <label class="field-label" for="cb-project-name"
+                    >Project name</label
                   ><input
-                    type="checkbox"
-                    aria-labelledby="cb-task-legend"
-                    aria-describedby="cb-task-help"
-                    checked
-                /></label>
-                <p class="field-help" id="cb-task-help">
-                  Turn this off to hide the Tasks filter and prevent new task
-                  assignments. Existing tasks stay editable.
-                </p>
-              </fieldset>
-              <fieldset
-                class="project-label-fieldset"
-                aria-describedby="cb-label-help"
-              >
-                <legend>Project labels</legend>
-                <div class="project-label-options">
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Decision"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <span class="custom-label-symbol project-label-value"
-                          ><span class="label-glyph" aria-hidden="true"
-                            >⚑</span
-                          ></span
-                        ><span class="custom-label-name project-label-value"
-                          >Decision</span
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input type="checkbox" aria-label="Enable Decision"
-                        /></label>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Question"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <span class="custom-label-symbol project-label-value"
-                          ><span class="label-glyph" aria-hidden="true"
-                            >?</span
-                          ></span
-                        ><span class="custom-label-name project-label-value"
-                          >Question</span
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input type="checkbox" aria-label="Enable Question"
-                        /></label>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Risk"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <span class="custom-label-symbol project-label-value"
-                          ><span class="label-glyph" aria-hidden="true"
-                            >⚠️</span
-                          ></span
-                        ><span class="custom-label-name project-label-value"
-                          >Risk</span
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input type="checkbox" aria-label="Enable Risk"
-                        /></label>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Milestone"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <span class="custom-label-symbol project-label-value"
-                          ><span class="label-glyph" aria-hidden="true"
-                            >🎖️</span
-                          ></span
-                        ><span class="custom-label-name project-label-value"
-                          >Milestone</span
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input
-                            type="checkbox"
-                            aria-label="Enable Milestone"
-                            checked
-                        /></label>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Review"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <label class="custom-label-symbol"
-                          ><input
-                            class="text-input"
-                            aria-label="Review label symbol"
-                            placeholder="☆"
-                            value="✓" /></label
-                        ><label class="custom-label-name"
-                          ><input
-                            class="text-input"
-                            aria-label="Review label name"
-                            placeholder="Label name"
-                            value="Review" /></label
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input
-                            type="checkbox"
-                            aria-label="Enable Review"
-                            checked
-                        /></label>
-                      </div>
-                      <div class="project-label-actions">
+                    id="cb-project-name"
+                    class="text-input"
+                    value="A winter weekend"
+                    maxlength="80"
+                    required
+                  />
+                </div>
+                <fieldset class="accent-fieldset">
+                  <legend>
+                    Accent
+                    <span class="accent-selection-name" aria-hidden="true"
+                      >Ocean</span
+                    >
+                  </legend>
+                  <div class="accent-options" id="cb-swatch-options"></div>
+                </fieldset>
+                <fieldset>
+                  <legend id="cb-task-legend">Task status</legend>
+                  <label class="project-message-display-option"
+                    ><span class="project-task-states"
+                      ><span class="project-task-state"
+                        ><svg
+                          class="task-status-glyph"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <use href="#cb-task-todo" /></svg
+                        >To do</span
+                      ><span class="project-task-state"
+                        ><svg
+                          class="task-status-glyph"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <use href="#cb-task-progress" /></svg
+                        >In progress</span
+                      ><span class="project-task-state"
+                        ><svg
+                          class="task-status-glyph"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <use href="#cb-task-done" /></svg
+                        >Done</span
+                      ></span
+                    ><input
+                      type="checkbox"
+                      aria-labelledby="cb-task-legend"
+                      aria-describedby="cb-task-help"
+                      checked
+                  /></label>
+                  <p class="field-help" id="cb-task-help">
+                    Turn this off to hide the Tasks filter and prevent new task
+                    assignments. Existing tasks stay editable.
+                  </p>
+                </fieldset>
+                <fieldset
+                  class="project-label-fieldset"
+                  aria-describedby="cb-label-help"
+                >
+                  <legend>Project labels</legend>
+                  <div class="project-label-options">
+                    <div class="project-label-edit-slot">
+                      <div class="project-label-edit-row">
                         <button
                           type="button"
-                          class="button button-quiet"
-                          aria-label="Delete Review"
-                          title="Delete Review"
+                          class="project-label-drag-handle"
+                          aria-label="Reorder Decision"
+                          aria-describedby="cb-sort-help"
+                          aria-pressed="false"
                         >
-                          ×
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 8h14M5 16h14" />
+                          </svg>
                         </button>
+                        <div class="project-label-edit-fields">
+                          <span class="custom-label-symbol project-label-value"
+                            ><span class="label-glyph" aria-hidden="true"
+                              >⚑</span
+                            ></span
+                          ><span class="custom-label-name project-label-value"
+                            >Decision</span
+                          ><span></span
+                          ><label
+                            class="project-label-option custom-label-enabled"
+                            ><input
+                              type="checkbox"
+                              aria-label="Enable Decision"
+                          /></label>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="project-label-edit-slot">
+                      <div class="project-label-edit-row">
+                        <button
+                          type="button"
+                          class="project-label-drag-handle"
+                          aria-label="Reorder Question"
+                          aria-describedby="cb-sort-help"
+                          aria-pressed="false"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 8h14M5 16h14" />
+                          </svg>
+                        </button>
+                        <div class="project-label-edit-fields">
+                          <span class="custom-label-symbol project-label-value"
+                            ><span class="label-glyph" aria-hidden="true"
+                              >?</span
+                            ></span
+                          ><span class="custom-label-name project-label-value"
+                            >Question</span
+                          ><span></span
+                          ><label
+                            class="project-label-option custom-label-enabled"
+                            ><input
+                              type="checkbox"
+                              aria-label="Enable Question"
+                          /></label>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="project-label-edit-slot">
+                      <div class="project-label-edit-row">
+                        <button
+                          type="button"
+                          class="project-label-drag-handle"
+                          aria-label="Reorder Risk"
+                          aria-describedby="cb-sort-help"
+                          aria-pressed="false"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 8h14M5 16h14" />
+                          </svg>
+                        </button>
+                        <div class="project-label-edit-fields">
+                          <span class="custom-label-symbol project-label-value"
+                            ><span class="label-glyph" aria-hidden="true"
+                              >⚠️</span
+                            ></span
+                          ><span class="custom-label-name project-label-value"
+                            >Risk</span
+                          ><span></span
+                          ><label
+                            class="project-label-option custom-label-enabled"
+                            ><input type="checkbox" aria-label="Enable Risk"
+                          /></label>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="project-label-edit-slot">
+                      <div class="project-label-edit-row">
+                        <button
+                          type="button"
+                          class="project-label-drag-handle"
+                          aria-label="Reorder Milestone"
+                          aria-describedby="cb-sort-help"
+                          aria-pressed="false"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 8h14M5 16h14" />
+                          </svg>
+                        </button>
+                        <div class="project-label-edit-fields">
+                          <span class="custom-label-symbol project-label-value"
+                            ><span class="label-glyph" aria-hidden="true"
+                              >🎖️</span
+                            ></span
+                          ><span class="custom-label-name project-label-value"
+                            >Milestone</span
+                          ><span></span
+                          ><label
+                            class="project-label-option custom-label-enabled"
+                            ><input
+                              type="checkbox"
+                              aria-label="Enable Milestone"
+                              checked
+                          /></label>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="project-label-edit-slot">
+                      <div class="project-label-edit-row">
+                        <button
+                          type="button"
+                          class="project-label-drag-handle"
+                          aria-label="Reorder Review"
+                          aria-describedby="cb-sort-help"
+                          aria-pressed="false"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 8h14M5 16h14" />
+                          </svg>
+                        </button>
+                        <div class="project-label-edit-fields">
+                          <label class="custom-label-symbol"
+                            ><input
+                              class="text-input"
+                              aria-label="Review label symbol"
+                              placeholder="☆"
+                              value="✓" /></label
+                          ><label class="custom-label-name"
+                            ><input
+                              class="text-input"
+                              aria-label="Review label name"
+                              placeholder="Label name"
+                              value="Review"
+                          /></label>
+                          <div class="project-label-actions">
+                            <button
+                              type="button"
+                              class="button button-quiet"
+                              aria-label="Delete Review"
+                              title="Delete Review"
+                            >
+                              ×
+                            </button>
+                          </div>
+                          <label
+                            class="project-label-option custom-label-enabled"
+                            ><input
+                              type="checkbox"
+                              aria-label="Enable Review"
+                              checked
+                          /></label>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="project-label-edit-slot">
+                      <div
+                        class="project-label-edit-row project-label-edit-row--empty"
+                      >
+                        <span aria-hidden="true"></span>
+                        <div class="project-label-edit-fields">
+                          <label class="custom-label-symbol"
+                            ><input
+                              class="text-input"
+                              aria-label="New label symbol"
+                              placeholder="☆"
+                              value="" /></label
+                          ><label class="custom-label-name"
+                            ><input
+                              class="text-input"
+                              aria-label="New label name"
+                              placeholder="Label name"
+                              value="" /></label
+                          ><span></span><span aria-hidden="true"></span>
+                        </div>
                       </div>
                     </div>
                   </div>
-                  <div class="project-label-edit-slot">
-                    <div
-                      class="project-label-edit-row project-label-edit-row--empty"
-                    >
-                      <span aria-hidden="true"></span>
-                      <div class="project-label-edit-fields">
-                        <label class="custom-label-symbol"
-                          ><input
-                            class="text-input"
-                            aria-label="New label symbol"
-                            placeholder="☆"
-                            value="" /></label
-                        ><label class="custom-label-name"
-                          ><input
-                            class="text-input"
-                            aria-label="New label name"
-                            placeholder="Label name"
-                            value="" /></label
-                        ><span aria-hidden="true"></span>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                </div>
-                <p class="field-help" id="cb-label-help">
-                  Up to 5 custom labels, 8 characters per name, and one optional
-                  symbol or emoji. Turning a label off keeps it on existing
-                  messages.
-                </p>
-                <span class="visually-hidden" id="cb-sort-help"
-                  >Drag using the handle. Or select a handle, then its
-                  destination. Use ↑/↓ or Home/End on a focused handle. Escape
-                  cancels.</span
+                  <p class="field-help" id="cb-label-help">
+                    Up to 5 custom labels, 8 characters per name, and one
+                    optional symbol or emoji. Turning a label off keeps it on
+                    existing messages.
+                  </p>
+                  <span class="visually-hidden" id="cb-sort-help"
+                    >Drag using the handle. Or select a handle, then its
+                    destination. Use ↑/↓ or Home/End on a focused handle. Escape
+                    cancels.</span
+                  >
+                </fieldset>
+                <fieldset
+                  class="project-message-display-fieldset"
+                  aria-describedby="cb-display-help"
                 >
-              </fieldset>
-              <fieldset
-                class="project-message-display-fieldset"
-                aria-describedby="cb-display-help"
-              >
-                <legend>Message display</legend>
-                <label class="project-message-display-option"
-                  ><span>Collapse long messages by default</span
-                  ><input type="checkbox" checked
-                /></label>
-                <p class="field-help" id="cb-display-help">
-                  You can still expand or collapse each message.
-                </p>
-              </fieldset>
-              <p class="form-status" role="status" id="cb-save-status"></p>
-              <button
-                class="button button-primary project-edit-save"
-                type="submit"
-              >
-                Save changes
-              </button>
+                  <legend>Message display</legend>
+                  <label class="project-message-display-option"
+                    ><span>Collapse long messages by default</span
+                    ><input type="checkbox" checked
+                  /></label>
+                  <p class="field-help" id="cb-display-help">
+                    You can still expand or collapse each message.
+                  </p>
+                </fieldset>
+              </div>
             </form>
           </div>
           <div class="cb-comparison">
@@ -1152,9 +1172,10 @@
           <h2>One project, distinct conversations.</h2>
           <p>
             Main remains the project. Compact children use regular text indented
-            24px, with full-width hover and selection. Chats marks the open
-            conversation with its project accent. Dashboard uses the same tree
-            to select its scope.
+            24px, with full-width hover and selection. The tree connects Main
+            and its children in both workspaces. Chats highlights the open
+            conversation. Selecting Main in Dashboard adds a lighter fill to all
+            included subthreads.
           </p>
           <p>
             <a href="#task-dashboard"
@@ -1209,9 +1230,10 @@
         <section id="task-dashboard" class="cb-section">
           <h2>Task dashboard</h2>
           <p>
-            Choose a conversation in the rail to filter the board. Open View to
-            split the work by project and subthread. Open a card to read its
-            message in Chats.
+            Select Main to include active subthreads. Clear selection returns to
+            all projects. View and Sort keep their neutral color when
+            preferences change. Open View to split the work by project and
+            subthread. Open a card to read its message in Chats.
           </p>
           <div
             class="app-shell cb-dashboard-frame"
@@ -1525,6 +1547,12 @@
                 >
                   <header class="board-header">
                     <h3 id="cb-board-title">Dashboard</h3>
+                    <span class="scope-line" role="status"
+                      ><svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 5v9a4 4 0 0 0 4 4h9m-4-4 4 4-4 4" /></svg
+                      ><strong></strong><span aria-hidden="true">/</span
+                      ><span></span
+                    ></span>
                     <div class="board-toolbar">
                       <div
                         class="task-status-zone board-sort"
@@ -1821,8 +1849,8 @@
               <h3>Room for the workspace</h3>
               <p>
                 Persistent sidebar. 840px settings content. Triple left inset.
-                Back above the fields, Save below them. Vertical history
-                filters.
+                Back and Save stay pinned as Edit fields scroll. Vertical
+                history filters.
               </p>
             </article>
             <article>

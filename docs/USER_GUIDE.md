@@ -49,7 +49,8 @@ keeping any custom data path unchanged. On PowerShell, use `npm.cmd` in place of
 - Pin important projects above the activity-sorted project list, and independently
   collapse Pinned, Projects, Archive, and Examples. Their state is saved in the database.
 - Choose **Edit** to change a project's name, accent, labels, and message display.
-  Choose a plain or gradient accent. Label checkboxes on the right enable or
+  Choose a solid color, a gradient or one of the three neutrals (Graphite, Mist and Linen).
+  Label checkboxes on the right enable or
   disable labels. Add up to **5 custom labels** per project, each
   with a name of **1–8 characters** and an optional symbol or emoji. Type directly
   in the empty last row; a new empty row appears as you enter data, until all five
@@ -60,8 +61,7 @@ keeping any custom data path unchanged. On PowerShell, use `npm.cmd` in place of
   Drag the two-line handle to move the whole row and reorder optional labels.
   You can also select a handle and then its destination, or use arrow keys while
   the handle is focused. Built-in names and symbols remain fixed;
-  turning a label off preserves existing message assignments. Choose **Save changes** at the bottom
-  to apply these settings.
+  turning a label off preserves existing message assignments. **Back** and **Save changes** stay at the top while the fields scroll. Choose **Save changes** to apply these settings.
 - Add multiline Markdown notes with a compact, selection-aware formatting strip
   for bold, italic, links, quotes, lists, checklists, code, and GFM tables. The
   add/edit input grows to eight lines before scrolling internally.
@@ -112,7 +112,7 @@ document editing.
 
 ## Task dashboard
 
-Open **Dashboard**, the leftmost icon in the sidebar footer. Your first visit shows tasks from all active projects, including Main and subthreads. Select a project title to expand it and see its family's tasks. Select a child for that conversation alone. Use **Clear selection**, beside **View**, to see all threads again.
+Open **Dashboard**, the leftmost icon in the sidebar footer. Your first visit shows tasks from all active projects, including Main and subthreads. Select a project title to expand it and see its family's tasks. The lighter branches show included subthreads, and the heading keeps their count when folded. Select a child for that conversation alone. Use the blue **Clear selection**, beside **View**, to see all threads again.
 
 You can switch between Chats and Dashboard without losing your place. Chats remembers the conversation, draft, filters and reading position. Dashboard remembers its selected thread, expanded branches, Done pages and scroll position during the session. Choosing a different chat leaves your Dashboard selection in place.
 
@@ -235,8 +235,8 @@ Explicit project selections allow up to 10,000 projects and 1 MiB of options.
 A merge can grow the workspace beyond one bundle's limits; use selective export
 for smaller project sets.
 
-The dashboard workspace uses schema 18 and backup format 1. It accepts current
-backups and migrates validated schema 3–17 bundles during import. Restoring a
+The workspace uses schema 19 and backup format 1. It accepts current
+backups and migrates validated schema 3–18 bundles during import. Restoring a
 v0.0.3/schema-2 bundle is unsupported. Supported older databases migrate during
 startup. Returning to v0.2.2 requires a pre-upgrade backup.
 Export a backup before upgrading. You can isolate evaluation data

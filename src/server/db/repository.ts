@@ -7,7 +7,11 @@ import {
   BatchContentsChangedError,
   type PreparedAttachment,
 } from "./batch-notes.js";
-import { storedAccent, type AccentStyle } from "./project-accent.js";
+import {
+  storedAccent,
+  type AccentStyle,
+  type StoredNeutral,
+} from "./project-accent.js";
 import {
   insertProjectLabel,
   readProjectLabels,
@@ -42,6 +46,7 @@ interface ChatRow {
   project_id: string | null;
   effective_accent: AccentFamily;
   effective_accent_style: AccentStyle;
+  effective_accent_neutral: StoredNeutral;
   origin_id: string | null;
   source_chat_id: string | null;
   source_note_id: string | null;
@@ -95,9 +100,11 @@ function toChat(
     id: row.id,
     title: row.title,
     accent:
-      row.effective_accent_style === "gradient"
-        ? `${row.effective_accent}-gradient`
-        : row.effective_accent,
+      row.effective_accent_neutral !== "none"
+        ? row.effective_accent_neutral
+        : row.effective_accent_style === "gradient"
+          ? `${row.effective_accent}-gradient`
+          : row.effective_accent,
     projectId: row.project_id,
     origin:
       row.origin_id == null
@@ -194,6 +201,7 @@ export class InvalidSubthreadError extends Error {
 
 const CHAT_SELECT = `SELECT chats.*, COALESCE(root.accent, chats.accent) AS effective_accent,
   COALESCE(root.accent_style, chats.accent_style) AS effective_accent_style,
+  COALESCE(root.accent_neutral, chats.accent_neutral) AS effective_accent_neutral,
   origin.chat_id AS origin_id, origin.source_chat_id, origin.source_note_id,
   COALESCE(source_note.created_at, origin.source_note_created_at) AS source_note_created_at, origin.source_note_position_id
   FROM chats LEFT JOIN chats AS root ON root.id = chats.project_id
@@ -220,8 +228,8 @@ export class SqliteChatRepository {
     const create = this.database.transaction(() => {
       this.database
         .prepare(
-          `INSERT INTO chats (id, title, accent, accent_style, created_at, updated_at)
-           VALUES (@id, @title, @accent, @accent_style, @now, @now)`,
+          `INSERT INTO chats (id, title, accent, accent_style, accent_neutral, created_at, updated_at)
+           VALUES (@id, @title, @accent, @accent_style, @accent_neutral, @now, @now)`,
         )
         .run({ ...input, ...storedAccent(input.accent) });
       seedProjectLabels(this.database, input.id);
@@ -251,8 +259,8 @@ export class SqliteChatRepository {
         throw new InvalidSubthreadError();
       this.database
         .prepare(
-          `INSERT INTO chats (id, title, accent, accent_style, created_at, updated_at, project_id, collapse_long_messages)
-        VALUES (@id, @title, @accent, @accent_style, @now, @now, @projectId, @collapseLongMessages)`,
+          `INSERT INTO chats (id, title, accent, accent_style, accent_neutral, created_at, updated_at, project_id, collapse_long_messages)
+        VALUES (@id, @title, @accent, @accent_style, @accent_neutral, @now, @now, @projectId, @collapseLongMessages)`,
         )
         .run({
           id: input.id,
@@ -373,12 +381,13 @@ export class SqliteChatRepository {
            SET title = COALESCE(@title, title),
                accent = COALESCE(@accent, accent),
                accent_style = COALESCE(@accent_style, accent_style),
+               accent_neutral = COALESCE(@accent_neutral, accent_neutral),
                collapse_long_messages = COALESCE(
                  @collapseLongMessages,
                  collapse_long_messages
                ),
                updated_at = CASE WHEN (@title IS NOT NULL AND @title != title)
-                 OR (@accent IS NOT NULL AND (@accent != accent OR @accent_style != accent_style))
+                 OR (@accent IS NOT NULL AND (@accent != accent OR @accent_style != accent_style OR @accent_neutral != accent_neutral))
                  OR (@collapseLongMessages IS NOT NULL AND @collapseLongMessages != collapse_long_messages) THEN @now ELSE updated_at END
            WHERE id = @id`,
         )
@@ -386,7 +395,7 @@ export class SqliteChatRepository {
           id,
           title: input.title ?? null,
           ...(input.accent === undefined
-            ? { accent: null, accent_style: null }
+            ? { accent: null, accent_style: null, accent_neutral: null }
             : storedAccent(input.accent)),
           collapseLongMessages:
             input.collapseLongMessages === undefined

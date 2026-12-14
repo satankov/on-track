@@ -25,9 +25,12 @@ export const ACCENT_FAMILIES = [
   "slate",
 ] as const;
 export type AccentFamily = (typeof ACCENT_FAMILIES)[number];
+export const NEUTRAL_ACCENTS = ["graphite", "mist", "linen"] as const;
+export type NeutralAccent = (typeof NEUTRAL_ACCENTS)[number];
 export const ACCENTS = [
   ...ACCENT_FAMILIES,
   ...ACCENT_FAMILIES.map((family) => `${family}-gradient` as const),
+  ...NEUTRAL_ACCENTS,
 ] as const;
 
 export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;

@@ -15,7 +15,7 @@ recovery parts of that promise.
 
 ## Current phase
 
-The local v0.3.0 release branch implements message task status, the Tasks filter and a desktop dashboard across active projects. Each project and subthread controls new task assignments in Edit. A dashboard card opens its original message and edits its current status. [Message status](plans/0041-v0.3.0-message-task-status.md) · [Desktop dashboard](plans/0042-desktop-task-dashboard.md)
+The local v0.3.0 release branch implements message task status, the Tasks filter and a desktop dashboard across active projects. Each project and subthread controls new task assignments in Edit. A dashboard card opens its original message and edits its current status. [Message status](plans/0041-v0.3.0-message-task-status.md) · [Desktop dashboard](plans/0042-desktop-task-dashboard.md) · [Rounded controls, tree selection and project colors](plans/0043-rounded-workspace.md)
 
 threadstr runs locally under Apache License 2.0. Its database, attachments and
 backups are unencrypted. Managed installations provide the `thr` CLI and the
@@ -199,7 +199,7 @@ is tracked under [current risks](#current-risks).
   message-activity timestamps.
 - Archive and restore projects from the shortcuts on their sidebar row. Archiving clears the pin, preserves all content, and
   leaves projects editable; restoration returns them to Projects.
-- Rename a project and select a restrained accent color.
+- Rename a project and select a solid, gradient or neutral accent.
 - Add multiline Markdown notes in chronological order. Each conversation saves
   its outgoing draft and files. Markdown checkboxes can be checked in place.
   [Drafts and checklists](plans/0039-message-drafts-checklists-and-reading.md)

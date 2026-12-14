@@ -139,7 +139,7 @@ export function useLabelReordering(
     const pointer = drag.current;
     if (!pointer?.moving) return;
     const scroller = listRef.current?.closest<HTMLElement>(
-      ".project-edit-workspace",
+      ".project-edit-fields",
     );
     if (scroller) {
       const rect = scroller.getBoundingClientRect();

@@ -74,6 +74,9 @@ describe("chat input validation", () => {
       "ocean-gradient",
       "iris-gradient",
       "slate-gradient",
+      "graphite",
+      "mist",
+      "linen",
     ]);
     for (const accent of ACCENTS) {
       expect(

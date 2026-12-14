@@ -4,9 +4,9 @@
   --chip-height: max(18px, calc(0.78rem + 2px));
   --mark-width: 25px;
   --switch-host: var(--message-surface, var(--paper));
-  --status-ink: color-mix(in srgb, var(--accent) 55%, var(--ink));
+  --status-ink: var(--current-ink);
   --track: color-mix(in srgb, var(--message-muted) 10%, var(--switch-host));
-  --thumb: color-mix(in srgb, var(--status-ink) 30%, var(--switch-host));
+  --thumb: var(--current);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -43,7 +43,11 @@
 }
 .task-status-zone[data-placement="message"] .task-status-summary,
 .task-status-zone[data-placement="message"] .task-status-thumb {
-  background: var(--accent-action);
+  background: color-mix(
+    in srgb,
+    var(--accent-action) 42%,
+    var(--attachment-surface)
+  );
   color: var(--on-action);
   box-shadow: none;
 }
@@ -203,20 +207,29 @@
   height: auto;
 }
 .task-status-zone[data-placement="filter"] .history-filter-icon {
-  color: var(--status-ink);
+  color: inherit;
 }
 .task-status-zone[data-placement="filter"] .task-status-options {
   left: 100%;
   height: 100%;
 }
-.task-status-zone[data-placement="filter"][data-open="true"]
+.task-status-zone[data-placement="filter"]:not(.board-sort)[data-open="true"]
   .task-status-summary {
-  color: var(--ink);
-  background: var(--paper);
+  color: var(--current-ink);
+  background: var(--current);
 }
 .task-status-zone[data-placement="filter"]
   .task-status-option[aria-pressed="true"] {
   background: var(--thumb);
+  color: var(--current-ink);
+}
+.task-status-zone[data-placement="filter"]
+  .task-status-option[aria-pressed="true"]:hover {
+  background: var(--current-hover);
+}
+.task-status-zone[data-placement="filter"]
+  .task-status-option[aria-pressed="false"]:hover {
+  background: var(--hover);
 }
 
 .task-status-glyph {

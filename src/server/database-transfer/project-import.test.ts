@@ -964,11 +964,12 @@ it.each([
 ] as const)(
   "%s imports a complete subthread project from a %s export",
   async (mode, scope) => {
+    const accent = scope === "selected" ? "linen" : "ocean-gradient";
     const root = (
       await app.inject({
         method: "POST",
         url: "/api/chats",
-        payload: { title: "Website", accent: "ocean-gradient" },
+        payload: { title: "Website", accent },
       })
     ).json();
     const other = (
@@ -1063,7 +1064,7 @@ it.each([
         chat.id !== other.id &&
         (mode === "replace" || chat.id !== root.id),
     );
-    expect(newRoot?.accent).toBe("ocean-gradient");
+    expect(newRoot?.accent).toBe(accent);
     const project = (
       await app.inject(`/api/chats/${newRoot.id}/project`)
     ).json();
@@ -1079,7 +1080,7 @@ it.each([
       (chat: { id: string }) => chat.id === newRoot.id,
     );
     expect(copiedChild).toMatchObject({
-      accent: "ocean-gradient",
+      accent,
       manualAlert: true,
       projectId: newRoot.id,
       origin: {

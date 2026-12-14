@@ -52,6 +52,7 @@ import {
   LABELS,
   MAX_ATTACHMENTS_PER_MESSAGE,
 } from "../../domain/validation.js";
+import { isNeutralAccent } from "../db/project-accent.js";
 import {
   applyBundledMigrations,
   CURRENT_SCHEMA_VERSION,
@@ -80,6 +81,7 @@ const LEGACY_SCHEMA_MIGRATIONS: Readonly<
   15: { migrationAt: 1794910558350, migrationCount: 16 },
   16: { migrationAt: 1796986625698, migrationCount: 17 },
   17: { migrationAt: 1797026442905, migrationCount: 18 },
+  18: { migrationAt: 1797029286538, migrationCount: 19 },
   13: { migrationAt: 1794905488811, migrationCount: 14 },
   11: { migrationAt: 1793608243633, migrationCount: 12 },
   10: { migrationAt: 1793364000000, migrationCount: 11 },
@@ -973,7 +975,7 @@ function validateApplicationData(
   }
   const chats = database
     .prepare(
-      `SELECT id, title, accent, created_at, updated_at${schemaVersion >= 4 ? ", pinned_at" : ""}${schemaVersion >= 5 ? ", collapse_long_messages" : ""}${schemaVersion >= 7 ? ", archived_at" : ""}${schemaVersion >= 12 ? ", manual_alert" : ""}${schemaVersion >= 13 ? ", accent_style" : ""}
+      `SELECT id, title, accent, created_at, updated_at${schemaVersion >= 4 ? ", pinned_at" : ""}${schemaVersion >= 5 ? ", collapse_long_messages" : ""}${schemaVersion >= 7 ? ", archived_at" : ""}${schemaVersion >= 12 ? ", manual_alert" : ""}${schemaVersion >= 13 ? ", accent_style" : ""}${schemaVersion >= 19 ? ", accent_neutral" : ""}
        FROM chats`,
     )
     .all() as Array<{
@@ -981,6 +983,7 @@ function validateApplicationData(
     title: unknown;
     accent: unknown;
     accent_style?: unknown;
+    accent_neutral?: unknown;
     created_at: unknown;
     updated_at: unknown;
     pinned_at?: unknown;
@@ -1007,6 +1010,15 @@ function validateApplicationData(
       chat.accent_style !== "gradient"
     )
       throw validationError("Project accent style is invalid.");
+    if (
+      schemaVersion >= 19 &&
+      chat.accent_neutral !== "none" &&
+      (chat.accent !== "slate" ||
+        chat.accent_style !== "plain" ||
+        !isNeutralAccent(chat.accent_neutral))
+    ) {
+      throw validationError("Project neutral accent is invalid.");
+    }
     requireNonnegativeSafeInteger(chat.created_at, "project creation time");
     requireNonnegativeSafeInteger(chat.updated_at, "project update time");
     if (

@@ -6,6 +6,20 @@ below `1.0.0`, releases may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- Use **Dashboard** to review tasks across active projects, change their status and open the original messages. Selecting Main includes its active subthreads. A lighter blue shows which branches are included.
+- Choose Graphite, Mist or Linen alongside the six solid colors and six gradients. Existing projects keep their chosen accents.
+
+### Changed
+
+- Chats and Dashboard share a connected sidebar tree, rounded controls and blue selection states. **Sort** and **View** stay neutral. The blue **Clear selection** button returns to all projects.
+- **Back** and **Save changes** stay visible while you scroll in Edit. Task, label and message display checkboxes align at the right edge.
+
+### Data compatibility
+
+- Schema 19 preserves project accents and the Dashboard preferences introduced in schemas 17 and 18. Format-1 backups from schemas 3–18 remain importable. Keep a pre-upgrade backup to return to an earlier version.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

@@ -549,6 +549,11 @@ export function TaskDashboard({
     </button>
   );
   const empty = !projects.length;
+  const selection = scope ? conversations.get(scope) : undefined;
+  const project = selection?.projectId
+    ? conversations.get(selection.projectId)
+    : selection;
+  const childCount = selection ? (children.get(selection.id)?.length ?? 0) : 0;
   return (
     <main
       className="task-dashboard"
@@ -560,11 +565,27 @@ export function TaskDashboard({
         <h1 id={id + "-title"} tabIndex={-1}>
           Dashboard
         </h1>
+        {selection && project && (
+          <span className="scope-line" role="status">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 5v9a4 4 0 0 0 4 4h9m-4-4 4 4-4 4" />
+            </svg>
+            <strong>{project.title}</strong>
+            <span aria-hidden="true">/</span>
+            <span>
+              {selection.projectId
+                ? selection.title
+                : childCount
+                  ? `Main + ${childCount} ${childCount === 1 ? "subthread" : "subthreads"}`
+                  : "Main"}
+            </span>
+          </span>
+        )}
         <DashboardToolbar
           key={String(visible)}
           preferences={preferences}
           onPreferences={onPreferences}
-          scopeTitle={scope ? (conversations.get(scope)?.title ?? null) : null}
+          scopeTitle={selection?.title ?? null}
           onClearScope={onClearScope}
         />
       </header>

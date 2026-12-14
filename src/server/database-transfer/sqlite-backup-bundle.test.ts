@@ -7,6 +7,7 @@ import {
   rewindToSchema15,
   rewindToSchema16,
   rewindToSchema17,
+  rewindToSchema18,
 } from "../../test/legacy-database.js";
 import { insertProjectLabel, seedProjectLabels } from "../db/project-labels.js";
 import { readPreferences, writePreferences } from "../db/preferences.js";
@@ -143,7 +144,7 @@ describe("SQLite backup bundle", () => {
     },
   );
 
-  it.each([11, 12, 13, 14, 15, 16, 17])(
+  it.each([11, 12, 13, 14, 15, 16, 17, 18])(
     "restores schema %i projects with the original plain accent and note attachment",
     async (version) => {
       sourceDatabase.exec(
@@ -167,7 +168,8 @@ describe("SQLite backup bundle", () => {
         attachmentStore: store,
       });
       mutateBundle(bundlePath, (legacy) => {
-        if (version === 17) rewindToSchema17(legacy);
+        if (version === 18) rewindToSchema18(legacy);
+        else if (version === 17) rewindToSchema17(legacy);
         else if (version === 16) rewindToSchema16(legacy);
         else if (version === 15) rewindToSchema15(legacy);
         else if (version === 14) rewindToSchema14(legacy);
@@ -210,8 +212,8 @@ describe("SQLite backup bundle", () => {
           alwaysShowMessageTime: true,
           dashboard: {
             ...DEFAULT_PREFERENCES.dashboard,
-            compact: version === 17,
-            subthreads: false,
+            compact: version >= 17,
+            subthreads: version >= 18,
           },
         });
         expect(
@@ -773,6 +775,8 @@ describe("SQLite backup bundle", () => {
     "UPDATE workspace_preferences SET dashboard_subthreads=2",
     "UPDATE chats SET manual_alert=2 WHERE id='chat-b'",
     "UPDATE chats SET accent_style='unknown' WHERE id='chat-b'",
+    "UPDATE chats SET accent_neutral='ink' WHERE id='chat-b'",
+    "UPDATE chats SET accent='ocean',accent_neutral='linen' WHERE id='chat-b'",
     "UPDATE project_labels SET name_key='wrong' WHERE chat_id='chat-b' AND id='todo'",
     "UPDATE project_labels SET position=99 WHERE chat_id='chat-b' AND id='todo'",
     "UPDATE project_labels SET name='123456789',name_key='123456789' WHERE chat_id='chat-b' AND builtin=0",

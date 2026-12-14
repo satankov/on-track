@@ -159,7 +159,7 @@ test("searches locally with a compact field, restores reading positions and open
   );
   await expect(page.locator(".project-search-field")).toHaveCSS(
     "border-radius",
-    "12px",
+    "999px",
   );
   await draft.focus();
   await expect(page.locator(".composer")).toHaveCSS("outline-style", "none");

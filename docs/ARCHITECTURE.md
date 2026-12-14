@@ -6,20 +6,23 @@ Version 0.3.0 adds one nullable task status per message in schema 16.
 Format-1 backups include it. The desktop conversation and Tasks filter share
 the three states defined in [ADR-0015](adr/0015-message-task-status.md).
 The desktop dashboard uses those same records. Schema 17 stores its sort and view choices in workspace preferences. Schema 18 adds the nested-subthread view preference, initially off. [Dashboard design](plans/0042-desktop-task-dashboard.md)
+
+Schema 19 adds `chats.accent_neutral`. The default `none` preserves earlier values. Only plain Slate can carry Graphite, Mist or Linen. The API still accepts a single accent ID and subthreads read all three fields from their root. The sender palette retains its six original families. [Rounded workspace](plans/0043-rounded-workspace.md)
+
 Schema 12 adds a checked boolean to each conversation for manual Alert and a
 checked boolean to workspace preferences for timestamp visibility. Both use
 the existing database and format-1 backup lifecycle. Schema 13 adds a checked plain or gradient finish alongside the six stored
-hues. The API exposes the selection as a single accent ID. Roots supply both
-values to their subthreads. Schema 14 adds note-owned custom label snapshots for
+hues. The API exposes the selection as a single accent ID. Roots supply the effective accent to their subthreads. Schema 14 adds note-owned custom label snapshots for
 messages copied or moved between conversations. The managed compatibility
 floor remains `0.0.7`. See [workspace controls](plans/0036-v0.2.1-workspace-controls.md)
 and [subthread ownership](adr/0014-flat-project-subthreads.md).
-The included flat UI/design-contract slice changes client UI, tests, and documentation
-only; see [plan 0029](plans/0029-flat-ui-and-design-contract.md). It changes no
-API, database, backup, dependency, or installation contract. The included
-[preferences and labels slice](plans/0031-multi-filters-durable-preferences-custom-labels.md)
-adds multi-filters, database preferences (schema 8), and custom labels (schema 9);
-see [ADR-0013](adr/0013-durable-preferences-and-project-labels.md).
+The [preferences and labels slice](plans/0031-multi-filters-durable-preferences-custom-labels.md)
+adds multi-filters, database preferences (schema 8) and custom labels (schema 9).
+See [ADR-0013](adr/0013-durable-preferences-and-project-labels.md).
+
+The [UI cookbook](../branding/threadstr/ui/index.html) imports the application
+stylesheet. Keep its specimens and [design contract](../DESIGN.md) in sync
+with shared styles and component states.
 
 Core boundaries are recorded in [ADR-0001](adr/0001-localhost-typescript-sqlite.md),
 encryption limits in [ADR-0002](adr/0002-defer-at-rest-encryption.md), source
@@ -411,8 +414,8 @@ integrity, foreign-key, count, size, hash, and inventory checks run before the
 completed private file is streamed. Restore incrementally stages a bounded
 upload, rejects raw SQLite, schema-2, and other unsupported bundles, generates
 fresh managed paths, removes bundle payload tables, and compacts the current-
-schema candidate. Schema 3–17 bundles are checked against their trusted legacy descriptors
-before migration to schema 18 in staging. Legacy projects adopt the plain finish. Older conversations start with manual
+schema candidate. Schema 3–18 bundles are checked against their trusted legacy descriptors
+before migration to schema 19 in staging. Projects from before schema 13 adopt the plain finish. Older conversations start with manual
 Alert off. Older preference rows default to always displaying message time.
 It then uses the maintenance gate and
 restore journal to replace live state. Exact active-schema expectations come
@@ -549,7 +552,7 @@ loaded, unvirtualized project, not an architecture for unbounded histories.
 
 `GET /api/dashboard/tasks` returns one record for each tracked message whose conversation and root project are active. Each record includes its owner and root IDs, creation time, status, a bounded excerpt, Attention membership, first filename and attachment count. The client renders read-only Markdown and uses the existing sidebar order for project and optional subthread rows. The response includes every eligible completion. The client folds Done to its count and reveals batches of 20 across all visible rows.
 
-The mounted Chats and Dashboard panes retain their own navigation and scrolling state when switching workspaces. Each rail tracks its own selection and expanded branches. Dashboard scope changes only through its rail, its toolbar clear action or loss of the selected conversation. Sort and View preferences live in the workspace database.
+The mounted Chats and Dashboard panes retain independent selections, expanded branches and scroll positions. Selecting Main on Dashboard includes all active children, even when folded. Selecting a child limits the board to that conversation. Chats opens only the selected conversation. Dashboard scope changes only through its rail, its toolbar clear action or loss of the selected conversation. Sort and View preferences live in the workspace database.
 
 `GET /api/dashboard/sources/:noteId` resolves the current owner before opening and focusing the original message. Dragging and the keyboard selector call the same expected-status write as Chats. After a write, other tabs receive a content-free invalidation and reread their local data. Window focus and dashboard entry also refresh the board. [Task model](adr/0015-message-task-status.md)
 

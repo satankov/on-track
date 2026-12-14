@@ -231,6 +231,44 @@ function OrdinaryLabelsEditor({
                       </label>
                     </>
                   )}
+                  <div className="project-label-actions">
+                    {!builtin && !empty && (
+                      <button
+                        type="button"
+                        className="button button-quiet"
+                        aria-label={`${label.id ? "Delete" : "Discard"} ${label.name || "new label"}`}
+                        title={`Delete ${label.name || "new label"}`}
+                        onClick={(event) => {
+                          const previousFocus = document.activeElement;
+                          const row = event.currentTarget.closest(
+                            ".project-label-edit-slot",
+                          );
+                          const nextRow =
+                            row?.nextElementSibling ??
+                            row?.previousElementSibling;
+                          const nextControl =
+                            nextRow?.querySelector<HTMLElement>(
+                              "button, input",
+                            );
+                          reorder.cancel();
+                          onChange(
+                            withLabelPlaceholder(
+                              labels.filter((_, i) => i !== index),
+                            ),
+                          );
+                          requestAnimationFrame(() => {
+                            if (
+                              document.activeElement === previousFocus ||
+                              document.activeElement === document.body
+                            )
+                              nextControl?.focus();
+                          });
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
                   {!empty ? (
                     <label className="project-label-option custom-label-enabled">
                       <input
@@ -248,42 +286,6 @@ function OrdinaryLabelsEditor({
                     </label>
                   ) : (
                     <span aria-hidden="true" />
-                  )}
-                </div>
-                <div className="project-label-actions">
-                  {!builtin && !empty && (
-                    <button
-                      type="button"
-                      className="button button-quiet"
-                      aria-label={`${label.id ? "Delete" : "Discard"} ${label.name || "new label"}`}
-                      title={`Delete ${label.name || "new label"}`}
-                      onClick={(event) => {
-                        const previousFocus = document.activeElement;
-                        const row = event.currentTarget.closest(
-                          ".project-label-edit-slot",
-                        );
-                        const nextRow =
-                          row?.nextElementSibling ??
-                          row?.previousElementSibling;
-                        const nextControl =
-                          nextRow?.querySelector<HTMLElement>("button, input");
-                        reorder.cancel();
-                        onChange(
-                          withLabelPlaceholder(
-                            labels.filter((_, i) => i !== index),
-                          ),
-                        );
-                        requestAnimationFrame(() => {
-                          if (
-                            document.activeElement === previousFocus ||
-                            document.activeElement === document.body
-                          )
-                            nextControl?.focus();
-                        });
-                      }}
-                    >
-                      ×
-                    </button>
                   )}
                 </div>
                 {!builtin && !empty && (nameError || symbolError) && (

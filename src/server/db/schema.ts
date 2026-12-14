@@ -40,6 +40,7 @@ export const chats = sqliteTable(
       .default(0),
     accent: text("accent").notNull(),
     accentStyle: text("accent_style").notNull().default("plain"),
+    accentNeutral: text("accent_neutral").notNull().default("none"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
     pinnedAt: integer("pinned_at"),
@@ -65,6 +66,10 @@ export const chats = sqliteTable(
     check(
       "chats_accent_style_allowed",
       sql`${table.accentStyle} IN ('plain', 'gradient')`,
+    ),
+    check(
+      "chats_accent_neutral_allowed",
+      sql`${table.accentNeutral} = 'none' OR (${table.accent} = 'slate' AND ${table.accentStyle} = 'plain' AND ${table.accentNeutral} IN ('graphite', 'mist', 'linen'))`,
     ),
     check(
       "chats_pinned_at_nonnegative",

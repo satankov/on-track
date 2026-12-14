@@ -458,9 +458,10 @@ test("aligns all Edit checkboxes before and after adding a custom label", async 
   await page.setViewportSize({ width: 1024, height: 768 });
   await expectOneColumn();
   const customBox = await bounds(custom);
-  expect(
-    (await bounds(form.getByRole("button", { name: "Discard Review" }))).x,
-  ).toBeGreaterThan(customBox.x + customBox.width);
+  const discard = await bounds(
+    form.getByRole("button", { name: "Discard Review" }),
+  );
+  expect(discard.x + discard.width).toBeLessThan(customBox.x);
 });
 
 test("turning off Task status hides and clears the filter while keeping existing tasks editable", async ({

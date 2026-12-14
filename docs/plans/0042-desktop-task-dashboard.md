@@ -2,6 +2,8 @@
 
 Completed 12 December 2026 on the local `release/v0.3.0` baseline at `6b879a1`. Chats is the initial workspace. The Dashboard destination opens `#dashboard`. The walkthrough below uses two personal projects and one subthread.
 
+[Plan 0043](0043-rounded-workspace.md) supersedes the original switch, rail and toolbar colors below, including acceptance criteria 1, 2 and 4. Use the [current Dashboard design](../../DESIGN.md#desktop-task-dashboard) for selection and hover states.
+
 ## Workspace layout
 
 Anchor the wordmark, conversation rail and switch in the same place. Chats and Dashboard each retain their last selection, expanded branches and scroll position across switches. The footer’s rounded capsule contains **Dash, Chats and Settings** from left to right. At desktop rail widths of 260–300px, the capsule is 60% of its previous width, approximately 142–166px. The capsule is anchored 15px from the right rail edge. Three equal cells move the outer icons inward toward Chats. Each target is 38px tall with a 20px glyph. The neutral active zone fills the cell width. Its fully rounded ends sit 3px inside the borderless track. Dash has a rounded board with three unequal columns. Chats uses two rounded speech bubbles. Each icon has an accessible name and a tooltip.

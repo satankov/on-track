@@ -1,4 +1,4 @@
-import type { AccentStyle } from "./project-accent.js";
+import type { AccentStyle, StoredNeutral } from "./project-accent.js";
 import type { ProjectLabelRow } from "./project-labels.js";
 import type { TaskStatus } from "../../domain/task-status.js";
 import type Database from "better-sqlite3";
@@ -9,6 +9,7 @@ export interface ImportedProject {
   project_id: string | null;
   accent: string;
   accent_style: AccentStyle;
+  accent_neutral: StoredNeutral;
   created_at: number;
   updated_at: number;
   pinned_at: number | null;
@@ -72,7 +73,7 @@ export function readImportedRecords(
   return {
     projects: source
       .prepare(
-        "SELECT id,title,accent,accent_style,created_at,updated_at,pinned_at,archived_at,manual_alert,collapse_long_messages,project_id FROM chats ORDER BY project_id IS NOT NULL, id",
+        "SELECT id,title,accent,accent_style,accent_neutral,created_at,updated_at,pinned_at,archived_at,manual_alert,collapse_long_messages,project_id FROM chats ORDER BY project_id IS NOT NULL, id",
       )
       .all() as ImportedProject[],
     notes: source
@@ -113,7 +114,7 @@ export function insertImportedRecords(
   records: ImportedRecords,
 ): void {
   const project = database.prepare(
-    "INSERT INTO chats (id,title,accent,accent_style,created_at,updated_at,pinned_at,archived_at,manual_alert,collapse_long_messages,project_id) VALUES (@id,@title,@accent,@accent_style,@created_at,@updated_at,@pinned_at,@archived_at,@manual_alert,@collapse_long_messages,@project_id)",
+    "INSERT INTO chats (id,title,accent,accent_style,accent_neutral,created_at,updated_at,pinned_at,archived_at,manual_alert,collapse_long_messages,project_id) VALUES (@id,@title,@accent,@accent_style,@accent_neutral,@created_at,@updated_at,@pinned_at,@archived_at,@manual_alert,@collapse_long_messages,@project_id)",
   );
   const note = database.prepare(
     "INSERT INTO notes (id,chat_id,body,sender,created_at,task_status) VALUES (@id,@chat_id,@body,@sender,@created_at,@task_status)",

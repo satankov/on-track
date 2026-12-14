@@ -48,7 +48,7 @@
   margin: 0 0 0 auto;
   padding: 4px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--pill);
   background: var(--paper);
 }
 .cb-theme-control label {
@@ -57,12 +57,19 @@
   gap: 6px;
   min-height: 36px;
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: var(--pill);
   cursor: pointer;
   font-size: 0.78rem;
 }
+.cb-theme-control label:hover {
+  background: var(--hover);
+}
 .cb-theme-control label:has(:checked) {
-  background: var(--control);
+  background: var(--current);
+  color: var(--current-ink);
+}
+.cb-theme-control label:has(:checked):hover {
+  background: var(--current-hover);
 }
 .cb-theme-control input {
   margin: 0;
@@ -88,11 +95,11 @@
   font-size: 0.76rem;
   color: var(--muted);
   text-decoration: none;
-  border-radius: 6px;
+  border-radius: var(--pill);
 }
 .cb-nav a:hover {
   color: var(--ink);
-  background: var(--paper);
+  background: var(--hover);
 }
 .cb-nav .cb-contract {
   margin-top: 24px;
@@ -205,7 +212,10 @@
 }
 .cb-accent-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(206px, 28%)), 1fr)
+  );
   gap: 26px 18px;
   margin: 24px 0;
 }
@@ -369,12 +379,13 @@
 }
 .cb-shapes {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
   gap: 20px;
   margin-top: 36px;
 }
 .cb-shapes > div {
   display: grid;
+  align-content: end;
   gap: 8px;
   font-size: 0.75rem;
 }
@@ -434,6 +445,12 @@
 .cb-dashboard-frame .cb-theme-control {
   width: fit-content;
   margin: 0;
+}
+.cb-specimen.project-edit-workspace {
+  --settings-gutter: 6px;
+  --settings-left-gutter: 6px;
+  height: clamp(420px, 68dvh, 650px);
+  padding: 0;
 }
 .cb-demo-form {
   max-width: 840px;

@@ -247,7 +247,7 @@ test("creates, customizes, records, and reopens a private project thread", async
   await page.getByRole("button", { name: "New project" }).click();
   await page.getByLabel("Project name").fill(projectName);
   const picker = page.getByRole("group", { name: "Accent", exact: true });
-  await expect(picker.getByRole("radio")).toHaveCount(12);
+  await expect(picker.getByRole("radio")).toHaveCount(15);
   await expect(
     picker.getByRole("radio", { name: "Coral", exact: true }),
   ).toBeChecked();
@@ -324,7 +324,7 @@ test("creates, customizes, records, and reopens a private project thread", async
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Project name").fill(renamedProject);
-  await expect(picker.getByRole("radio")).toHaveCount(12);
+  await expect(picker.getByRole("radio")).toHaveCount(15);
   await expect(
     picker.getByRole("radio", { name: "Ocean", exact: true }),
   ).toBeChecked();
@@ -360,7 +360,7 @@ test("creates, customizes, records, and reopens a private project thread", async
   ).toBeVisible();
   await expect(page.locator(".message-bubble").first()).toHaveCSS(
     "background-image",
-    /linear-gradient/,
+    /linear-gradient\(.+oklch/,
   );
   await page.screenshot({
     path: testInfo.outputPath("workspace.png"),
@@ -549,12 +549,12 @@ test("collapses long messages using the persisted project default", async ({
   await expect(viewport).toHaveClass(/message-body-viewport--collapsed/);
   await expect(page.locator(".message-row--own .message-bubble")).toHaveCSS(
     "background-image",
-    /linear-gradient/,
+    /linear-gradient\(.+oklch/,
   );
-  await expect(showMore).toHaveCSS("padding-left", "0px");
-  await expect(showMore).toHaveCSS("border-radius", "0px");
+  await expect(showMore).toHaveCSS("padding-left", "6px");
+  await expect(showMore).toHaveCSS("border-radius", "999px");
   await showMore.hover();
-  await expect(showMore).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(showMore).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(visibleLink).not.toHaveAttribute("tabindex", "-1");
   await expect(clippedLink).toHaveAttribute("tabindex", "-1");
   const collapsedHeight = await viewport.evaluate(

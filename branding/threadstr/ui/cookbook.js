@@ -14,6 +14,9 @@ const accentNames = {
   "ocean-gradient": "Lagoon",
   "iris-gradient": "Orchid",
   "slate-gradient": "Periwinkle",
+  graphite: "Graphite",
+  mist: "Mist",
+  linen: "Linen",
 };
 const accents = Object.keys(accentNames);
 const featuredTokens = [
@@ -22,7 +25,14 @@ const featuredTokens = [
   ["rail", "Sidebar"],
   ["field", "Composer"],
   ["control", "Icon control"],
-  ["selection", "Selection / hover"],
+  ["hover", "Hover"],
+  ["press", "Pressed"],
+  ["current", "Selected"],
+  ["current-ink", "Selected text"],
+  ["current-hover", "Selected hover"],
+  ["branch", "Included subthread"],
+  ["branch-ink", "Included text"],
+  ["guide", "Tree line"],
   ["ink", "Primary text"],
   ["muted", "Secondary text"],
   ["focus", "Control focus"],
@@ -65,6 +75,9 @@ function renderPalette() {
     ocean: "Save this take for the chorus.",
     iris: "Keep the last frame a little longer.",
     slate: "The prototype fits the workbench.",
+    graphite: "The cover proof is ready.",
+    mist: "Review the first spread.",
+    linen: "Keep the paper sample.",
   };
   for (const accent of accents) {
     const item = element("figure");
@@ -74,7 +87,7 @@ function renderPalette() {
       "message-bubble",
       notes[accent.split("-")[0]],
     );
-    const identity = element("span", "cb-identity-sample", "✓");
+    const identity = element("span", "accent-swatch cb-identity-sample", "✓");
     identity.setAttribute("aria-hidden", "true");
     const caption = element("figcaption");
     caption.append(
@@ -165,6 +178,7 @@ settingsForm.addEventListener("submit", (event) => {
 });
 document.querySelector("#cb-reset").addEventListener("click", () => {
   settingsForm.reset();
+  settingsForm.querySelector(".project-edit-fields").scrollTop = 0;
   settingsForm.querySelector(".accent-selection-name").textContent =
     accentNames.ocean;
   settingsForm.closest("[data-accent]").dataset.accent = "ocean";
@@ -665,8 +679,8 @@ function setupDashboardSpecimen() {
   );
   let mode = "dashboard",
     activeChat = "navigation",
-    scope = null,
-    expanded = true;
+    scope = "website";
+  const expanded = { dashboard: true, projects: true };
   let sorting = "default",
     reverse = false,
     done = false;
@@ -712,15 +726,24 @@ function setupDashboardSpecimen() {
     for (const row of rows) {
       const chat = chats.get(row.dataset.projectRow);
       const selected = chat.id === (mode === "dashboard" ? scope : activeChat);
-      row.hidden =
-        chat.id === removedChat || (chat.root !== chat.id && !expanded);
+      const child = chat.root !== chat.id;
+      row.hidden = chat.id === removedChat || (child && !expanded[mode]);
+      if (child && !row.hidden)
+        row.dataset.branch =
+          mode === "dashboard" && scope === chat.root ? "included" : "child";
+      else delete row.dataset.branch;
       row.classList.toggle("project-row--active", selected);
       const button = row.querySelector(".project-item");
-      button.classList.toggle("project-item--active", selected);
+      if (row.dataset.branch === "included")
+        button.setAttribute(
+          "aria-description",
+          "Included in the selected project",
+        );
+      else button.removeAttribute("aria-description");
       if (selected) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
       if (chat.id === "website")
-        button.setAttribute("aria-expanded", String(expanded));
+        button.setAttribute("aria-expanded", String(expanded[mode]));
     }
   }
   function renderChat() {
@@ -749,7 +772,7 @@ function setupDashboardSpecimen() {
   function openMessage(note) {
     activeChat = note.dataset.chat;
     sourceMessage = note.dataset.id;
-    if (chats.get(activeChat).root !== activeChat) expanded = true;
+    if (chats.get(activeChat).root !== activeChat) expanded.projects = true;
     setPanel();
     setMode("projects");
     history
@@ -866,10 +889,23 @@ function setupDashboardSpecimen() {
     if (scope)
       clear.title =
         "Show all threads (currently " + chats.get(scope).name + ")";
-    viewTrigger.classList.toggle(
-      "history-filter-button--active",
-      grouped || fields.compact.checked,
-    );
+    const line = board.querySelector(".scope-line");
+    line.hidden = scope === null;
+    if (scope) {
+      const selected = chats.get(scope);
+      const count = rows.filter(
+        (row) =>
+          row.dataset.parent === scope &&
+          row.dataset.projectRow !== removedChat,
+      ).length;
+      line.querySelector("strong").textContent = chats.get(selected.root).name;
+      line.lastElementChild.textContent =
+        selected.id !== selected.root
+          ? selected.name
+          : count
+            ? "Main + " + count + (count === 1 ? " subthread" : " subthreads")
+            : "Main";
+    }
     lanes.toggleAttribute("data-grouped", grouped);
     lanes.toggleAttribute("data-done-open", done);
     lanes.replaceChildren();
@@ -979,10 +1015,6 @@ function setupDashboardSpecimen() {
     return button;
   });
   function paintSort() {
-    sortTrigger.classList.toggle(
-      "history-filter-button--active",
-      sorting !== "default",
-    );
     const direction =
       sorting === "date"
         ? reverse
@@ -1099,9 +1131,13 @@ function setupDashboardSpecimen() {
   rows.forEach((row) => {
     row.querySelector(".project-item").addEventListener("click", () => {
       const id = row.dataset.projectRow;
-      if (id === "website") expanded = scope === id ? !expanded : true;
-      scope = id;
-      if (mode !== "dashboard") activeChat = id;
+      if (id === "website")
+        expanded[mode] =
+          (mode === "dashboard" ? scope : activeChat) === id
+            ? !expanded[mode]
+            : true;
+      if (mode === "dashboard") scope = id;
+      else activeChat = id;
       frame.querySelector(".project-rail").removeAttribute("data-tree-open");
       toggleTree.setAttribute("aria-expanded", "false");
       refreshTree();
