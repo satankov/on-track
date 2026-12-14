@@ -7,6 +7,7 @@ export type MarkdownAction =
   | "numbered-list"
   | "checklist"
   | "code"
+  | "code-block"
   | "table";
 
 export type MarkdownEditResult =
@@ -89,10 +90,15 @@ export const MARKDOWN_TOOLS: readonly MarkdownTool[] = [
   },
   {
     action: "code",
-    label: "Code",
+    label: "Inline code",
     syntax: "`code`",
     shortcutLabel: "⌘E / Ctrl+E",
     ariaKeyShortcuts: "Meta+E Control+E",
+  },
+  {
+    action: "code-block",
+    label: "Code block",
+    syntax: "``` … ```",
   },
   {
     action: "table",
@@ -242,12 +248,28 @@ export function applyMarkdownAction(
   ) {
     return prefixLines(value, action, start, end);
   }
-  if (action === "code") {
+  if (action === "code" || action === "code-block") {
     const selected = value.slice(start, end);
-    if (selected.includes("\n")) {
-      return wrapSelection(value, start, end, "```\n", "\n```", "code");
+    const block = action === "code-block" || selected.includes("\n");
+    const longest = (selected.match(/`+/g) ?? []).reduce(
+      (n, run) => Math.max(n, run.length),
+      0,
+    );
+    const ticks = "`".repeat(Math.max(block ? 3 : 1, longest + 1));
+    if (block) {
+      const before = start && value[start - 1] !== "\n" ? "\n" : "";
+      const after = end < value.length && value[end] !== "\n" ? "\n" : "";
+      return wrapSelection(
+        value,
+        start,
+        end,
+        before + ticks + "\n",
+        (selected.endsWith("\n") ? "" : "\n") + ticks + after,
+        "",
+      );
     }
-    return wrapSelection(value, start, end, "`", "`", "code");
+    const pad = /^`|`$|^ .* $/.test(selected) && selected.trim() ? " " : "";
+    return wrapSelection(value, start, end, ticks + pad, pad + ticks, "");
   }
 
   const insertionPoint = end;

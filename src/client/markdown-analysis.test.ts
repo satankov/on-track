@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeMarkdown } from "./markdown-analysis.js";
+import { analyzeMarkdown } from "../domain/markdown-analysis.js";
 
 describe("Markdown preview and link analysis", () => {
   it.each([

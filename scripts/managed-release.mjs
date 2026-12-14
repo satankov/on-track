@@ -372,12 +372,12 @@ export async function packageManagedRelease({
     [
       `# Install threadstr ${description.releaseId}`,
       "",
-      ...(description.version === "0.0.7"
-        ? [
-            "Experimental installer: real end-user installation and OS validation are deferred to the next release. Automated source and prepared lifecycle/recovery checks remain required. Manual Node/npm setup remains available.",
-            "",
-          ]
-        : []),
+      `[Changes and upgrade notes](https://github.com/satankov/on-track/blob/${description.releaseId}/CHANGELOG.md) · [User guide](https://github.com/satankov/on-track/blob/${description.releaseId}/docs/USER_GUIDE.md)`,
+      "",
+      "**Upgrading?** Export a backup in Settings before updating. Earlier versions can’t open a database migrated to a newer schema. Refresh open tabs after the update.",
+      "",
+      "**Managed installation is experimental.** Use the manual setup below if you prefer to supply your own Node.js runtime.",
+      "",
       "Run one command for your OS. Setup downloads private Node, installs dependencies, and starts the local server in the background. It does not install a desktop app.",
       "",
       "## macOS and Linux",

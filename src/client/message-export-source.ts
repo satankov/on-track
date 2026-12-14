@@ -1,5 +1,6 @@
 import type { ProjectLabel } from "../domain/labels.js";
 import type { Note } from "../domain/types.js";
+import { TASK_STATUS_NAMES, taskStatusOf } from "../domain/task-status.js";
 import { labelDisplayName } from "./label-display.js";
 
 export interface ExportMessage {
@@ -31,16 +32,24 @@ export function selectedMessageSource(
     titles,
     messages: visibleNotes
       .filter((note) => selected.has(note.id))
-      .map((note) => ({
-        body: note.body,
-        sender: note.sender,
-        createdAt: note.createdAt,
-        labels: definitions
+      .map((note) => {
+        const status = taskStatusOf(note);
+        const ordinaryLabels = definitions
           .concat(note.labelSnapshots ?? [])
-          .filter((label) => note.labels?.includes(label.id))
-          .map(labelDisplayName),
-        attachmentCount: note.attachments?.length ?? 0,
-      })),
+          .filter(
+            (label) => label.id !== "todo" && note.labels?.includes(label.id),
+          )
+          .map(labelDisplayName);
+        return {
+          body: note.body,
+          sender: note.sender,
+          createdAt: note.createdAt,
+          labels: status
+            ? [TASK_STATUS_NAMES[status], ...ordinaryLabels]
+            : ordinaryLabels,
+          attachmentCount: note.attachments?.length ?? 0,
+        };
+      }),
   };
 }
 

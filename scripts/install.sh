@@ -10,9 +10,9 @@ if [[ ${1:-} == --help ]]; then
 fi
 case "$release" in __*) echo 'Use an installer generated for a published release; manual setup remains npm run quickstart.' >&2; exit 1;; esac
 case "$(uname -s)-$(uname -m)" in
-  Darwin-arm64) platform=darwin-arm64; hash=a1a54f46a750d2523d628d924aab61758a51c9dad3e0238beb14141be9615dd3;;
-  Darwin-x86_64) platform=darwin-x64; hash=f2879eb810e25993a0578e5d878930266fd2eafcffe9f2839b3d8db354d4879e;;
-  Linux-x86_64) platform=linux-x64; hash=dbf5b8665dec15e59e6359a517fefb47b23fdb9152d8def975b9bca3dfc6d355;;
+  Darwin-arm64) platform=darwin-arm64; hash=a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14;;
+  Darwin-x86_64) platform=darwin-x64; hash=584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272;;
+  Linux-x86_64) platform=linux-x64; hash=dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937;;
   *) echo 'This managed platform is not supported. Use manual installation.' >&2; exit 1;;
 esac
 for utility in curl tar unzip zipinfo mktemp; do command -v "$utility" >/dev/null || { echo "Required utility missing: $utility. Use manual installation." >&2; exit 1; }; done
@@ -35,10 +35,10 @@ claim="$root/.bootstrap-claim"
 mkdir "$claim" 2>/dev/null || { echo 'Setup is already running or was interrupted. Preserve logs and inspect the bootstrap claim before retrying.' >&2; exit 1; }
 trap 'rmdir "$claim" 2>/dev/null || true' EXIT
 stage=$(mktemp -d "$root/bootstrap.XXXXXXXX")
-node_name="node-v24.14.0-$platform"
+node_name="node-v24.24.0-$platform"
 archive="$stage/node.tar.gz"
 echo 'Preparing the private Node runtime…'
-curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --silent --show-error --location --max-redirs 3 --connect-timeout 15 --max-time 180 --max-filesize 70000000 "https://nodejs.org/download/release/v24.14.0/$node_name.tar.gz" -o "$archive"
+curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --silent --show-error --location --max-redirs 3 --connect-timeout 15 --max-time 180 --max-filesize 70000000 "https://nodejs.org/download/release/v24.24.0/$node_name.tar.gz" -o "$archive"
 actual=$("${hash_command[@]}" "$archive"); actual=${actual%% *}
 [[ $actual == "$hash" ]] || { echo 'Node checksum verification failed.' >&2; exit 1; }
 # Exact official archive hash is verified before using the platform extractor.

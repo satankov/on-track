@@ -148,9 +148,11 @@ export function ProjectSearch({
 /** Announce a new save once without adding a visible status row or replaying it. */
 export function SearchSaveStatus({
   savedNoteId,
+  outsideDates,
   hidden,
 }: {
   savedNoteId?: string;
+  outsideDates?: boolean;
   hidden: boolean;
 }) {
   const previous = useRef(savedNoteId);
@@ -160,7 +162,9 @@ export function SearchSaveStatus({
     previous.current = savedNoteId;
     const element = status.current;
     if (!element || !changed || !savedNoteId || !hidden) return;
-    element.textContent = "Saved. Hidden by the current search.";
+    element.textContent = outsideDates
+      ? "Saved outside the selected dates."
+      : "Saved. Hidden by the current search.";
     const timer = setTimeout(() => {
       element.textContent = "";
     }, 4000);
@@ -168,6 +172,12 @@ export function SearchSaveStatus({
       clearTimeout(timer);
       element.textContent = "";
     };
-  }, [savedNoteId, hidden]);
-  return <span ref={status} role="status" className="visually-hidden" />;
+  }, [savedNoteId, hidden, outsideDates]);
+  return (
+    <span
+      ref={status}
+      role="status"
+      className={outsideDates ? "date-save-notice" : "visually-hidden"}
+    />
+  );
 }

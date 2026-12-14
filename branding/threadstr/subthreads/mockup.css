@@ -36,18 +36,22 @@
   min-height: 32px;
   padding: 6px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--pill);
   color: var(--muted);
   background: transparent;
   cursor: pointer;
   font-size: 0.75rem;
 }
-.prototype-toolbar button[aria-pressed="true"] {
-  color: var(--ink);
-  background: var(--selection);
-}
 .prototype-toolbar button:hover {
   color: var(--ink);
+  background: var(--hover);
+}
+.prototype-toolbar button[aria-pressed="true"] {
+  color: var(--current-ink);
+  background: var(--current);
+}
+.prototype-toolbar button[aria-pressed="true"]:hover {
+  background: var(--current-hover);
 }
 .prototype-theme {
   margin-left: auto;
@@ -193,7 +197,7 @@
   cursor: pointer;
 }
 .header-subthread-button:hover {
-  background: var(--selection);
+  background: var(--hover);
   color: var(--ink);
 }
 .header-subthread-button svg {

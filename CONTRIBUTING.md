@@ -20,7 +20,7 @@ In PowerShell, use `npm.cmd` and `npx.cmd` if script execution is restricted.
 
 ```sh
 npm ci
-npx playwright install chromium webkit
+npx playwright install chromium
 ```
 
 Start the development server with a separate data folder to keep test projects
@@ -46,16 +46,48 @@ Open the local URL printed by Vite. Press Ctrl+C in the terminal to stop.
 1. Keep one change focused on one outcome.
 2. Write a failing behavioral test before implementation when behavior changes.
 3. Implement the smallest passing change, then refactor while tests stay green.
-4. Run `npm run verify` before requesting review. It builds the app and runs
-   type, lint, formatting, coverage, migration, browser, dependency, release,
-   and managed CLI checks.
+4. Run the [desktop checks](#desktop-verification) before requesting review.
+   Record skips and failures. Check the GitHub CI results on the proposed revision.
 5. Review the entire diff for data loss, security, regression, and missing tests.
 6. Use a [Conventional Commit](https://www.conventionalcommits.org/) title such
    as `feat: add note labels` or `fix: preserve drafts after save failure`.
 
+Keep the entire `output/` directory out of Git. Save feature mockups and their
+sample data, prototypes and screenshots under `output/mockups/<feature>/`.
+Keep promotional photos and videos under `marketing/`, from originals through
+final exports. Never stage or commit these files.
+
 Database changes require a new checked-in migration. Never edit a migration that
 has shipped. Tests must use disposable databases and must not inspect a user's
 default data directory.
+
+## Desktop verification
+
+Run these commands from the repository root. Include the keyboard test at
+200% desktop reflow. The exclusion list omits mixed-layout cases. CI runs
+`npm run verify` with all configured browser projects on Linux and separately
+checks native dependencies on macOS, Linux and Windows.
+
+```sh
+npm run release:check
+npm run build
+npm run typecheck
+npm run lint
+npm run format:check
+CI=true npm run test:coverage
+npm run test:migrations
+npx playwright test --project=desktop-chromium --workers=4 --grep-invert 'search remains usable in read-only examples|creates five compact custom labels|validates inline, aligns rows|keeps labels visible and attachments|attributes participant messages|switches and persists appearance|keeps bottom message labels'
+npx playwright test --project=desktop-chromium --config=branding/threadstr/task-status/playwright.config.ts
+npm run security:check
+npm run test:managed-install
+npm run test:managed-update
+npm run test:managed-uninstall
+```
+
+In PowerShell, set `$env:CI = "true"` before `npm.cmd run test:coverage`.
+The security check includes development packages. The managed checks use
+disposable installations. See [Releasing](docs/RELEASING.md) for archive
+verification, published upgrade tests and manual platform coverage.
 
 ## Pull requests
 

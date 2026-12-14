@@ -5,6 +5,43 @@ import { apiClient, NoteBodyConflictError } from "./api.js";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("browser API client", () => {
+  it("requests dashboard-aware preference snapshots on every preference call", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => Response.json({}));
+    vi.stubGlobal("fetch", fetchMock);
+    await apiClient.getPreferences();
+    await apiClient.initializePreferences({});
+    await apiClient.updatePreferences({ theme: "dark" });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/preferences?dashboard=2",
+      "/api/preferences/initialize?dashboard=2",
+      "/api/preferences?dashboard=2",
+    ]);
+  });
+
+  it("reads dashboard cards and locates the current owner of an encoded message ID", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json({ chatId: "child" }))
+      .mockResolvedValueOnce(
+        Response.json({ message: "Message unavailable." }, { status: 404 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(apiClient.listDashboardTasks()).resolves.toEqual([]);
+    await expect(apiClient.locateDashboardSource("note/one")).resolves.toEqual({
+      chatId: "child",
+    });
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      "/api/dashboard/tasks",
+      "/api/dashboard/sources/note%2Fone",
+    ]);
+    await expect(apiClient.locateDashboardSource("gone")).rejects.toMatchObject(
+      { status: 404 },
+    );
+  });
+
   it("sends exact Markdown source and reports a conditional note conflict", async () => {
     const rejected = vi
       .fn<typeof fetch>()
@@ -381,6 +418,39 @@ describe("browser API client", () => {
     });
   });
 
+  it("compares the saved task status and reports the current status on a conflict", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ taskStatus: "in_progress" }))
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            code: "task_status_conflict",
+            message: "Changed elsewhere",
+            taskStatus: "done",
+          },
+          { status: 409 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const change = {
+      expected: "todo" as const,
+      status: "in_progress" as const,
+    };
+    await expect(
+      apiClient.setTaskStatus("a/b", "c/d", change),
+    ).resolves.toEqual({ taskStatus: "in_progress" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/chats/a%2Fb/notes/c%2Fd/task-status",
+      expect.objectContaining({ method: "PUT", body: JSON.stringify(change) }),
+    );
+    await expect(
+      apiClient.setTaskStatus("a/b", "c/d", change),
+    ).rejects.toMatchObject({
+      taskStatus: "done",
+      message: "Changed elsewhere",
+    });
+  });
   it("applies and removes encoded message labels", async () => {
     const fetchMock = vi.fn().mockImplementation(() =>
       Promise.resolve(
@@ -449,8 +519,15 @@ describe("browser API client", () => {
     vi.stubGlobal("fetch", fetchMock);
     const file = new File(["new"], "new.pdf", { type: "application/pdf" });
 
+    const expectedMetadata = {
+      createdAt: 200,
+      sender: null,
+      attachmentIds: ["attachment/keep", "attachment/remove"],
+    };
     await apiClient.updateNote("project/one", "note/two", {
       body: "Updated",
+      expectedBody: "Original",
+      expectedMetadata,
       createdAt: 300,
       keepAttachmentIds: ["attachment/keep"],
       files: [file],
@@ -466,6 +543,11 @@ describe("browser API client", () => {
     expect(fetchMock.mock.calls[0][1].headers).toBeUndefined();
     const form = fetchMock.mock.calls[0][1].body as FormData;
     expect(form.get("replaceAttachments")).toBe("true");
+    expect(JSON.parse(String(form.get("bodyChange")))).toEqual({
+      body: "Updated",
+      expectedBody: "Original",
+      expectedMetadata,
+    });
     expect(form.getAll("keepAttachmentIds")).toEqual(["attachment/keep"]);
   });
 

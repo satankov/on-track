@@ -12,12 +12,17 @@ import { spawnSync } from "node:child_process";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { buildApp } from "../app.js";
-import { openDatabase } from "../db/database.js";
+import { CURRENT_SCHEMA_VERSION, openDatabase } from "../db/database.js";
 import { ManagedAttachmentStore } from "../attachments/managed-attachment-store.js";
 import { allocateImportedTitles } from "./project-import.js";
 import * as projectImport from "./project-import.js";
 import Database from "better-sqlite3";
-import { rewindToSchema14 } from "../../test/legacy-database.js";
+import {
+  rewindToSchema14,
+  rewindToSchema15,
+  rewindToSchema16,
+  rewindToSchema17,
+} from "../../test/legacy-database.js";
 import { createV010Backup, V010_FILE } from "../../test/released-v010.js";
 
 let directory: string;
@@ -100,7 +105,7 @@ function importForm(backup: Buffer, options: unknown) {
   return form;
 }
 
-it.each([14, 15])(
+it.each([14, 15, 16, 17, CURRENT_SCHEMA_VERSION])(
   "rejects a stale first draft save after replacing with a schema-%i backup",
   async (version) => {
     const project = (
@@ -121,11 +126,14 @@ it.each([14, 15])(
     expect(backup.statusCode).toBe(200);
     const path = join(directory, "replacement.on-track-backup");
     writeFileSync(path, backup.rawPayload);
-    if (version === 14) {
+    if (version < CURRENT_SCHEMA_VERSION) {
       const db = new Database(path);
       try {
-        rewindToSchema14(db);
-        db.exec("UPDATE _on_track_bundle SET schema_version=14");
+        if (version === 14) rewindToSchema14(db);
+        else if (version === 15) rewindToSchema15(db);
+        else if (version === 16) rewindToSchema16(db);
+        else rewindToSchema17(db);
+        db.prepare("UPDATE _on_track_bundle SET schema_version=?").run(version);
       } finally {
         db.close();
       }
@@ -250,6 +258,7 @@ it.each(["replace", "merge"] as const)(
         body: "Keep **Markdown**, sender and disabled labels",
         sender: "Alex",
         createdAt: 20,
+        taskStatus: "todo",
         labels: ["attention", "todo"],
       });
       expect(detail.notes[0].id === "release-note").toBe(mode === "replace");
@@ -266,7 +275,7 @@ it.each(["replace", "merge"] as const)(
       try {
         expect(
           db.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
-        ).toBe(15);
+        ).toBe(CURRENT_SCHEMA_VERSION);
         const paths = db
           .prepare("SELECT storage_path FROM note_attachments")
           .pluck()
@@ -806,6 +815,7 @@ it.each(["all", "selected"])(
         theme: "dark",
         showExamples: false,
         alwaysShowMessageTime: false,
+        dashboard: { sort: "attention", compact: true, subthreads: true },
         collapsedSections: { Archive: true },
       },
     });
@@ -878,8 +888,29 @@ it.each(["all", "selected"])(
         theme: "neutral",
         showExamples: true,
         alwaysShowMessageTime: true,
+        dashboard: {
+          sort: "date",
+          compact: false,
+          grouped: true,
+          subthreads: false,
+        },
       },
     });
+    const policy = "/api/preferences/attachment-opening";
+    const relaxed = await app.inject({
+      method: "POST",
+      url: policy,
+      headers: {
+        host: "localhost:4173",
+        origin: "http://localhost:4173",
+        "sec-fetch-site": "same-origin",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-dest": "empty",
+        "content-type": "application/json",
+      },
+      payload: { restricted: false },
+    });
+    expect(relaxed.json()).toEqual({ restricted: false });
     const merged = await app.inject({
       method: "POST",
       url: "/api/database/import",
@@ -890,6 +921,7 @@ it.each(["all", "selected"])(
       }),
     });
     expect(merged.statusCode, merged.body).toBe(200);
+    expect((await app.inject(policy)).json()).toEqual({ restricted: false });
     const projects = (await app.inject("/api/chats")).json();
     const copy = projects.find(
       (candidate: { id: string }) => candidate.id !== project.id,
@@ -902,9 +934,17 @@ it.each(["all", "selected"])(
     expect(copiedLabel.id).not.toBe(custom.id);
     expect(detail.notes[0].labels).toEqual([copiedLabel.id]);
     expect(detail.labelConfigurationRevision).toBe(0);
-    expect((await app.inject("/api/preferences")).json()).toMatchObject({
+    expect(
+      (await app.inject("/api/preferences?dashboard=2")).json(),
+    ).toMatchObject({
       theme: "neutral",
       alwaysShowMessageTime: true,
+      dashboard: {
+        sort: "date",
+        compact: false,
+        grouped: true,
+        subthreads: false,
+      },
     });
     const replaced = await app.inject({
       method: "POST",
@@ -916,11 +956,19 @@ it.each(["all", "selected"])(
       }),
     });
     expect(replaced.statusCode, replaced.body).toBe(200);
+    expect((await app.inject(policy)).json()).toEqual({ restricted: true });
     expect((await app.inject(url)).json().notes[0].labels).toEqual([custom.id]);
-    const preferences = (await app.inject("/api/preferences")).json();
+    const preferences = (
+      await app.inject("/api/preferences?dashboard=2")
+    ).json();
     expect(preferences.theme).toBe(scope === "all" ? "dark" : "neutral");
     expect(preferences.initialized).toBe(true);
     expect(preferences.alwaysShowMessageTime).toBe(scope !== "all");
+    expect(preferences.dashboard).toMatchObject(
+      scope === "all"
+        ? { sort: "attention", compact: true, grouped: false, subthreads: true }
+        : { sort: "date", compact: false, grouped: true, subthreads: false },
+    );
     expect((await app.inject(url)).json().manualAlert).toBe(true);
   },
 );
@@ -933,11 +981,12 @@ it.each([
 ] as const)(
   "%s imports a complete subthread project from a %s export",
   async (mode, scope) => {
+    const accent = scope === "selected" ? "linen" : "ocean-gradient";
     const root = (
       await app.inject({
         method: "POST",
         url: "/api/chats",
-        payload: { title: "Website", accent: "ocean-gradient" },
+        payload: { title: "Website", accent },
       })
     ).json();
     const other = (
@@ -1032,7 +1081,7 @@ it.each([
         chat.id !== other.id &&
         (mode === "replace" || chat.id !== root.id),
     );
-    expect(newRoot?.accent).toBe("ocean-gradient");
+    expect(newRoot?.accent).toBe(accent);
     const project = (
       await app.inject(`/api/chats/${newRoot.id}/project`)
     ).json();
@@ -1048,7 +1097,7 @@ it.each([
       (chat: { id: string }) => chat.id === newRoot.id,
     );
     expect(copiedChild).toMatchObject({
-      accent: "ocean-gradient",
+      accent,
       manualAlert: true,
       projectId: newRoot.id,
       origin: {
@@ -1104,3 +1153,48 @@ it("does not accept a child as a selected project export", async () => {
   expect(result.statusCode).toBe(400);
   expect((await app.inject("/api/chats")).json()).toHaveLength(2);
 });
+
+it.each(["merge", "replace"] as const)(
+  "refreshes a live search after %s without backing up its index",
+  async (mode) => {
+    const search = async (query: string) => {
+      for (let i = 0; i < 20; i++) {
+        const result = await app.inject({
+          method: "POST",
+          url: "/api/search/messages",
+          payload: { query },
+        });
+        expect(result.statusCode, result.body).toBe(200);
+        const page = result.json();
+        if (!page.indexing) return page.hits;
+      }
+      throw Error("Search did not finish");
+    };
+    expect(await search("decision")).toHaveLength(0);
+    const { a, b, backup, preview } = await fixture();
+    expect(await search("decision data.txt")).toHaveLength(1);
+    const extra = new FormData();
+    extra.set("body", "Destination only");
+    const saved = await app.inject({
+      method: "POST",
+      url: "/api/chats/" + b.id + "/notes",
+      payload: extra,
+    });
+    expect(saved.statusCode).toBe(201);
+    expect(await search("destination")).toHaveLength(1);
+    const result = await app.inject({
+      method: "POST",
+      url: "/api/database/import",
+      payload: importForm(backup, {
+        mode,
+        selection: [a.id],
+        digest: preview.digest,
+      }),
+    });
+    expect(result.statusCode, result.body).toBe(200);
+    expect(await search("decision data.txt")).toHaveLength(
+      mode === "merge" ? 2 : 1,
+    );
+    expect(await search("destination")).toHaveLength(mode === "merge" ? 1 : 0);
+  },
+);

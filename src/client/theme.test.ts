@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ACCENT_FAMILIES } from "../domain/validation.js";
+import { ACCENT_FAMILIES, NEUTRAL_ACCENTS } from "../domain/validation.js";
 import { THEME_COLORS, THEME_STORAGE_KEY, THEMES, isTheme } from "./theme.js";
 
 const stylesheet = readFileSync(
@@ -87,32 +87,23 @@ describe("accent accessibility", () => {
     expect(swatch?.[1]).toContain("color: var(--swatch-ink)");
   });
 
-  it.each(THEMES)(
-    "keeps accent selections and Send readable in %s",
-    (theme) => {
-      const tokens = themeBlock(theme) + themeBlock("light");
-      for (const accent of gradientTokens) {
-        const tint = readColorToken(tokens, `${accent}-tint`);
-        const end = readColorToken(tokens, `${accent}-end`);
-        for (const stop of [
-          tint,
-          readColorToken(tokens, accent),
-          mixHex(end, tint, 0.75),
-        ]) {
-          expect(
-            contrastRatio(readColorToken(tokens, "swatch-check"), stop),
-            `Check mark on the ${theme} ${accent} swatch`,
-          ).toBeGreaterThanOrEqual(3);
-        }
-        for (const stop of [readColorToken(tokens, `${accent}-action`), end]) {
-          expect(
-            contrastRatio(readColorToken(tokens, "on-action"), stop),
-            `Send text on the ${theme} ${accent} gradient`,
-          ).toBeGreaterThanOrEqual(4.5);
-        }
+  it.each(THEMES)("keeps gradient selections readable in %s", (theme) => {
+    const tokens = themeBlock(theme) + themeBlock("light");
+    for (const accent of gradientTokens) {
+      const tint = readColorToken(tokens, `${accent}-tint`);
+      const end = readColorToken(tokens, `${accent}-end`);
+      for (const stop of [
+        tint,
+        readColorToken(tokens, accent),
+        mixHex(end, tint, 0.75),
+      ]) {
+        expect(
+          contrastRatio(readColorToken(tokens, "swatch-check"), stop),
+          `Check mark on the ${theme} ${accent} swatch`,
+        ).toBeGreaterThanOrEqual(3);
       }
-    },
-  );
+    }
+  });
 
   it.each(THEMES)(
     "keeps the original solid swatches, actions and messages readable in %s",
@@ -139,9 +130,36 @@ describe("accent accessibility", () => {
     },
   );
 
-  it("uses the readable project accent for Send and the action palette for primary buttons", () => {
+  it.each(THEMES)(
+    "keeps neutral messages, swatches and branch connectors readable in %s",
+    (theme) => {
+      const tokens = themeBlock(theme) + themeBlock("light");
+      for (const accent of NEUTRAL_ACCENTS) {
+        const surface = readColorToken(tokens, accent + "-paper");
+        for (const ink of ["ink", "message-muted", "message-link"])
+          expect(
+            contrastRatio(readColorToken(tokens, ink), surface),
+          ).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrastRatio(
+            readColorToken(tokens, "on-action"),
+            readColorToken(tokens, accent),
+          ),
+        ).toBeGreaterThanOrEqual(3);
+      }
+      for (const surface of ["branch", "current"])
+        expect(
+          contrastRatio(
+            readColorToken(tokens, "guide"),
+            readColorToken(tokens, surface),
+          ),
+        ).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it("uses the shared primary action color for Send and primary buttons", () => {
     expect(stylesheet).toMatch(
-      /\.send-button\s*\{[^}]*color:\s*var\(--on-action\);[^}]*background:\s*var\(--accent-action\)/s,
+      /\.send-button\s*\{[^}]*color:\s*var\(--on-action\);[^}]*background:\s*var\(--button-primary\)/s,
     );
     expect(stylesheet).toMatch(
       /\.button-primary\s*\{[^}]*color:\s*var\(--on-action\);[^}]*background:\s*var\(--button-primary\)/s,
@@ -193,9 +211,9 @@ describe("appearance theme contract", () => {
     for (const theme of THEMES) {
       expect(bootstrap).toContain(THEME_COLORS[theme]);
     }
-    expect(page.indexOf("/api/preferences/bootstrap.js")).toBeLessThan(
-      page.indexOf("/src/client/main.tsx"),
-    );
+    const script = page.indexOf("/api/preferences/bootstrap.js?dashboard=2");
+    expect(script).toBeGreaterThanOrEqual(0);
+    expect(script).toBeLessThan(page.indexOf("/src/client/main.tsx"));
   });
 
   it("keeps each miniature preview independent from the active outer theme", () => {
@@ -222,7 +240,7 @@ describe("appearance theme contract", () => {
       "rail",
       "history",
       "control",
-      "selection",
+      "hover",
       "field",
       "code-inline",
       "code-block",
@@ -246,6 +264,13 @@ describe("appearance theme contract", () => {
       "placeholder",
       "focus",
       "button-primary",
+      "current",
+      "current-ink",
+      "current-hover",
+      "branch",
+      "branch-ink",
+      "guide",
+      "press",
       "button-primary-hover",
       "on-action",
       "critical",
@@ -266,6 +291,12 @@ describe("appearance theme contract", () => {
       ["ink", "field"],
       ["placeholder", "field"],
       ["on-action", "button-primary"],
+      ["on-action", "button-primary-hover"],
+      ["current-ink", "current"],
+      ["current-ink", "current-hover"],
+      ["branch-ink", "branch"],
+      ["muted", "hover"],
+      ["muted", "rail"],
       ["critical", "critical-soft"],
       ["success", "paper"],
     ];
@@ -322,7 +353,7 @@ describe("appearance theme contract", () => {
     }
 
     for (const accent of [...ACCENT_FAMILIES, ...gradientTokens]) {
-      for (const background of ["selection", "paper"]) {
+      for (const background of ["hover", "paper"]) {
         expect(
           contrastRatio(
             readThemeToken(theme, accent),
@@ -395,8 +426,8 @@ describe("appearance theme contract", () => {
     );
 
     expect(filterRule?.groups?.body).not.toContain("border-right");
-    expect(bubbleRule?.groups?.body).toContain(
-      "border-radius: 14px 14px 5px 14px",
+    expect(bubbleRule?.groups?.body.replace(/\s+/g, " ")).toContain(
+      "border-radius: var(--bubble-radius) var(--bubble-radius) var(--small-corner) var(--bubble-radius)",
     );
     expect(attachmentListRule?.groups?.body).toContain(
       "background: var(--attachment-surface)",
@@ -405,72 +436,37 @@ describe("appearance theme contract", () => {
   });
 
   it.each(THEMES)(
-    "keeps dates readable over the future fade in %s",
+    "keeps the Future message divider readable in %s",
     (theme) => {
-      const fade = stylesheet.match(
-        /\.future-message-boundary-surface\s*\{([^}]+)\}/,
-      );
-      const stops = [
-        ...fade![1]!.matchAll(
-          /color-mix\(\s*in srgb,\s*var\(--accent(-tint)?\) var\((--future-(?:start|middle)-weight)\),\s*var\(--history\)\s*\)/g,
-        ),
-      ];
-      expect(stops).toHaveLength(2);
       const tokens = themeBlock(theme) + themeBlock("light");
-      const history = readColorToken(tokens, "history");
-      const text = readColorToken(tokens, "muted");
-      for (const [selector, accents] of [
-        ["[data-accent]", ACCENT_FAMILIES],
-        ['[data-accent$="-gradient"]', gradientTokens],
-      ] as const) {
-        const rule = stylesheet.split(selector + " {")[1]!.split("}")[0]!;
-        for (const [, suffix = "", weightToken] of stops) {
-          const weight = rule.match(new RegExp(weightToken + ": ([\\d.]+)%"));
-          expect(weight).not.toBeNull();
-          for (const accent of accents) {
-            const color = readColorToken(
-              tokens,
-              accent + (accents === gradientTokens ? suffix : ""),
-            );
-            const background = mixHex(color, history, Number(weight![1]) / 100);
-            expect(
-              contrastRatio(text, background),
-              `${theme} ${accent}${suffix} fade`,
-            ).toBeGreaterThanOrEqual(4.5);
-          }
-        }
+      const paper = readColorToken(tokens, "paper");
+      const ink = readColorToken(tokens, "ink");
+      const weight = (part: string) =>
+        Number(
+          stylesheet.match(
+            new RegExp(
+              `--future-` +
+                part +
+                `: color-mix\\(in srgb, var\\(--accent\\) (\\d+)%`,
+            ),
+          )?.[1],
+        ) / 100;
+      for (const token of [
+        ...ACCENT_FAMILIES,
+        ...gradientTokens,
+        ...NEUTRAL_ACCENTS,
+      ]) {
+        const accent = readColorToken(tokens, token);
+        expect(
+          contrastRatio(
+            mixHex(accent, ink, weight("ink")),
+            mixHex(accent, paper, weight("paper")),
+          ),
+          token,
+        ).toBeGreaterThanOrEqual(4.5);
       }
     },
   );
-
-  it("uses a square full-width fade for future messages", () => {
-    const historyRule = stylesheet.match(/\.history\s*\{(?<body>[^}]+)\}/);
-    const futureSurfaceRule = stylesheet.match(
-      /\.future-message-boundary-surface\s*\{(?<body>[^}]+)\}/,
-    );
-    const futureBoundaryRule = stylesheet.match(
-      /\.future-message-boundary\s*\{(?<body>[^}]+)\}/,
-    );
-
-    expect(historyRule?.groups?.body).toContain("--history-inline-padding");
-    expect(historyRule?.groups?.body).toContain("overflow-x: hidden");
-    expect(futureSurfaceRule?.groups?.body).toContain("linear-gradient");
-    expect(futureSurfaceRule?.groups?.body).toContain("var(--accent)");
-    expect(futureSurfaceRule?.groups?.body).toContain("left: -100vw");
-    expect(futureSurfaceRule?.groups?.body).toContain("inset-block: 0");
-    expect(futureSurfaceRule?.groups?.body).toContain(
-      "background-size: 100% min(320px, 100%)",
-    );
-    expect(futureSurfaceRule?.groups?.body).not.toContain("height: 320px");
-    expect(futureSurfaceRule?.groups?.body).toContain(
-      "border-block-start: 1px solid",
-    );
-    expect(futureSurfaceRule?.groups?.body).not.toContain("border-radius");
-    expect(futureBoundaryRule?.groups?.body).toContain("align-self: stretch");
-    expect(stylesheet).toMatch(
-      /@media \(forced-colors: active\)[\s\S]*\.future-message-boundary-surface\s*\{[^}]*border-block-start-color:\s*CanvasText/,
-    );
-  });
 
   it("keeps the composer and rail icon controls visually quiet at rest", () => {
     for (const selector of [
@@ -561,11 +557,11 @@ describe("appearance theme contract", () => {
   });
 
   it.each(THEMES)(
-    "keeps project-colored attachment insets readable in %s",
+    "keeps the shared attachment inset readable at rest and on hover in %s",
     (theme) => {
-      for (const accent of [...ACCENT_FAMILIES, ...gradientTokens]) {
-        const surface = `attachment-${accent}`;
-        expect(readThemeToken(theme, surface)).toMatch(/^[0-9a-f]{6}$/i);
+      const surface = readThemeToken(theme, "attachment-surface");
+      const ink = readThemeToken(theme, "attachment-ink");
+      for (const background of [surface, mixHex(ink, surface, 0.08)]) {
         for (const foreground of [
           "attachment-ink",
           "attachment-muted",
@@ -573,11 +569,8 @@ describe("appearance theme contract", () => {
           "attachment-critical",
         ]) {
           expect(
-            contrastRatio(
-              readThemeToken(theme, foreground),
-              readThemeToken(theme, surface),
-            ),
-            `--${foreground} on --${surface} in ${theme}`,
+            contrastRatio(readThemeToken(theme, foreground), background),
+            `--${foreground} on #${background} in ${theme}`,
           ).toBeGreaterThanOrEqual(4.5);
         }
       }
@@ -589,7 +582,7 @@ describe("appearance theme contract", () => {
       (family, index) => [family, gradientTokens[index]] as const,
     ),
   )(
-    "maps the %s project to its identity, action, message and attachment colors",
+    "maps the %s project to its identity, action and message colors",
     (family, accent) => {
       const rule = stylesheet.match(
         new RegExp(
@@ -606,9 +599,7 @@ describe("appearance theme contract", () => {
       expect(rule?.groups?.body).toContain(
         `--accent-tint: var(--${accent}-tint)`,
       );
-      expect(rule?.groups?.body).toContain(
-        `--attachment-surface: var(--attachment-${accent})`,
-      );
+      expect(rule?.groups?.body).not.toContain("--attachment-surface");
     },
   );
 
@@ -633,7 +624,7 @@ describe("appearance theme contract", () => {
       /\.new-project-button:hover\s*\{(?<body>[^}]+)\}/,
     );
 
-    expect(hoverRule?.groups?.body).toContain("background: var(--selection)");
+    expect(hoverRule?.groups?.body).toContain("background: var(--hover)");
     expect(hoverRule?.groups?.body).toContain("color: var(--ink)");
   });
 });

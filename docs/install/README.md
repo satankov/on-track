@@ -26,6 +26,13 @@ Managed installation is experimental while clean-machine validation continues
 across operating systems. For a source-only release, download **Source code
 (zip)** and follow manual setup in your OS guide.
 
+## Upgrading to v0.3.0
+
+Wait for **Draft saved**, finish any edits, then use **Settings → Backups**
+to export all projects before updating. Opening a v0.2.2 workspace upgrades
+schema 15 to 20. Keep the old backup if you might need v0.2.2 again.
+Refresh all tabs after the update. See [changes and compatibility](../../CHANGELOG.md).
+
 ## Commands and updates
 
 **v0.0.7 limitation:** its published `ontrack update` command fails with HTTP 415
@@ -41,6 +48,7 @@ After quick setup, open a new terminal:
 | `thr stop`          | Stop the managed server                                |
 | `thr status`        | Show server status and address                         |
 | `thr logs`          | Show recent server logs                                |
+| `thr uninstall`     | Remove the app and retain project data                 |
 | `thr update`        | Install the latest stable release and start the server |
 | `thr update vX.Y.Z` | Install a specific published compatible version        |
 

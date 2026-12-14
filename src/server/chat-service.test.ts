@@ -60,6 +60,7 @@ describe("managed attachment service lifecycle", () => {
   function service(
     attachmentStore: AttachmentStore = store,
     actions: NativeFileActions = nativeActions,
+    restricted?: () => boolean,
   ): ChatService {
     return new ChatService(
       repository,
@@ -67,6 +68,7 @@ describe("managed attachment service lifecycle", () => {
       () => 1_000,
       attachmentStore,
       actions,
+      restricted,
     );
   }
 
@@ -806,6 +808,42 @@ describe("managed attachment service lifecycle", () => {
     ).toBe(false);
   });
 
+  it("rejects confirmations after a file changes or the setting is re-enabled", async () => {
+    ids.push("chat-a", "note-a", "attachment-a");
+    let restricted = false;
+    const open = vi.fn(async () => undefined);
+    const chat = service(store, { ...nativeActions, open }, () => restricted);
+    chat.createChat({ title: "Files", accent: "moss" });
+    chat.appendNote("chat-a", {
+      body: "",
+      attachments: [
+        {
+          filename: "file.log",
+          mediaType: "text/plain",
+          byteSize: 2,
+          content: Buffer.from("ok"),
+        },
+      ],
+    });
+    const args = ["chat-a", "note-a", "attachment-a"] as const;
+    const revision = () =>
+      chat.getChat("chat-a").notes[0].attachments![0].actions!.revision!;
+    const first = revision();
+    expect(first).toBeTruthy();
+    writeFileSync(
+      store.resolveAvailablePath(
+        repository.getAttachment(...args)!.storagePath,
+      ),
+      "new bytes",
+    );
+    await expect(chat.openAttachment(...args, first)).rejects.toThrow();
+    const second = revision();
+    expect(second).not.toBe(first);
+    restricted = true;
+    await expect(chat.openAttachment(...args, second)).rejects.toThrow();
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it("opens only a scoped safe managed file after refreshing metadata", async () => {
     ids.push("chat-a", "note-a", "attachment-a");
     const open = vi.fn(async () => undefined);
@@ -884,7 +922,9 @@ describe("managed attachment service lifecycle", () => {
       expect(
         chatService.getChat("chat-a").notes[0].attachments![0].actions,
       ).toEqual({
-        open: "blocked",
+        open: ["notes.unknown", "archive.zip"].includes(filename)
+          ? "restricted"
+          : "blocked",
         reveal: "available",
       });
     },

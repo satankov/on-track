@@ -57,13 +57,15 @@ test("keeps text entry borderless and primary actions visible in every theme", a
     );
   }
   for (const selector of [
-    ".new-project-button",
+    ".rail-header .new-project-button",
+    ".project-rail .rail-calendar",
+    ".composer .rail-calendar",
     ".settings-icon-button",
     ".edit-project-button",
     ".new-subthread-button",
   ]) {
     const button = page.locator(selector);
-    await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(button).toHaveCSS("border-radius", /^(50%|999px)$/);
     await expect(button).toHaveCSS("border-top-width", "0px");
   }
   for (const theme of ["light", "neutral", "dark"]) {
@@ -85,7 +87,14 @@ test("keeps text entry borderless and primary actions visible in every theme", a
     }
     const send = page.locator(".send-button");
     await expect(send).toBeEnabled();
-    await expect(send).toHaveCSS("background-image", /linear-gradient/);
+    await expect(send).toHaveCSS("background-image", "none");
+    await expect(send).toHaveCSS("border-radius", "999px");
+    await expect(send).toHaveCSS(
+      "background-color",
+      await page
+        .locator(".workspace-switch-thumb")
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+    );
     await expect(send).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(send).toHaveCSS("color", "rgb(255, 255, 255)");
     await page
@@ -93,7 +102,15 @@ test("keeps text entry borderless and primary actions visible in every theme", a
       .click();
     const search = page.getByRole("searchbox", { name: "Search messages" });
     await expect(search).toBeFocused();
-    for (const field of [page.locator(".project-search-field"), search]) {
+    const globalSearch = page.getByRole("searchbox", {
+      name: "Search all projects",
+    });
+    for (const field of [
+      page.locator(".project-search .project-search-field"),
+      search,
+      page.locator(".global-search"),
+      globalSearch,
+    ]) {
       await expect(field).toHaveCSS("outline-style", "none");
       await expect(field).toHaveCSS("border-top-width", "0px");
       await expect(field).toHaveCSS("box-shadow", "none");
@@ -105,7 +122,7 @@ test("keeps text entry borderless and primary actions visible in every theme", a
   await expect(title).toBeFocused();
   const picker = page.getByRole("group", { name: "Accent", exact: true });
   const radios = picker.getByRole("radio");
-  await expect(radios).toHaveCount(12);
+  await expect(radios).toHaveCount(15);
   const names = [
     "Coral",
     "Amber",
@@ -119,13 +136,31 @@ test("keeps text entry borderless and primary actions visible in every theme", a
     "Lagoon",
     "Orchid",
     "Periwinkle",
+    "Graphite",
+    "Mist",
+    "Linen",
   ];
   for (const [index, name] of names.entries()) {
     await expect(radios.nth(index)).toHaveAccessibleName(name);
     await expect(picker.locator(".accent-swatch").nth(index)).toHaveCSS(
       "background-image",
-      index < 6 ? "none" : /linear-gradient/,
+      index < 6 || index >= 12 ? "none" : /linear-gradient\(.+oklch/,
     );
+  }
+  for (const theme of ["neutral", "dark"]) {
+    await page.evaluate((name) => {
+      document.documentElement.dataset.theme = name;
+    }, theme);
+    for (const name of ["Graphite", "Mist", "Linen"]) {
+      const swatch = picker
+        .locator(".accent-option")
+        .filter({ has: page.getByRole("radio", { name, exact: true }) });
+      await swatch.hover();
+      await expect(swatch.locator(".accent-swatch")).toHaveCSS(
+        "outline-style",
+        "solid",
+      );
+    }
   }
   await radios.nth(5).check();
   await radios.nth(5).press("ArrowRight");

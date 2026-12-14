@@ -5,11 +5,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>threadstr · UI cookbook</title>
     <link rel="stylesheet" href="../../../src/client/styles.css" />
+    <link rel="stylesheet" href="../../../src/client/task-dashboard.css" />
     <link rel="stylesheet" href="cookbook.css" />
     <script src="../../../src/client/shared-message-gradient.js" defer></script>
     <script src="cookbook.js" defer></script>
   </head>
   <body class="cb-body">
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="cb-board-sort-icon" viewBox="0 0 24 24">
+        <path d="M4 6h16M4 12h11M4 18h6" />
+      </symbol>
+      <symbol id="cb-board-view-icon" viewBox="0 0 24 24">
+        <path d="M4 7h8m5 0h3M4 17h3m5 0h8" />
+        <circle cx="14.5" cy="7" r="2.5" />
+        <circle cx="9.5" cy="17" r="2.5" />
+      </symbol>
+      <symbol id="cb-board-open-icon" viewBox="0 0 24 24">
+        <path d="m5 9 7 7 7-7" />
+      </symbol>
+      <symbol id="cb-board-folded-icon" viewBox="0 0 24 24">
+        <path d="m9 5 7 7-7 7" />
+      </symbol>
+      <symbol id="cb-board-default-icon" viewBox="0 0 24 24">
+        <path
+          d="M6.5 4.5h8a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H10L6 17v-2.6a3 3 0 0 1-2.5-3v-4a3 3 0 0 1 3-2.9Z M20.5 9v7a2 2 0 0 1-2 2H17v2l-3.5-2H11"
+        />
+      </symbol>
+      <symbol id="cb-board-date-icon" viewBox="0 0 24 24">
+        <rect x="3.5" y="5" width="17" height="15" rx="2.8" />
+        <path d="M7.5 3.5v4M16.5 3.5v4M4 10h16" />
+      </symbol>
+      <symbol id="cb-task-todo" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+      </symbol>
+      <symbol id="cb-task-progress" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="cb-task-done" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path
+          fill="currentColor"
+          fill-rule="evenodd"
+          stroke="none"
+          d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M6.4 12.6l3.4 3.4a1.1 1.1 0 0 0 1.6 0l6.2-6.5a1.1 1.1 0 0 0-1.6-1.5l-5.4 5.7-2.6-2.6a1.1 1.1 0 0 0-1.6 1.5Z"
+        />
+      </symbol>
+    </svg>
     <a class="cb-skip" href="#principles">Skip to cookbook</a>
     <header class="cb-header">
       <a href="../preview.html" aria-label="threadstr branding">
@@ -48,7 +90,10 @@
         <a href="#settings">05 &nbsp; Settings recipe</a>
         <a href="#messages">06 &nbsp; Messages & fade</a>
         <a href="#subthreads">Subthreads</a>
+        <a href="#workspace-search">Search and dates</a>
         <a href="#message-selection">Message selection</a>
+        <a href="#task-status">Task status</a>
+        <a href="#task-dashboard">Task dashboard</a>
         <a href="#states">07 &nbsp; States & feedback</a>
         <a href="#responsive">08 &nbsp; Responsive rules</a>
         <a href="#guardrails">09 &nbsp; Agent checklist</a>
@@ -61,12 +106,12 @@
           <p class="cb-kicker">01 / The design contract</p>
           <h1>Quiet surfaces.<br />Clear decisions.</h1>
           <p class="cb-lead">
-            The working reference for every threadstr screen. Flat controls,
-            compact typography, deliberate space, and a restrained project
-            accent.
+            The working reference for every threadstr screen. Rounded controls,
+            compact typography and a shared blue for actions and selection.
+            Choose a bold gradient or a quieter neutral for each project.
           </p>
           <p class="cb-meta">
-            Established 26 October 2026 · All three themes · Desktop first
+            Established 26 October 2026 · All three themes · Desktop
           </p>
           <div class="cb-principles">
             <article>
@@ -100,8 +145,9 @@
           <div class="cb-accent-specimen" id="project-accents">
             <h2>Project accents</h2>
             <p>
-              Each project accent is shown on a message, its picker swatch and
-              the Add button.
+              Six solids, six gradients and three neutrals. Compare the message
+              tint and swatch. Add stays blue in every project. The gradients
+              use OKLCH to keep the color vivid between stops.
             </p>
             <div id="cb-accents" class="cb-accent-grid"></div>
           </div>
@@ -202,27 +248,32 @@
           </p>
           <div class="cb-shapes">
             <div>
-              <i style="border-radius: 5px"></i><b>5px</b><span>Checkbox</span>
+              <i style="width: 22px; height: 22px; border-radius: 5px"></i
+              ><b>5px</b><span>Checkbox</span>
             </div>
             <div>
-              <i style="border-radius: 8px"></i><b>8px</b><span>Button</span>
+              <i style="width: 38px; height: 38px; border-radius: 50%"></i
+              ><b>Circle</b><span>Icon button</span>
             </div>
             <div>
-              <i style="border-radius: 12px"></i><b>12px</b
-              ><span>Group / composer</span>
+              <i style="height: 40px; border-radius: var(--pill)"></i><b>Pill</b
+              ><span>Text button</span>
             </div>
             <div>
-              <i style="border-radius: 16px"></i><b>16px</b><span>Dialog</span>
+              <i style="border-radius: var(--group-radius)"></i><b>16px</b
+              ><span>Group or popup</span>
             </div>
             <div>
-              <i style="border-radius: 14px 14px 5px 14px"></i><b>14 / 5px</b
+              <i style="border-radius: 20px 20px 8px 20px"></i><b>20 / 8px</b
               ><span>Own bubble</span>
+            </div>
+            <div>
+              <i style="border-radius: 24px"></i><b>24px</b><span>Dialog</span>
             </div>
           </div>
           <p class="cb-note">
-            Use the family's radius. Popups and rail buttons retain 9px;
-            attachment groups 10px. Do not round every wrapper or invent a new
-            size for each component.
+            Use a 20px radius on the composer. The 8px corner of a message
+            points to its sender. Keep layout edges straight.
           </p>
         </section>
 
@@ -231,295 +282,321 @@
           <h2>Heading → group → note.</h2>
           <p>
             One adjustable block per purpose. The same field and swatch styling
-            belongs in Edit and Create project.
+            belongs in Edit and Create project. Scroll the fields to check that
+            Back and Save changes stay visible. The arrow resets this example.
           </p>
-          <div class="cb-specimen settings-workspace" data-accent="ocean">
+          <div
+            class="cb-specimen settings-workspace project-edit-workspace"
+            data-accent="ocean"
+          >
             <form
               class="project-edit-form project-settings-fields cb-demo-form"
               id="cb-settings-form"
             >
-              <button
-                class="settings-back-button"
-                type="button"
-                id="cb-reset"
-                aria-label="Reset specimen"
-                title="Reset specimen"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="m15 18-6-6 6-6" />
-                </svg>
-              </button>
-              <label class="field-label" for="cb-project-name"
-                >Project name</label
-              ><input
-                id="cb-project-name"
-                class="text-input"
-                value="A winter weekend"
-                maxlength="80"
-                required
-              />
-              <fieldset class="accent-fieldset">
-                <legend>
-                  Accent
-                  <span class="accent-selection-name" aria-hidden="true"
-                    >Ocean</span
-                  >
-                </legend>
-                <div class="accent-options" id="cb-swatch-options"></div>
-              </fieldset>
-              <fieldset
-                class="project-label-fieldset"
-                aria-describedby="cb-label-help"
-              >
-                <legend>Project labels</legend>
-                <div class="project-label-options">
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Todo"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <span class="custom-label-symbol project-label-value"
-                          ><span class="label-glyph" aria-hidden="true"
-                            >☑</span
-                          ></span
-                        ><span class="custom-label-name project-label-value"
-                          >Todo</span
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input
-                            type="checkbox"
-                            aria-label="Enable Todo"
-                            checked
-                        /></label>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Decision"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <span class="custom-label-symbol project-label-value"
-                          ><span class="label-glyph" aria-hidden="true"
-                            >⚑</span
-                          ></span
-                        ><span class="custom-label-name project-label-value"
-                          >Decision</span
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input type="checkbox" aria-label="Enable Decision"
-                        /></label>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Question"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <span class="custom-label-symbol project-label-value"
-                          ><span class="label-glyph" aria-hidden="true"
-                            >?</span
-                          ></span
-                        ><span class="custom-label-name project-label-value"
-                          >Question</span
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input type="checkbox" aria-label="Enable Question"
-                        /></label>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Risk"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <span class="custom-label-symbol project-label-value"
-                          ><span class="label-glyph" aria-hidden="true"
-                            >⚠️</span
-                          ></span
-                        ><span class="custom-label-name project-label-value"
-                          >Risk</span
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input type="checkbox" aria-label="Enable Risk"
-                        /></label>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Milestone"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <span class="custom-label-symbol project-label-value"
-                          ><span class="label-glyph" aria-hidden="true"
-                            >🎖️</span
-                          ></span
-                        ><span class="custom-label-name project-label-value"
-                          >Milestone</span
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input
-                            type="checkbox"
-                            aria-label="Enable Milestone"
-                            checked
-                        /></label>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                  <div class="project-label-edit-slot">
-                    <div class="project-label-edit-row">
-                      <button
-                        type="button"
-                        class="project-label-drag-handle"
-                        aria-label="Reorder Review"
-                        aria-describedby="cb-sort-help"
-                        aria-pressed="false"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M5 8h14M5 16h14" />
-                        </svg>
-                      </button>
-                      <div class="project-label-edit-fields">
-                        <label class="custom-label-symbol"
-                          ><input
-                            class="text-input"
-                            aria-label="Review label symbol"
-                            placeholder="☆"
-                            value="✓" /></label
-                        ><label class="custom-label-name"
-                          ><input
-                            class="text-input"
-                            aria-label="Review label name"
-                            placeholder="Label name"
-                            value="Review" /></label
-                        ><label
-                          class="project-label-option custom-label-enabled"
-                          ><input
-                            type="checkbox"
-                            aria-label="Enable Review"
-                            checked
-                        /></label>
-                      </div>
-                      <div class="project-label-actions">
+              <header class="project-edit-header">
+                <button
+                  class="settings-back-button"
+                  type="button"
+                  id="cb-reset"
+                  aria-label="Reset specimen"
+                  title="Reset specimen"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </button>
+                <button
+                  class="button button-primary project-edit-save"
+                  type="submit"
+                >
+                  Save changes
+                </button>
+                <p class="form-status" role="status" id="cb-save-status"></p>
+              </header>
+              <div class="project-edit-fields">
+                <div>
+                  <label class="field-label" for="cb-project-name"
+                    >Project name</label
+                  ><input
+                    id="cb-project-name"
+                    class="text-input"
+                    value="A winter weekend"
+                    maxlength="80"
+                    required
+                  />
+                </div>
+                <fieldset class="accent-fieldset">
+                  <legend>
+                    Accent
+                    <span class="accent-selection-name" aria-hidden="true"
+                      >Ocean</span
+                    >
+                  </legend>
+                  <div class="accent-options" id="cb-swatch-options"></div>
+                </fieldset>
+                <fieldset>
+                  <legend id="cb-task-legend">Task status</legend>
+                  <label class="project-message-display-option"
+                    ><span class="project-task-states"
+                      ><span class="project-task-state"
+                        ><svg
+                          class="task-status-glyph"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <use href="#cb-task-todo" /></svg
+                        >To do</span
+                      ><span class="project-task-state"
+                        ><svg
+                          class="task-status-glyph"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <use href="#cb-task-progress" /></svg
+                        >In progress</span
+                      ><span class="project-task-state"
+                        ><svg
+                          class="task-status-glyph"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <use href="#cb-task-done" /></svg
+                        >Done</span
+                      ></span
+                    ><input
+                      type="checkbox"
+                      aria-labelledby="cb-task-legend"
+                      aria-describedby="cb-task-help"
+                      checked
+                  /></label>
+                  <p class="field-help" id="cb-task-help">
+                    Turn this off to hide the Tasks filter and prevent new task
+                    assignments. Existing tasks stay editable.
+                  </p>
+                </fieldset>
+                <fieldset
+                  class="project-label-fieldset"
+                  aria-describedby="cb-label-help"
+                >
+                  <legend>Project labels</legend>
+                  <div class="project-label-options">
+                    <div class="project-label-edit-slot">
+                      <div class="project-label-edit-row">
                         <button
                           type="button"
-                          class="button button-quiet"
-                          aria-label="Delete Review"
-                          title="Delete Review"
+                          class="project-label-drag-handle"
+                          aria-label="Reorder Decision"
+                          aria-describedby="cb-sort-help"
+                          aria-pressed="false"
                         >
-                          ×
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 8h14M5 16h14" />
+                          </svg>
                         </button>
+                        <div class="project-label-edit-fields">
+                          <span class="custom-label-symbol project-label-value"
+                            ><span class="label-glyph" aria-hidden="true"
+                              >⚑</span
+                            ></span
+                          ><span class="custom-label-name project-label-value"
+                            >Decision</span
+                          ><span></span
+                          ><label
+                            class="project-label-option custom-label-enabled"
+                            ><input
+                              type="checkbox"
+                              aria-label="Enable Decision"
+                          /></label>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="project-label-edit-slot">
+                      <div class="project-label-edit-row">
+                        <button
+                          type="button"
+                          class="project-label-drag-handle"
+                          aria-label="Reorder Question"
+                          aria-describedby="cb-sort-help"
+                          aria-pressed="false"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 8h14M5 16h14" />
+                          </svg>
+                        </button>
+                        <div class="project-label-edit-fields">
+                          <span class="custom-label-symbol project-label-value"
+                            ><span class="label-glyph" aria-hidden="true"
+                              >?</span
+                            ></span
+                          ><span class="custom-label-name project-label-value"
+                            >Question</span
+                          ><span></span
+                          ><label
+                            class="project-label-option custom-label-enabled"
+                            ><input
+                              type="checkbox"
+                              aria-label="Enable Question"
+                          /></label>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="project-label-edit-slot">
+                      <div class="project-label-edit-row">
+                        <button
+                          type="button"
+                          class="project-label-drag-handle"
+                          aria-label="Reorder Risk"
+                          aria-describedby="cb-sort-help"
+                          aria-pressed="false"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 8h14M5 16h14" />
+                          </svg>
+                        </button>
+                        <div class="project-label-edit-fields">
+                          <span class="custom-label-symbol project-label-value"
+                            ><span class="label-glyph" aria-hidden="true"
+                              >⚠️</span
+                            ></span
+                          ><span class="custom-label-name project-label-value"
+                            >Risk</span
+                          ><span></span
+                          ><label
+                            class="project-label-option custom-label-enabled"
+                            ><input type="checkbox" aria-label="Enable Risk"
+                          /></label>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="project-label-edit-slot">
+                      <div class="project-label-edit-row">
+                        <button
+                          type="button"
+                          class="project-label-drag-handle"
+                          aria-label="Reorder Milestone"
+                          aria-describedby="cb-sort-help"
+                          aria-pressed="false"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 8h14M5 16h14" />
+                          </svg>
+                        </button>
+                        <div class="project-label-edit-fields">
+                          <span class="custom-label-symbol project-label-value"
+                            ><span class="label-glyph" aria-hidden="true"
+                              >🎖️</span
+                            ></span
+                          ><span class="custom-label-name project-label-value"
+                            >Milestone</span
+                          ><span></span
+                          ><label
+                            class="project-label-option custom-label-enabled"
+                            ><input
+                              type="checkbox"
+                              aria-label="Enable Milestone"
+                              checked
+                          /></label>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="project-label-edit-slot">
+                      <div class="project-label-edit-row">
+                        <button
+                          type="button"
+                          class="project-label-drag-handle"
+                          aria-label="Reorder Review"
+                          aria-describedby="cb-sort-help"
+                          aria-pressed="false"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 8h14M5 16h14" />
+                          </svg>
+                        </button>
+                        <div class="project-label-edit-fields">
+                          <label class="custom-label-symbol"
+                            ><input
+                              class="text-input"
+                              aria-label="Review label symbol"
+                              placeholder="☆"
+                              value="✓" /></label
+                          ><label class="custom-label-name"
+                            ><input
+                              class="text-input"
+                              aria-label="Review label name"
+                              placeholder="Label name"
+                              value="Review"
+                          /></label>
+                          <div class="project-label-actions">
+                            <button
+                              type="button"
+                              class="button button-quiet"
+                              aria-label="Delete Review"
+                              title="Delete Review"
+                            >
+                              ×
+                            </button>
+                          </div>
+                          <label
+                            class="project-label-option custom-label-enabled"
+                            ><input
+                              type="checkbox"
+                              aria-label="Enable Review"
+                              checked
+                          /></label>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="project-label-edit-slot">
+                      <div
+                        class="project-label-edit-row project-label-edit-row--empty"
+                      >
+                        <span aria-hidden="true"></span>
+                        <div class="project-label-edit-fields">
+                          <label class="custom-label-symbol"
+                            ><input
+                              class="text-input"
+                              aria-label="New label symbol"
+                              placeholder="☆"
+                              value="" /></label
+                          ><label class="custom-label-name"
+                            ><input
+                              class="text-input"
+                              aria-label="New label name"
+                              placeholder="Label name"
+                              value="" /></label
+                          ><span></span><span aria-hidden="true"></span>
+                        </div>
                       </div>
                     </div>
                   </div>
-                  <div class="project-label-edit-slot">
-                    <div
-                      class="project-label-edit-row project-label-edit-row--empty"
-                    >
-                      <span aria-hidden="true"></span>
-                      <div class="project-label-edit-fields">
-                        <label class="custom-label-symbol"
-                          ><input
-                            class="text-input"
-                            aria-label="New label symbol"
-                            placeholder="☆"
-                            value="" /></label
-                        ><label class="custom-label-name"
-                          ><input
-                            class="text-input"
-                            aria-label="New label name"
-                            placeholder="Label name"
-                            value="" /></label
-                        ><span aria-hidden="true"></span>
-                      </div>
-                      <span></span>
-                    </div>
-                  </div>
-                </div>
-                <p class="field-help" id="cb-label-help">
-                  Up to 5 custom labels, 8 characters per name, and one optional
-                  symbol or emoji. Turning a label off keeps it on existing
-                  messages.
-                </p>
-                <span class="visually-hidden" id="cb-sort-help"
-                  >Drag using the handle. Or select a handle, then its
-                  destination. Use ↑/↓ or Home/End on a focused handle. Escape
-                  cancels.</span
+                  <p class="field-help" id="cb-label-help">
+                    Up to 5 custom labels, 8 characters per name, and one
+                    optional symbol or emoji. Turning a label off keeps it on
+                    existing messages.
+                  </p>
+                  <span class="visually-hidden" id="cb-sort-help"
+                    >Drag using the handle. Or select a handle, then its
+                    destination. Use ↑/↓ or Home/End on a focused handle. Escape
+                    cancels.</span
+                  >
+                </fieldset>
+                <fieldset
+                  class="project-message-display-fieldset"
+                  aria-describedby="cb-display-help"
                 >
-              </fieldset>
-              <fieldset
-                class="project-message-display-fieldset"
-                aria-describedby="cb-display-help"
-              >
-                <legend>Message display</legend>
-                <label class="project-message-display-option"
-                  ><span>Collapse long messages by default</span
-                  ><input type="checkbox" checked
-                /></label>
-                <p class="field-help" id="cb-display-help">
-                  You can still expand or collapse each message.
-                </p>
-              </fieldset>
-              <p class="form-status" role="status" id="cb-save-status"></p>
-              <button
-                class="button button-primary project-edit-save"
-                type="submit"
-              >
-                Save changes
-              </button>
+                  <legend>Message display</legend>
+                  <label class="project-message-display-option"
+                    ><span>Collapse long messages by default</span
+                    ><input type="checkbox" checked
+                  /></label>
+                  <p class="field-help" id="cb-display-help">
+                    You can still expand or collapse each message.
+                  </p>
+                </fieldset>
+              </div>
             </form>
           </div>
           <div class="cb-comparison">
@@ -545,14 +622,37 @@
           <h2>Let the content lead.</h2>
           <p>
             Participants use neutral surfaces. Your own messages carry the
-            project accent. With Lagoon, one gradient runs through both of your
-            messages. Expand the second message to see the color follow its
-            height.
+            project accent. Expand the long message to see the gradient adjust.
+            The glow behind upcoming messages spans both entries. Turn off file
+            restrictions to preview the warning for itinerary.json. No file
+            opens in this demo.
           </p>
-          <label class="examples-preference"
-            ><strong>Always show message time</strong>
-            <input type="checkbox" id="cb-message-time" checked
-          /></label>
+          <div class="general-settings-panel">
+            <div class="general-preferences">
+              <label class="examples-preference"
+                ><strong>Always show message time</strong
+                ><input type="checkbox" id="cb-message-time" checked
+              /></label>
+            </div>
+            <p class="field-help">
+              The clock on a future message stays visible when times are hidden.
+            </p>
+            <div class="general-preferences">
+              <label class="examples-preference"
+                ><strong>Restrict opening by file type</strong
+                ><input
+                  type="checkbox"
+                  id="cb-file-types"
+                  checked
+                  aria-describedby="cb-file-help"
+              /></label>
+            </div>
+            <p class="field-help" id="cb-file-help">
+              Turn this off to open more file types after a warning each time.
+              Files can run code, including files from backups. Known
+              executables and scripts stay blocked.
+            </p>
+          </div>
           <button
             class="button button-quiet"
             id="cb-open-history"
@@ -562,7 +662,7 @@
           </button>
           <shared-message-gradient
             active
-            class="cb-conversation"
+            class="cb-conversation message-groups"
             data-accent="ocean-gradient"
           >
             <div
@@ -610,14 +710,15 @@
                       <span
                         class="message-label"
                         role="listitem"
-                        data-label="todo"
+                        data-label="pin"
                         ><span
                           class="label-glyph label-glyph--svg"
                           aria-hidden="true"
                           ><svg viewBox="0 0 24 24" focusable="false">
-                            <rect x="3" y="3" width="18" height="18" rx="4" />
-                            <path d="m7.5 12 3 3 6-7" /></svg></span
-                        ><span class="message-label-name">Todo</span></span
+                            <path
+                              d="m14 4 6 6-3 1-4 4 1 4-1 1-9-9 1-1 4 1 4-4Z M9 15l-5 5"
+                            /></svg></span
+                        ><span class="message-label-name">Pin</span></span
                       >
                       <span
                         class="message-label"
@@ -664,10 +765,9 @@
                       id="cb-message-labels"
                       hidden
                     >
-                      <fieldset>
-                        <legend>Message labels</legend>
+                      <fieldset aria-label="Message labels">
                         <label class="message-label-choice"
-                          ><input type="checkbox" checked />Todo</label
+                          ><input type="checkbox" checked />Pin</label
                         >
                         <label class="message-label-choice"
                           ><input type="checkbox" checked />Decision</label
@@ -774,7 +874,14 @@
                     aria-controls="cb-long-message"
                     id="cb-expand"
                   >
-                    Show more <span aria-hidden="true">⌄</span>
+                    <span>Show more</span>
+                    <svg
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
                   </button>
                   <div class="message-footer">
                     <time class="message-time">09:43</time>
@@ -821,45 +928,150 @@
                 </article>
               </div>
             </div>
-            <div class="message-row message-row--own">
-              <div class="message-stack">
-                <article class="message-bubble">
-                  <div class="attachment-list" aria-label="Message attachments">
-                    <div class="attachment-card">
-                      <button
-                        type="button"
-                        class="picture-frame"
-                        id="cb-picture-open"
-                        aria-haspopup="dialog"
-                        aria-label="View earthrise-proof.jpg larger"
-                      >
-                        <img
-                          src="../picture-previews/earthrise-proof.jpg"
-                          alt=""
-                        />
-                        <span class="picture-expand" aria-hidden="true">
-                          <svg viewBox="0 0 24 24">
-                            <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />
-                          </svg>
-                        </span>
-                      </button>
-                      <span class="attachment-type" aria-hidden="true"
-                        >JPG</span
-                      >
-                      <span class="attachment-copy"
-                        ><strong>earthrise-proof.jpg</strong
-                        ><small>97 KB · Nov 17, 10:12 AM</small></span
+            <div class="message-groups">
+              <div
+                class="future-message-boundary"
+                role="separator"
+                aria-label="Future message"
+              >
+                <span class="future-message-boundary-surface"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v5l3 2" /></svg
+                  >Future message</span
+                >
+              </div>
+              <div class="message-row message-row--own">
+                <div class="message-stack">
+                  <article class="message-bubble">
+                    <div
+                      class="attachment-list"
+                      aria-label="Message attachments"
+                    >
+                      <div class="attachment-card">
+                        <button
+                          type="button"
+                          class="picture-frame"
+                          id="cb-picture-open"
+                          aria-haspopup="dialog"
+                          aria-label="View earthrise-proof.jpg larger"
+                        >
+                          <img
+                            src="../picture-previews/earthrise-proof.jpg"
+                            alt=""
+                          />
+                          <span class="picture-expand" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                              <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />
+                            </svg>
+                          </span>
+                        </button>
+                        <span class="attachment-type" aria-hidden="true"
+                          >JPG</span
+                        >
+                        <span class="attachment-copy"
+                          ><strong>earthrise-proof.jpg</strong
+                          ><small>97 KB · Nov 17, 10:12 AM</small></span
+                        >
+                      </div>
+                    </div>
+                    <div class="note-body">
+                      Keep the full lunar horizon in frame.
+                    </div>
+                    <div class="message-footer">
+                      <span class="message-moment"
+                        ><span
+                          class="future-clock"
+                          role="img"
+                          aria-label="Future message"
+                          ><svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 7v5l3 2" /></svg></span
+                        ><time class="message-time">10:16</time></span
                       >
                     </div>
-                  </div>
-                  <div class="note-body">
-                    Keep the full lunar horizon in frame.
-                  </div>
-                  <div class="message-footer">
-                    <time class="message-time">10:16</time>
-                  </div>
-                </article>
+                  </article>
+                </div>
               </div>
+              <div class="message-row message-row--own">
+                <div class="message-stack">
+                  <article class="message-bubble">
+                    <div
+                      class="attachment-list"
+                      aria-label="Message attachments"
+                    >
+                      <div class="attachment-card">
+                        <span class="attachment-type" aria-hidden="true"
+                          >JSON</span
+                        >
+                        <span class="attachment-copy"
+                          ><strong>itinerary.json</strong>
+                          <small
+                            id="cb-file-reason"
+                            class="attachment-status--warning"
+                            >⚠ Opening is blocked for this file type. Turn off
+                            this restriction in Settings → General.</small
+                          ></span
+                        >
+                        <span class="attachment-actions">
+                          <button
+                            type="button"
+                            class="button button-primary attachment-action"
+                            id="cb-open-file"
+                            aria-label="Open itinerary.json"
+                            aria-describedby="cb-file-reason"
+                            title="Open"
+                            disabled
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                              focusable="false"
+                            >
+                              <path d="M14 4h6v6" />
+                              <path d="m20 4-9 9" />
+                              <path
+                                d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"
+                              />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            class="button button-quiet attachment-action"
+                            id="cb-show-file"
+                            aria-label="Show itinerary.json in Folder"
+                            title="Show in Folder"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                              focusable="false"
+                            >
+                              <path
+                                d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"
+                              />
+                            </svg>
+                          </button>
+                        </span>
+                      </div>
+                    </div>
+                    <div class="note-body">Send the itinerary to Maya.</div>
+                    <div class="message-footer">
+                      <span class="message-moment"
+                        ><span
+                          class="future-clock"
+                          role="img"
+                          aria-label="Future message"
+                          ><svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 7v5l3 2" /></svg></span
+                        ><time class="message-time">10:30</time></span
+                      >
+                    </div>
+                  </article>
+                </div>
+              </div>
+              <span aria-hidden="true" class="future-message-glow"></span>
             </div>
             <dialog
               class="dialog-backdrop"
@@ -890,34 +1102,307 @@
                 file.</a
               >
             </p>
+            <dialog
+              class="dialog-backdrop"
+              id="cb-confirm-file"
+              aria-labelledby="cb-confirm-title"
+              aria-describedby="cb-confirm-description"
+            >
+              <form method="dialog" class="project-dialog attachment-confirm">
+                <h2 id="cb-confirm-title">Open this file?</h2>
+                <div id="cb-confirm-description">
+                  <strong><bdi>itinerary.json</bdi></strong>
+                  <p>
+                    Opening this file in its default app could run code on your
+                    computer. Only open it if you trust its source.
+                  </p>
+                </div>
+                <div class="dialog-actions">
+                  <button class="button button-quiet" value="cancel" autofocus>
+                    Cancel
+                  </button>
+                  <button class="button button-primary" value="confirm">
+                    Open anyway
+                  </button>
+                </div>
+              </form>
+            </dialog>
             <p id="cb-message-status" class="field-help" role="status"></p>
             <div class="cb-composer-stage">
               <div class="composer-wrap cb-composer-wrap">
                 <span class="draft-save-status">Draft saved</span>
                 <form class="composer" id="cb-composer">
-                  <div class="composer-timestamp-row">
-                    <label class="field-label" for="cb-timestamp"
-                      >Timestamp</label
-                    ><input
-                      class="text-input composer-timestamp-input"
-                      id="cb-timestamp"
-                      type="datetime-local"
-                      value="2026-12-16T09:45"
-                    />
-                  </div>
                   <div class="composer-content">
+                    <div
+                      id="cb-format"
+                      class="markdown-tools-strip"
+                      role="group"
+                      aria-label="Markdown assistance"
+                    >
+                      <span class="markdown-tools-label">Format</span>
+                      <div class="markdown-tools-scroll">
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Bold"
+                          data-syntax="**text**"
+                          data-shortcut="⌘B / Ctrl+B"
+                          id="cb-md-bold"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="M6 4h7.5a4 4 0 0 1 0 8H6m0 0h9a4 4 0 0 1 0 8H6V4"
+                              stroke-width="2.8"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Italic"
+                          data-syntax="*text*"
+                          data-shortcut="⌘I / Ctrl+I"
+                          id="cb-md-italic"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="M10 4h9M5 20h9M14.5 4l-5 16"
+                              stroke-width="2.2"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Link"
+                          data-syntax="[label](url)"
+                          data-shortcut="⌘K / Ctrl+K"
+                          id="cb-md-link"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 2 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0"
+                              transform="translate(1 1)"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Quote"
+                          data-syntax="&gt; cited text"
+                          data-shortcut="⌘⇧. / Ctrl+Shift+."
+                          id="cb-md-quote"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              fill="currentColor"
+                              stroke="none"
+                              d="M3 6h8v7c0 4-3 6.4-7 6.8l-.6-2.5C6 16.5 7 15.4 7 13.7H3zm11 0h8v7c0 4-3 6.4-7 6.8l-.6-2.5c2.6-.8 3.6-1.9 3.6-3.6h-4z"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Bulleted list"
+                          data-syntax="- item"
+                          data-shortcut="⌘⇧8 / Ctrl+Shift+8"
+                          id="cb-md-bulleted-list"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path d="M8 6h12" />
+                            <path d="M8 12h12" />
+                            <path d="M8 18h12" />
+                            <circle cx="4" cy="6" r="1" />
+                            <circle cx="4" cy="12" r="1" />
+                            <circle cx="4" cy="18" r="1" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Numbered list"
+                          data-syntax="1. item"
+                          data-shortcut="⌘⇧7 / Ctrl+Shift+7"
+                          id="cb-md-numbered-list"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="M10 6h11M10 12h11M10 18h11M3 5l1.6-1v5m-1.5 0H6M2.5 15a1.8 1.8 0 0 1 3.5.6c0 1-2 2.3-3.5 4.4h4"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Checklist"
+                          data-syntax="- [ ] item"
+                          data-shortcut="⌘⇧9 / Ctrl+Shift+9"
+                          id="cb-md-checklist"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="m2.5 6 2 2 3-4M11 6h10m-18.5 6 2 2 3-4M11 12h10M2.5 18l2 2 3-4M11 18h10"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Inline code"
+                          data-syntax="`code`"
+                          data-shortcut="⌘E / Ctrl+E"
+                          id="cb-inline"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="m2 4 2 3.5M19 4l2 3.5"
+                              stroke-width="2.4"
+                            />
+                            <path
+                              d="M14.5 9v8m0-4a3.8 4 0 1 0-7.6 0 3.8 4 0 0 0 7.6 0Z"
+                              stroke-width="2.1"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Code block"
+                          data-syntax="``` … ```"
+                          id="cb-block"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <rect x="2" y="4" width="20" height="16" rx="3" />
+                            <path d="m9 9-3 3 3 3m6-6 3 3-3 3" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Table"
+                          data-syntax="| Header | Header |"
+                          id="cb-md-table"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <rect
+                              x="3"
+                              y="3.5"
+                              width="18"
+                              height="17"
+                              rx="2.5"
+                            />
+                            <path d="M3 9h18M3 15h18M9 9v11.5m6-11.5v11.5" />
+                          </svg>
+                        </button>
+                      </div>
+                      <span class="markdown-tool-hint" aria-hidden="true"
+                        ><strong>Bold</strong><code>**text**</code
+                        ><span>⌘B / Ctrl+B</span></span
+                      >
+                      <span class="markdown-tools-escape" aria-hidden="true"
+                        >Esc</span
+                      >
+                    </div>
                     <div class="composer-input-row">
                       <textarea
                         aria-label="Demo message"
                         placeholder="Write a note..."
                         id="cb-message"
                       ></textarea>
+                      <button
+                        type="button"
+                        class="composer-icon-button composer-expand"
+                        id="cb-composer-size"
+                        aria-expanded="false"
+                        aria-label="Expand composer"
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="m5 9 7-6 7 6M5 15l7 6 7-6" />
+                        </svg>
+                      </button>
                     </div>
                   </div>
                   <div class="composer-bar">
-                    <span class="composer-shortcut"
-                      >Preview only · no project data</span
-                    >
+                    <div class="composer-tools">
+                      <button
+                        class="composer-icon-button composer-markdown-button"
+                        type="button"
+                        id="cb-markdown"
+                        aria-label="Hide Markdown assistance"
+                        aria-controls="cb-format"
+                        aria-expanded="true"
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <rect x="1.5" y="5" width="21" height="14" rx="2" />
+                          <path
+                            d="M5 15v-6l3 3.4L11 9v6m6-6v6m-2.4-2.4 2.4 2.4 2.4-2.4"
+                          />
+                        </svg>
+                      </button>
+                      <div class="rail-tools composer-date" data-dates="false">
+                        <button
+                          type="button"
+                          class="composer-icon-button rail-calendar"
+                          aria-label="Choose timestamp"
+                          title="Choose timestamp"
+                          aria-haspopup="dialog"
+                          aria-expanded="false"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <rect x="3.5" y="5" width="17" height="16" rx="3" />
+                            <path
+                              d="M7.5 3v4m9-4v4m-13 3h17M8 14h.1m3.9 0h.1m3.9 0h.1M8 17.5h.1m3.9 0h.1"
+                            />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
                     <div class="composer-actions">
                       <button
                         class="send-button"
@@ -944,10 +1429,11 @@
             <p class="field-help" role="status" id="cb-send-status"></p>
           </shared-message-gradient>
           <p class="cb-note">
-            The composer overlaps the last specimen slightly to expose the 32px
-            transparent-to-history fade. No black shadow strip. Show more fades
-            to its own bubble surface instead. Wide tables scroll inside their
-            bubble; focus the table region and use the arrow keys.
+            Select text and try the formatting tools. The chevrons switch
+            between compact and 12-line editing. Choose a timestamp to compare
+            its calendar with the
+            <a href="#workspace-search">Chats date filter</a>. Apply shows a
+            date and time. Clear returns to the calendar icon.
           </p>
         </section>
 
@@ -1096,186 +1582,16 @@
           <h2>One project, distinct conversations.</h2>
           <p>
             Main remains the project. Compact children use regular text indented
-            24px, with full-width hover and selection. Hover, focus or tap the
-            Navigation ideas shortcuts. The red Alert dot stays visible until
-            cleared.
+            24px, with full-width hover and selection. The tree connects Main
+            and its children in both workspaces. Chats highlights the open
+            conversation. Selecting Main in Dashboard adds a lighter fill to all
+            included subthreads.
           </p>
-          <aside
-            class="project-rail cb-rail"
-            aria-label="Project rail specimen"
-          >
-            <header class="rail-header">
-              <span class="brand-mark">
-                <img
-                  class="brand-wordmark brand-wordmark--light"
-                  src="../../../public/branding/threadstr-wordmark-on-light.svg"
-                  alt="threadstr"
-                  width="192"
-                  height="43"
-                />
-                <img
-                  class="brand-wordmark brand-wordmark--dark"
-                  src="../../../public/branding/threadstr-wordmark-on-dark.svg"
-                  alt="threadstr"
-                  width="192"
-                  height="43"
-                />
-                <span class="brand-fallback">threadstr</span></span
-              >
-              <button
-                type="button"
-                class="new-project-button"
-                id="cb-rail-create"
-                aria-label="New project"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-              </button>
-            </header>
-            <ul class="project-items" aria-label="Subthread rail specimen">
-              <li class="project-row" data-accent="ocean">
-                <button class="project-item" type="button" aria-expanded="true">
-                  <span class="project-item-copy"
-                    ><strong>Website redesign</strong></span
-                  >
-                </button>
-              </li>
-              <li
-                class="project-row project-row--subthread project-row--active"
-                data-accent="ocean"
-                data-shortcuts-open="false"
-                data-project-row="navigation"
-              >
-                <button
-                  class="project-item project-item--active"
-                  type="button"
-                  aria-current="page"
-                >
-                  <span class="project-item-copy"
-                    ><strong>Navigation ideas</strong></span
-                  >
-                </button>
-                <div
-                  class="project-shortcuts"
-                  role="group"
-                  aria-label="Navigation ideas shortcuts"
-                  id="cb-shortcuts"
-                  hidden
-                >
-                  <button
-                    class="project-shortcut"
-                    type="button"
-                    data-project-action="alert"
-                    aria-label="Alert Navigation ideas"
-                    title="Alert"
-                    aria-pressed="true"
-                  >
-                    <span
-                      class="attention-dot attention-dot--today"
-                      aria-hidden="true"
-                    ></span>
-                  </button>
-                  <button
-                    class="project-shortcut"
-                    type="button"
-                    data-project-action="pin"
-                    aria-label="Pin Navigation ideas"
-                    title="Pin"
-                    aria-pressed="false"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <path
-                        d="m14 4 6 6-3 1-4 4 1 4-1 1-9-9 1-1 4 1 4-4Z M9 15l-5 5"
-                      />
-                    </svg>
-                  </button>
-                  <button
-                    class="project-shortcut"
-                    type="button"
-                    data-project-action="archive"
-                    aria-label="Archive Navigation ideas"
-                    title="Archive"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <path d="M4 10v11h16V10M3 6h18v4H3zM9 14h6" />
-                    </svg>
-                  </button>
-                  <button
-                    class="project-shortcut"
-                    type="button"
-                    data-project-action="delete"
-                    aria-label="Delete Navigation ideas"
-                    title="Delete"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <path
-                        d="M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v5 M14 11v5"
-                      />
-                    </svg>
-                  </button>
-                </div>
-                <button
-                  class="project-shortcuts-disclosure"
-                  type="button"
-                  aria-label="Shortcuts for Navigation ideas"
-                  aria-expanded="false"
-                  aria-controls="cb-shortcuts"
-                >
-                  <span
-                    class="attention-dot attention-dot--today"
-                    aria-hidden="true"
-                  ></span>
-                </button>
-              </li>
-              <li
-                class="project-row project-row--subthread"
-                data-accent="ocean"
-              >
-                <button class="project-item" type="button">
-                  <span class="project-item-copy"
-                    ><strong>Pricing experiment</strong></span
-                  >
-                </button>
-              </li>
-              <li class="subthread-disclosure-row">
-                <button
-                  class="subthread-disclosure"
-                  type="button"
-                  aria-expanded="false"
-                >
-                  Show all
-                </button>
-              </li>
-            </ul>
-            <footer class="local-footnote">
-              <a
-                class="settings-icon-button"
-                href="#settings"
-                aria-label="Settings"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    d="m9.7 3-.6 2.1-2 .9L5 5.5 3 9l1.6 1.6v2.8L3 15l2 3.5 2.1-.5 2 .9.6 2.1h4.6l.6-2.1 2-.9 2.1.5 2-3.5-1.6-1.6v-2.8L21 9l-2-3.5-2.1.5-2-.9-.6-2.1z"
-                  />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              </a>
-            </footer>
-          </aside>
-          <p class="field-help" id="cb-shortcuts-status" role="status"></p>
+          <p>
+            <a href="#task-dashboard"
+              >Try the conversation rail in Chats and Dashboard</a
+            >
+          </p>
           <div class="chat-heading">
             <h1 class="subthread-heading">
               <button
@@ -1319,6 +1635,638 @@
           <p class="cb-note">
             Both header titles truncate independently. More includes Continue in
             subthread and uses the same branch icon.
+          </p>
+        </section>
+        <div class="rail-tools timestamp-popup">
+          <div
+            id="cb-calendar"
+            class="message-label-popover date-pop"
+            role="dialog"
+            popover="auto"
+          >
+            <div class="dates-pair">
+              <button type="button" aria-pressed="true">
+                <span>Date</span><strong></strong>
+              </button>
+              <button type="button" aria-pressed="false">
+                <span>To</span><strong></strong>
+              </button>
+              <label class="message-time-field"
+                ><span>Time</span
+                ><input type="time" aria-label="Message time" required
+              /></label>
+            </div>
+            <div class="month-bar">
+              <button
+                type="button"
+                class="project-search-toggle"
+                aria-label="Previous month"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m14 6-6 6 6 6" />
+                </svg>
+              </button>
+              <strong aria-live="polite"></strong>
+              <button
+                type="button"
+                class="project-search-toggle"
+                aria-label="Next month"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m10 6 6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+            <div class="days" role="group"></div>
+            <div class="date-actions">
+              <button type="button" class="button button-quiet">Cancel</button>
+              <button type="button" class="button button-primary">Apply</button>
+            </div>
+          </div>
+        </div>
+        <section id="workspace-search" class="cb-section">
+          <h2>Search and dates</h2>
+          <p>
+            Keep the 34px search field above the scrolling list in Chats. Select
+            the calendar to choose two inclusive dates. The compact selection
+            opens the picker again. Its × clears the dates and leaves the search
+            in place.
+          </p>
+          <div class="cb-state-grid">
+            <article class="cb-rail project-rail">
+              <div class="rail-tools">
+                <div class="search-tools">
+                  <div class="project-search-field global-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                      <path d="m16 16 5 5"></path></svg
+                    ><input
+                      type="search"
+                      aria-label="Search all projects"
+                      placeholder="Search all projects"
+                      readonly
+                    />
+                  </div>
+                  <button
+                    class="new-project-button rail-calendar"
+                    type="button"
+                    aria-label="Filter by date"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="3.5" y="5" width="17" height="16" rx="3"></rect>
+                      <path
+                        d="M7.5 3v4m9-4v4m-13 3h17M8 14h.1m3.9 0h.1m3.9 0h.1M8 17.5h.1m3.9 0h.1"
+                      ></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </article>
+            <article class="cb-rail project-rail">
+              <div class="rail-tools" data-dates="true">
+                <div class="search-tools">
+                  <div class="project-search-field global-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                      <path d="m16 16 5 5"></path></svg
+                    ><input
+                      type="search"
+                      aria-label="Search all projects with dates"
+                      placeholder="Search all projects"
+                      value="museum"
+                      readonly
+                    />
+                    <button
+                      type="button"
+                      class="project-search-clear"
+                      aria-label="Clear global search"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18 6 6 18M6 6l12 12"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="board-toolbar selection">
+                  <div
+                    role="group"
+                    aria-label="Active date filter"
+                    class="history-filter-button board-tool board-clear-scope range-pill"
+                  >
+                    <button
+                      type="button"
+                      class="change-range"
+                      aria-label="Change date filter, December 7 – December 11, 2026"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect
+                          x="3.5"
+                          y="5"
+                          width="17"
+                          height="16"
+                          rx="3"
+                        ></rect>
+                        <path
+                          d="M7.5 3v4m9-4v4m-13 3h17M8 14h.1m3.9 0h.1m3.9 0h.1M8 17.5h.1m3.9 0h.1"
+                        ></path></svg
+                      ><span>Dec 7–11</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="drop-range"
+                      aria-label="Clear date filter"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18 6 6 18M6 6l12 12"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="project-list">
+                <section class="project-section">
+                  <h2 class="rail-section-label">Messages</h2>
+                  <button type="button" class="message-hit">
+                    <span class="result-line"
+                      ><strong>Amsterdam</strong
+                      ><time datetime="2026-12-07">Dec 7</time></span
+                    >
+                    <span class="excerpt"
+                      ><mark class="search-highlight">Museum</mark> passes</span
+                    >
+                  </button>
+                </section>
+              </div>
+            </article>
+          </div>
+        </section>
+        <section id="task-dashboard" class="cb-section">
+          <h2>Task dashboard</h2>
+          <p>
+            Select Main to include active subthreads. Clear selection returns to
+            all projects. View and Sort keep their neutral color when
+            preferences change. Open View to split the work by project and
+            subthread. Open a card to read its message in Chats.
+          </p>
+          <div
+            class="app-shell cb-dashboard-frame"
+            data-workspace="dashboard"
+            aria-label="Workspace specimen"
+          >
+            <aside
+              class="project-rail cb-rail cb-workspace-specimen"
+              aria-label="Project rail specimen"
+            >
+              <header class="rail-header">
+                <span class="brand-mark">
+                  <img
+                    class="brand-wordmark brand-wordmark--light"
+                    src="../../../public/branding/threadstr-wordmark-on-light.svg"
+                    alt="threadstr"
+                    width="192"
+                    height="43"
+                  />
+                  <img
+                    class="brand-wordmark brand-wordmark--dark"
+                    src="../../../public/branding/threadstr-wordmark-on-dark.svg"
+                    alt="threadstr"
+                    width="192"
+                    height="43"
+                  />
+                  <span class="brand-fallback">threadstr</span></span
+                >
+                <button
+                  type="button"
+                  class="new-project-button"
+                  id="cb-rail-create"
+                  aria-label="New project"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="dashboard-tree-toggle"
+                  aria-controls="cb-tree-list"
+                  aria-expanded="false"
+                  id="cb-toggle-tree"
+                >
+                  Projects
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="#cb-board-open-icon" />
+                  </svg>
+                </button>
+              </header>
+              <div class="project-list" id="cb-tree-list">
+                <ul
+                  class="project-items"
+                  aria-label="Sample conversations"
+                  id="cb-workspace-tree"
+                >
+                  <li
+                    class="project-row"
+                    data-project-row="website"
+                    data-accent="ocean"
+                  >
+                    <button
+                      class="project-item"
+                      type="button"
+                      aria-expanded="true"
+                    >
+                      <span class="project-item-copy"
+                        ><strong>Website redesign</strong></span
+                      >
+                    </button>
+                  </li>
+                  <li
+                    class="project-row project-row--subthread"
+                    data-accent="ocean"
+                    data-shortcuts-open="false"
+                    data-project-row="navigation"
+                    data-parent="website"
+                  >
+                    <button class="project-item" type="button">
+                      <span class="project-item-copy"
+                        ><strong>Navigation ideas</strong></span
+                      >
+                    </button>
+                    <div
+                      class="project-shortcuts"
+                      role="group"
+                      aria-label="Navigation ideas shortcuts"
+                      id="cb-shortcuts"
+                      hidden
+                    >
+                      <button
+                        class="project-shortcut"
+                        type="button"
+                        data-project-action="alert"
+                        aria-label="Alert Navigation ideas"
+                        title="Alert"
+                        aria-pressed="true"
+                      >
+                        <span
+                          class="attention-dot attention-dot--today"
+                          aria-hidden="true"
+                        ></span>
+                      </button>
+                      <button
+                        class="project-shortcut"
+                        type="button"
+                        data-project-action="pin"
+                        aria-label="Pin Navigation ideas"
+                        title="Pin"
+                        aria-pressed="false"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            d="m14 4 6 6-3 1-4 4 1 4-1 1-9-9 1-1 4 1 4-4Z M9 15l-5 5"
+                          />
+                        </svg>
+                      </button>
+                      <button
+                        class="project-shortcut"
+                        type="button"
+                        data-project-action="archive"
+                        aria-label="Archive Navigation ideas"
+                        title="Archive"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path d="M4 10v11h16V10M3 6h18v4H3zM9 14h6" />
+                        </svg>
+                      </button>
+                      <button
+                        class="project-shortcut"
+                        type="button"
+                        data-project-action="delete"
+                        aria-label="Delete Navigation ideas"
+                        title="Delete"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <path
+                            d="M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v5 M14 11v5"
+                          />
+                        </svg>
+                      </button>
+                    </div>
+                    <button
+                      class="project-shortcuts-disclosure"
+                      type="button"
+                      aria-label="Shortcuts for Navigation ideas"
+                      aria-expanded="false"
+                      aria-controls="cb-shortcuts"
+                    >
+                      <span
+                        class="attention-dot attention-dot--today"
+                        aria-hidden="true"
+                      ></span>
+                    </button>
+                  </li>
+                  <li
+                    class="project-row project-row--subthread"
+                    data-project-row="pricing"
+                    data-parent="website"
+                    data-accent="ocean"
+                  >
+                    <button class="project-item" type="button">
+                      <span class="project-item-copy"
+                        ><strong>Pricing experiment</strong></span
+                      >
+                    </button>
+                  </li>
+                  <li
+                    class="project-row"
+                    data-project-row="riverside"
+                    data-accent="amber"
+                  >
+                    <button class="project-item" type="button">
+                      <span class="project-item-copy"
+                        ><strong>Riverside Move</strong></span
+                      >
+                    </button>
+                  </li>
+                </ul>
+              </div>
+              <p class="rail-section-label" id="cb-settings-rail" hidden>
+                Appearance
+              </p>
+              <footer class="local-footnote">
+                <nav
+                  class="workspace-switch"
+                  aria-label="Workspace switch specimen"
+                >
+                  <div
+                    class="workspace-switch-track"
+                    style="--destination-index: 0"
+                  >
+                    <span
+                      class="workspace-switch-thumb"
+                      aria-hidden="true"
+                    ></span>
+                    <button
+                      class="workspace-destination"
+                      type="button"
+                      aria-label="Dashboard"
+                      title="Dashboard"
+                      aria-current="page"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect
+                          x="2.6"
+                          y="3.5"
+                          width="18.8"
+                          height="17"
+                          rx="5.2"
+                        />
+                        <path d="M7.4 8.4v5.3m4.6-5.3v7.4m4.6-7.4v3.3" />
+                      </svg>
+                    </button>
+                    <button
+                      class="workspace-destination"
+                      type="button"
+                      aria-label="Chats"
+                      title="Chats"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M17.7 10.1c0 3.7-3.2 6.6-7.3 6.6-1.1 0-2.2-.2-3.1-.6l-2.7.8c-.4.1-.7-.3-.6-.7l.8-2.1a6.1 6.1 0 0 1-1.6-4c0-3.7 3.2-6.7 7.2-6.7s7.3 3 7.3 6.7Z"
+                        />
+                        <path
+                          d="M19.2 9.6c1.2 1.1 1.9 2.5 1.9 4.1 0 1.4-.5 2.7-1.4 3.7l.6 1.9c.1.4-.2.7-.6.6l-2.3-.7a7.8 7.8 0 0 1-7.1-.8"
+                        />
+                      </svg>
+                    </button>
+                    <button
+                      class="workspace-destination"
+                      type="button"
+                      aria-label="Settings"
+                      title="Settings"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="m9.7 3-.6 2.1-2 .9L5 5.5 3 9l1.6 1.6v2.8L3 15l2 3.5 2.1-.5 2 .9.6 2.1h4.6l.6-2.1 2-.9 2.1.5 2-3.5-1.6-1.6v-2.8L21 9l-2-3.5-2.1.5-2-.9-.6-2.1z"
+                        />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
+                  </div>
+                </nav>
+              </footer>
+            </aside>
+            <div class="workspace-context">
+              <div class="workspace-base" inert>
+                <section
+                  id="cb-dashboard-chat"
+                  class="cb-workspace-pane"
+                  aria-labelledby="cb-chat-heading"
+                >
+                  <h3 id="cb-chat-heading"></h3>
+                  <div
+                    class="cb-source-history"
+                    aria-label="Saved messages"
+                  ></div>
+                </section>
+                <section
+                  id="cb-dashboard-settings"
+                  class="cb-workspace-pane"
+                  aria-labelledby="cb-appearance-heading"
+                  hidden
+                >
+                  <h3 id="cb-appearance-heading">Appearance</h3>
+                  <fieldset class="cb-theme-control">
+                    <legend class="visually-hidden">Workspace theme</legend>
+                    <label
+                      ><input
+                        type="radio"
+                        name="workspace-theme"
+                        value="light"
+                      />Light</label
+                    >
+                    <label
+                      ><input
+                        type="radio"
+                        name="workspace-theme"
+                        value="neutral"
+                      />Neutral</label
+                    >
+                    <label
+                      ><input
+                        type="radio"
+                        name="workspace-theme"
+                        value="dark"
+                        checked
+                      />Dark</label
+                    >
+                  </fieldset>
+                </section>
+              </div>
+              <div class="dashboard-layer">
+                <section
+                  class="task-dashboard cb-dashboard-specimen"
+                  aria-labelledby="cb-board-title"
+                >
+                  <header class="board-header">
+                    <h3 id="cb-board-title">Dashboard</h3>
+                    <span class="scope-line" role="status"
+                      ><svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 5v9a4 4 0 0 0 4 4h9m-4-4 4 4-4 4" /></svg
+                      ><strong></strong><span aria-hidden="true">/</span
+                      ><span></span
+                    ></span>
+                    <div class="board-toolbar">
+                      <div
+                        class="task-status-zone board-sort"
+                        data-placement="filter"
+                        data-open="false"
+                      >
+                        <button
+                          type="button"
+                          class="history-filter-button task-status-summary board-tool"
+                          aria-label="Sort"
+                          aria-expanded="false"
+                          aria-controls="cb-board-sorts"
+                          title="Chat order"
+                        >
+                          <span class="history-filter-icon"
+                            ><svg
+                              class="board-tool-icon"
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                            >
+                              <use href="#cb-board-sort-icon" /></svg></span
+                          >Sort
+                        </button>
+                        <span
+                          class="message-label task-status-options board-sort-options"
+                          id="cb-board-sorts"
+                          role="toolbar"
+                          aria-label="Sort tasks"
+                          hidden
+                        ></span>
+                      </div>
+                      <div class="board-view">
+                        <button
+                          type="button"
+                          class="history-filter-button board-tool"
+                          aria-label="View"
+                          aria-expanded="false"
+                          aria-controls="cb-board-view"
+                        >
+                          <span class="history-filter-icon"
+                            ><svg
+                              class="board-tool-icon"
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                            >
+                              <use href="#cb-board-view-icon" /></svg></span
+                          >View
+                        </button>
+                        <fieldset
+                          class="board-view-options"
+                          id="cb-board-view"
+                          hidden
+                        >
+                          <legend class="visually-hidden">
+                            Board appearance
+                          </legend>
+                          <label class="project-label-option"
+                            ><input type="checkbox" name="compact" />Compact
+                            view</label
+                          >
+                          <label class="project-label-option"
+                            ><input type="checkbox" name="grouped" />Split rows
+                            by project</label
+                          >
+                          <label
+                            class="project-label-option board-subthreads-option"
+                            hidden
+                            ><input type="checkbox" name="subthreads" />Split by
+                            subthread</label
+                          >
+                        </fieldset>
+                      </div>
+                      <button
+                        class="history-filter-button board-tool board-clear-scope"
+                        type="button"
+                        hidden
+                      >
+                        <span class="history-filter-icon"
+                          ><svg
+                            class="board-tool-icon"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                          >
+                            <path d="m6 6 12 12M18 6 6 18" /></svg></span
+                        >Clear selection
+                      </button>
+                    </div>
+                  </header>
+                  <div class="board-lanes"></div>
+                </section>
+              </div>
+            </div>
+          </div>
+          <p class="field-help" id="cb-shortcuts-status" role="status"></p>
+          <template id="cb-board-messages">
+            <p
+              data-id="contact"
+              data-chat="website"
+              data-status="todo"
+              data-created="2026-12-07"
+            >
+              Proof the <strong>contact page</strong> on desktop.
+            </p>
+            <p
+              data-id="help"
+              data-created="2026-12-09"
+              data-chat="navigation"
+              data-status="todo"
+              data-attention
+            >
+              Check the <code>Help</code> link in the new navigation.
+            </p>
+            <p
+              data-id="pricing"
+              data-chat="pricing"
+              data-status="done"
+              data-created="2026-12-08"
+            >
+              Publish the updated pricing table.
+            </p>
+            <p
+              data-id="deposit"
+              data-chat="riverside"
+              data-status="todo"
+              data-created="2026-12-10"
+            >
+              Pay the deposit for the <em>moving van</em>.
+            </p>
+            <p
+              data-id="lift"
+              data-chat="riverside"
+              data-status="in_progress"
+              data-created="2026-12-11"
+            >
+              Confirm the lift booking for Monday.
+            </p>
+          </template>
+          <p class="cb-note">
+            <a href="#task-status"
+              >Try the task selector and conversation filters</a
+            >
           </p>
         </section>
         <section id="states" class="cb-section">
@@ -1391,21 +2339,26 @@
             <article>
               <h3>Floating label popup</h3>
               <div class="message-label-popover cb-popover" data-accent="ocean">
-                <fieldset>
-                  <legend>Message labels</legend>
+                <fieldset aria-label="Message labels">
                   <label class="message-label-choice"
-                    ><input type="checkbox" checked /><span>Todo</span></label
-                  ><label class="message-label-choice"
+                    ><input type="checkbox" checked /><span>Pin</span></label
+                  >
+                  <label class="message-label-choice"
+                    ><input type="checkbox" /><span>Attention</span></label
+                  >
+                  <label class="message-label-choice"
                     ><input type="checkbox" /><span>Decision</span></label
-                  ><label class="message-label-choice"
+                  >
+                  <label class="message-label-choice"
                     ><input type="checkbox" /><span>Question</span></label
                   >
                 </fieldset>
               </div>
               <p class="cb-note">
-                218px wide · 9px radius · no border. A restrained shadow is
-                reserved for this floating layer. Forced colors restores a
-                system-colored boundary.
+                Ordinary labels follow their configured order. When Task status
+                is enabled, its selector occupies the first row.
+                <a href="#task-status">Try the task picker in a conversation</a
+                >.
               </p>
             </article>
             <article>
@@ -1439,59 +2392,27 @@
           </p>
         </section>
 
-        <section class="cb-section">
-          <h2>Filters combine without changing the rail.</h2>
+        <section id="task-status" class="cb-section">
+          <h2>Task status</h2>
           <p>
-            Keep the fixed desktop width; the helper follows the final label.
-            Links and Pin are both pressed here.
+            Hover over a message’s task mark to change it, or open its label
+            picker. Select Tasks to see every tracked message. Hold ⌘ on macOS
+            or Ctrl on Windows and Linux to combine statuses and ordinary
+            filters. When enlarged text leaves little room in the label picker,
+            each status icon moves above its name so all the choices stay
+            visible.
           </p>
-          <nav
-            class="history-filter cb-filter-sample"
-            aria-label="Sample history filters"
-            aria-describedby="cb-filter-help"
-          >
-            <div class="history-filter-inner">
-              <button
-                type="button"
-                class="history-filter-button"
-                aria-pressed="false"
-              >
-                <span class="history-filter-icon" aria-hidden="true">☷</span
-                ><span class="history-filter-label">All</span
-                ><span class="history-filter-count">12</span>
-              </button>
-              <button
-                type="button"
-                class="history-filter-button history-filter-button--active"
-                aria-pressed="true"
-              >
-                <span class="history-filter-icon" aria-hidden="true">↗</span
-                ><span class="history-filter-label">Links</span
-                ><span class="history-filter-count">6</span>
-              </button>
-              <button
-                type="button"
-                class="history-filter-button history-filter-button--active"
-                aria-pressed="true"
-              >
-                <span class="history-filter-icon" aria-hidden="true">⌖</span
-                ><span class="history-filter-label">Pin</span
-                ><span class="history-filter-count">4</span>
-              </button>
-              <button
-                type="button"
-                class="history-filter-button"
-                aria-pressed="false"
-              >
-                <span class="history-filter-icon" aria-hidden="true">✓</span
-                ><span class="history-filter-label">Review</span
-                ><span class="history-filter-count">2</span>
-              </button>
-            </div>
-            <p class="history-filter-help" id="cb-filter-help">
-              <kbd>⌘/Ctrl</kbd> + multiple
-            </p>
-          </nav>
+          <iframe
+            class="cb-task-example"
+            title="Task status in a conversation"
+            src="../task-status/index.html"
+            loading="lazy"
+          ></iframe>
+          <p class="cb-note">
+            <a href="../task-status/index.html"
+              >Open the full desktop prototype</a
+            >
+          </p>
         </section>
 
         <section id="responsive" class="cb-section">
@@ -1503,7 +2424,8 @@
               <h3>Room for the workspace</h3>
               <p>
                 Persistent sidebar. 840px settings content. Triple left inset.
-                Top Back/Save actions. Vertical history filters.
+                Back and Save stay pinned as Edit fields scroll. Vertical
+                history filters.
               </p>
             </article>
             <article>
@@ -1517,8 +2439,8 @@
             </article>
           </div>
           <div class="cb-check-strip">
-            <span>1440 × 900</span><span>1024 × 768</span><span>390 × 844</span
-            ><span>320px reflow</span><span>200% zoom</span>
+            <span>1440 × 900</span><span>1024 × 768</span
+            ><span>200% desktop zoom</span>
           </div>
           <p class="cb-note">
             At ≤960px, message actions remain visible. Use 600px chat container

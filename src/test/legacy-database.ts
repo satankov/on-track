@@ -1,8 +1,110 @@
 import { readFileSync } from "node:fs";
 import type Database from "better-sqlite3";
 
+export function rewindToSchema19(database: Database.Database): void {
+  if (
+    database
+      .prepare("SELECT schema_version FROM app_metadata")
+      .pluck()
+      .get() !== 20
+  )
+    return;
+  database.transaction(() => {
+    database.exec(`
+      ALTER TABLE workspace_preferences DROP COLUMN restrict_attachment_types;
+      DELETE FROM __drizzle_migrations WHERE created_at > 1797246358500;
+      UPDATE app_metadata SET schema_version=19;
+    `);
+  })();
+}
+
+export function rewindToSchema18(database: Database.Database): void {
+  rewindToSchema19(database);
+  const version = database
+    .prepare("SELECT schema_version FROM app_metadata")
+    .pluck()
+    .get();
+  if (version !== 19) return;
+  database.transaction(() => {
+    database.exec(`
+      ALTER TABLE chats DROP COLUMN accent_neutral;
+      DELETE FROM __drizzle_migrations WHERE created_at > 1797029286538;
+      UPDATE app_metadata SET schema_version=18;
+    `);
+  })();
+}
+
+export function rewindToSchema17(database: Database.Database): void {
+  rewindToSchema18(database);
+  const version = database
+    .prepare("SELECT schema_version FROM app_metadata")
+    .pluck()
+    .get();
+  if (version !== 18) return;
+  database.transaction(() => {
+    database.exec(`
+      ALTER TABLE workspace_preferences DROP COLUMN dashboard_subthreads;
+      DELETE FROM __drizzle_migrations WHERE created_at > 1797026442905;
+      UPDATE app_metadata SET schema_version=17;
+    `);
+  })();
+}
+
+/** Remove board preferences when reconstructing the released task-status database. */
+export function rewindToSchema16(database: Database.Database): void {
+  rewindToSchema17(database);
+  const version = database
+    .prepare("SELECT schema_version FROM app_metadata")
+    .pluck()
+    .get();
+  if (version !== 17) return;
+  database.transaction(() => {
+    database.exec(`
+      ALTER TABLE workspace_preferences DROP COLUMN dashboard_sort;
+      ALTER TABLE workspace_preferences DROP COLUMN dashboard_reversed;
+      ALTER TABLE workspace_preferences DROP COLUMN dashboard_compact;
+      ALTER TABLE workspace_preferences DROP COLUMN dashboard_grouped;
+      DELETE FROM __drizzle_migrations WHERE created_at > 1796986625698;
+      UPDATE app_metadata SET schema_version=16;
+    `);
+  })();
+}
+
+/** Restore the shipped assignment table and its legacy marker for tracked messages. */
+export function rewindToSchema15(database: Database.Database): void {
+  rewindToSchema16(database);
+  const version = database
+    .prepare("SELECT schema_version FROM app_metadata")
+    .pluck()
+    .get();
+  if (version !== 16) return;
+  const createAssignments = readFileSync(
+    "drizzle/0009_custom_project_labels.sql",
+    "utf8",
+  )
+    .split("--> statement-breakpoint")
+    .find((statement) =>
+      statement.trim().startsWith("CREATE TABLE `__new_note_labels`"),
+    );
+  if (!createAssignments) throw new Error("Missing schema-9 assignment table.");
+  database.transaction(() => {
+    database.exec(createAssignments);
+    database.exec(`
+      INSERT INTO __new_note_labels(note_id,chat_id,label)
+        SELECT note_id,chat_id,label FROM note_labels
+        UNION ALL SELECT id,chat_id,'todo' FROM notes WHERE task_status IS NOT NULL;
+      DROP TABLE note_labels;
+      ALTER TABLE __new_note_labels RENAME TO note_labels;
+      ALTER TABLE notes DROP COLUMN task_status;
+      DELETE FROM __drizzle_migrations WHERE created_at > 1794910558350;
+      UPDATE app_metadata SET schema_version=15;
+    `);
+  })();
+}
+
 /** Restore the original attachment table when constructing a pre-draft fixture. */
 export function rewindToSchema14(database: Database.Database): void {
+  rewindToSchema15(database);
   const version = database
     .prepare("SELECT schema_version FROM app_metadata")
     .pluck()

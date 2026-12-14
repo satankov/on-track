@@ -69,6 +69,33 @@ describe("Markdown assistance transformations", () => {
     });
   });
 
+  it("inserts paired backticks and protects embedded delimiters", () => {
+    expect(applyMarkdownAction("ab", "code", 1, 1)).toEqual({
+      ok: true,
+      value: "a``b",
+      selectionStart: 2,
+      selectionEnd: 2,
+    });
+    expect(applyMarkdownAction("`x`", "code", 0, 3)).toMatchObject({
+      value: "`` `x` ``",
+      selectionStart: 3,
+      selectionEnd: 6,
+    });
+    expect(applyMarkdownAction("a```b", "code-block", 1, 4)).toMatchObject({
+      value: "a\n````\n```\n````\nb",
+      selectionStart: 7,
+      selectionEnd: 10,
+    });
+    expect(applyMarkdownAction("", "code-block", 0, 0)).toMatchObject({
+      value: "```\n\n```",
+      selectionStart: 4,
+      selectionEnd: 4,
+    });
+    expect(applyMarkdownAction("a".repeat(9999), "code", 2, 2)).toMatchObject({
+      ok: false,
+    });
+  });
+
   it("uses inline code for one line and a fence for multiple lines", () => {
     expect(applyMarkdownAction("alpha", "code", 0, 5)).toEqual({
       ok: true,

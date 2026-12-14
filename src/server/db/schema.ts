@@ -10,6 +10,7 @@ import {
   text,
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
+import { TASK_STATUSES } from "../../domain/task-status.js";
 
 const accentCheck =
   "accent IN ('coral', 'amber', 'moss', 'ocean', 'iris', 'slate')";
@@ -39,6 +40,7 @@ export const chats = sqliteTable(
       .default(0),
     accent: text("accent").notNull(),
     accentStyle: text("accent_style").notNull().default("plain"),
+    accentNeutral: text("accent_neutral").notNull().default("none"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
     pinnedAt: integer("pinned_at"),
@@ -64,6 +66,10 @@ export const chats = sqliteTable(
     check(
       "chats_accent_style_allowed",
       sql`${table.accentStyle} IN ('plain', 'gradient')`,
+    ),
+    check(
+      "chats_accent_neutral_allowed",
+      sql`${table.accentNeutral} = 'none' OR (${table.accent} = 'slate' AND ${table.accentStyle} = 'plain' AND ${table.accentNeutral} IN ('graphite', 'mist', 'linen'))`,
     ),
     check(
       "chats_pinned_at_nonnegative",
@@ -96,8 +102,13 @@ export const notes = sqliteTable(
     body: text("body").notNull(),
     sender: text("sender"),
     createdAt: integer("created_at").notNull(),
+    taskStatus: text("task_status", { enum: TASK_STATUSES }),
   },
   (table) => [
+    check(
+      "notes_task_status_allowed",
+      sql`${table.taskStatus} IS NULL OR ${table.taskStatus} IN ('todo','in_progress','done')`,
+    ),
     check("notes_body_length", sql`length(${table.body}) <= 10000`),
     check(
       "notes_sender_length",
@@ -252,6 +263,7 @@ export const noteLabels = sqliteTable(
   },
   (table) => [
     primaryKey({ columns: [table.noteId, table.label] }),
+    check("note_labels_descriptive_only", sql`${table.label} <> 'todo'`),
     foreignKey({
       columns: [table.noteId, table.chatId],
       foreignColumns: [notes.id, notes.chatId],
@@ -295,6 +307,14 @@ export const workspacePreferences = sqliteTable(
     alwaysShowMessageTime: integer("always_show_message_time")
       .notNull()
       .default(1),
+    restrictAttachmentTypes: integer("restrict_attachment_types")
+      .notNull()
+      .default(1),
+    dashboardSort: text("dashboard_sort").notNull().default("default"),
+    dashboardReversed: integer("dashboard_reversed").notNull().default(0),
+    dashboardCompact: integer("dashboard_compact").notNull().default(0),
+    dashboardGrouped: integer("dashboard_grouped").notNull().default(0),
+    dashboardSubthreads: integer("dashboard_subthreads").notNull().default(0),
     showExamples: integer("show_examples").notNull().default(1),
     collapsedPinned: integer("collapsed_pinned").notNull().default(0),
     collapsedProjects: integer("collapsed_projects").notNull().default(0),
@@ -303,6 +323,30 @@ export const workspacePreferences = sqliteTable(
     initialized: integer("initialized").notNull().default(0),
   },
   (table) => [
+    check(
+      "workspace_preferences_restrict_attachment_types",
+      sql`${table.restrictAttachmentTypes} IN (0,1)`,
+    ),
+    check(
+      "workspace_preferences_dashboard_sort",
+      sql`${table.dashboardSort} IN ('default','attention','date')`,
+    ),
+    check(
+      "workspace_preferences_dashboard_reversed",
+      sql`${table.dashboardReversed} IN (0,1)`,
+    ),
+    check(
+      "workspace_preferences_dashboard_compact",
+      sql`${table.dashboardCompact} IN (0,1)`,
+    ),
+    check(
+      "workspace_preferences_dashboard_grouped",
+      sql`${table.dashboardGrouped} IN (0,1)`,
+    ),
+    check(
+      "workspace_preferences_dashboard_subthreads",
+      sql`${table.dashboardSubthreads} IN (0,1)`,
+    ),
     check(
       "workspace_preferences_message_time_boolean",
       sql`${table.alwaysShowMessageTime} IN (0,1)`,

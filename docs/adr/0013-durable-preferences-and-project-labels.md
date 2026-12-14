@@ -4,6 +4,9 @@
 
 Accepted, 2026-10-29; approved in plan 0031, Slices 1–3.
 
+[ADR-0015](0015-message-task-status.md) supersedes built-in Todo assignment
+storage in schema 16. The project-owned definition continues to control availability.
+
 ## Context
 
 Browser storage resets theme and other preferences when a profile or cache is
@@ -60,9 +63,35 @@ without disabling custom labels. Schema 9 kept filter/search selections, drafts 
 Schema 15 persists outgoing message drafts and attachments per conversation.
 See [message drafts](../plans/0039-message-drafts-checklists-and-reading.md).
 
+Schema 17 adds the dashboard sort, direction, compact cards and project
+grouping to the same singleton. Partial writes from different dashboard
+controls preserve each other's fields. Full replacement adopts the source
+workspace's saved dashboard preferences. A full backup from schemas 8–16 with
+initialized preferences adopts chat order, standard cards and ungrouped columns.
+Selected exports omit workspace preferences, and merges retain the destination settings.
+
+Schema 18 adds a boolean for showing subthread rows inside project groups.
+Schema-17 workspaces keep their existing sort and view, with subthread rows
+initially off. Turning off project groups retains the nested preference.
+
+Current clients request `?dashboard=2` on preference reads, writes and the
+prepaint bootstrap script. The `?dashboard=1` form returns the original four
+dashboard fields, and unqualified endpoints return the schema-16 workspace
+fields. Open tabs from either version can continue changing their own settings
+after an application upgrade.
+
 ## Verification
 
 Domain validation, SQLite migration and ownership tests, preference API/restart
 tests, full/selected backup and merge tests, queued-write/focus race tests, and
 desktop Chromium/mobile WebKit journeys cover these contracts. Plan 0031 records
 the final verification evidence.
+
+## Local attachment protection in schema 20
+
+The checked `restrict_attachment_types` column defaults to 1. The dedicated
+native-action guard owns writes. Ordinary preference updates preserve it and
+browser initialization cannot opt out. Full exports and database replacement
+always set it to 1. Selected exports omit the preference row. Merge keeps the
+local setting. This prevents imported preferences from relaxing the handling
+of files in the same backup. See [ADR-0006](0006-managed-mutable-attachments-and-native-file-actions.md).

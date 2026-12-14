@@ -6,7 +6,8 @@
 
 - [ ] Tests were written first for changed behavior, or this is documentation/
       configuration only.
-- [ ] `npm run verify` passes locally.
+- [ ] [Desktop checks](https://github.com/satankov/on-track/blob/main/CONTRIBUTING.md#desktop-verification) passed locally or exceptions are listed below.
+- [ ] Required CI and security checks passed on this revision.
 - [ ] The full diff was reviewed for correctness, regression, data loss, security,
       and missing tests.
 

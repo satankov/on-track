@@ -3,6 +3,9 @@
 The installer downloads the [latest release](https://github.com/satankov/on-track/releases/latest)
 and provides the `thr` command and its `ontrack` compatibility alias.
 
+Already using threadstr? [Back up before upgrading to v0.3.0](README.md#upgrading-to-v030).
+For manual installations, use the latest security patch on your supported Node.js line.
+
 ## Quick setup — one command
 
 > **Experimental managed installation:** platform validation is ongoing.

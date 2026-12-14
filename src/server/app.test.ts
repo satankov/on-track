@@ -87,6 +87,133 @@ describe("local project-chat API", () => {
     rmSync(directory, { recursive: true, force: true });
   });
 
+  it("writes one scoped task status, acknowledges retries and rejects stale or invalid writes", async () => {
+    const chat = (
+      await app.inject({
+        method: "POST",
+        url: "/api/chats",
+        payload: { title: "Work", accent: "ocean" },
+      })
+    ).json();
+    const original = noteForm({ sender: "Maya", createdAt: 42 });
+    original.append("files", new File(["map"], "map.txt"));
+    const note = (
+      await app.inject({
+        method: "POST",
+        url: `/api/chats/${chat.id}/notes`,
+        payload: original,
+      })
+    ).json();
+    const route = `/api/chats/${chat.id}/notes/${note.id}`;
+    const set = (expected: string | null, status: string | null) =>
+      app.inject({
+        method: "PUT",
+        url: route + "/task-status",
+        payload: { expected, status },
+      });
+    const read = async () =>
+      (await app.inject({ url: "/api/chats/" + chat.id })).json().notes[0];
+    expect((await set(null, "in_progress")).json()).toEqual({
+      taskStatus: "in_progress",
+    });
+    expect(note.taskStatus).toBeNull();
+    await app.inject({ method: "PUT", url: route + "/labels/pin" });
+    expect(await read()).toMatchObject({
+      taskStatus: "in_progress",
+      labels: ["pin", "todo"],
+      sender: "Maya",
+      createdAt: 42,
+      attachments: [{ id: note.attachments[0].id }],
+    });
+    expect((await set(null, "in_progress")).statusCode).toBe(200);
+    const conflict = await set(null, "done");
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toMatchObject({
+      code: "task_status_conflict",
+      taskStatus: "in_progress",
+    });
+    for (const payload of [
+      { expected: null, status: "open" },
+      { status: "done" },
+      { expected: "in_progress" },
+      { expected: "in_progress", status: "done", chatId: chat.id },
+    ]) {
+      expect(
+        (
+          await app.inject({
+            method: "PUT",
+            url: route + "/task-status",
+            payload,
+          })
+        ).statusCode,
+      ).toBe(400);
+    }
+    const other = (
+      await app.inject({
+        method: "POST",
+        url: "/api/chats",
+        payload: { title: "Other project", accent: "iris" },
+      })
+    ).json();
+    expect(
+      (
+        await app.inject({
+          method: "PUT",
+          url: `/api/chats/${other.id}/notes/${note.id}/task-status`,
+          payload: { expected: "in_progress", status: "done" },
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect((await read()).taskStatus).toBe("in_progress");
+    expect((await set("in_progress", "done")).json()).toEqual({
+      taskStatus: "done",
+    });
+    expect((await set("done", null)).json()).toEqual({ taskStatus: null });
+    expect((await read()).labels).toEqual(["pin"]);
+  });
+
+  it("allows finishing disabled tasks and prevents a legacy Todo toggle from erasing a progressed task", async () => {
+    const chat = (
+      await app.inject({
+        method: "POST",
+        url: "/api/chats",
+        payload: { title: "Work", accent: "ocean" },
+      })
+    ).json();
+    const note = (
+      await app.inject({
+        method: "POST",
+        url: `/api/chats/${chat.id}/notes`,
+        payload: noteForm({ body: "Prepare" }),
+      })
+    ).json();
+    const route = `/api/chats/${chat.id}/notes/${note.id}`;
+    const old = (method: "PUT" | "DELETE") =>
+      app.inject({ method, url: route + "/labels/todo" });
+    const set = (expected: string | null, status: string | null) =>
+      app.inject({
+        method: "PUT",
+        url: route + "/task-status",
+        payload: { expected, status },
+      });
+    expect((await old("PUT")).json()).toEqual(["todo"]);
+    expect((await set("todo", "in_progress")).statusCode).toBe(200);
+    await app.inject({
+      method: "PATCH",
+      url: "/api/chats/" + chat.id,
+      payload: { enabledLabels: [] },
+    });
+    expect((await old("PUT")).json()).toEqual(["todo"]);
+    expect((await old("DELETE")).statusCode).toBe(409);
+    expect((await set("in_progress", "done")).statusCode).toBe(200);
+    expect((await old("DELETE")).statusCode).toBe(409);
+    expect((await set("done", "todo")).statusCode).toBe(200);
+    expect((await old("DELETE")).json()).toEqual([]);
+    expect((await old("DELETE")).json()).toEqual([]);
+    expect((await set(null, "done")).statusCode).toBe(400);
+    expect((await old("PUT")).statusCode).toBe(400);
+  });
+
   it("rejects a stale conditional note body and retains metadata and files", async () => {
     const chat = (
       await app.inject({
@@ -139,6 +266,81 @@ describe("local project-chat API", () => {
     ).toBe(200);
   });
 
+  it.each(["file", "time", "sender"])(
+    "preserves a concurrent %s change when saving an older edit",
+    async (field) => {
+      await app.inject({
+        method: "POST",
+        url: "/api/chats",
+        payload: { title: "Edits", accent: "ocean" },
+      });
+      const original = { body: "Original", createdAt: 42, sender: "Jo" };
+      const url = "/api/chats/id-1/notes";
+      const note = (
+        await app.inject({ method: "POST", url, payload: noteForm(original) })
+      ).json();
+      const patch = (form: FormData) =>
+        app.inject({
+          method: "PATCH",
+          url: url + "/" + note.id,
+          payload: form,
+        });
+      const other = noteForm({
+        ...original,
+        createdAt: field === "time" ? 43 : 42,
+        sender: field === "sender" ? "Mo" : "Jo",
+      });
+      if (field === "file")
+        other.append("files", new File(["keep"], "new.txt"));
+      const saved = await patch(other);
+      expect(saved.statusCode).toBe(200);
+      const current = saved.json();
+      const edit = (expectedMetadata: unknown) => {
+        const form = noteForm({
+          createdAt: 42,
+          sender: "Jo",
+          replaceAttachments: true,
+        });
+        form.set(
+          "bodyChange",
+          JSON.stringify({
+            body: "Edited",
+            expectedBody: "Original",
+            expectedMetadata,
+          }),
+        );
+        return patch(form);
+      };
+      const snapshot = { createdAt: 42, sender: "Jo", attachmentIds: [] };
+      expect((await edit(snapshot)).statusCode).toBe(409);
+      const refreshed = (await app.inject({ url: "/api/chats/id-1" })).json()
+        .notes[0];
+      expect(refreshed).toMatchObject({
+        body: "Original",
+        createdAt: current.createdAt,
+        sender: current.sender,
+        attachments: current.attachments,
+      });
+      if (field === "file")
+        expect(refreshed.attachments[0].status).toBe("available");
+      expect(
+        (await edit({ ...snapshot, attachmentIds: Array(11).fill("id") }))
+          .statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await edit({
+            createdAt: current.createdAt,
+            sender: current.sender,
+            attachmentIds: current.attachments.map(
+              (file: { id: string }) => file.id,
+            ),
+          })
+        ).statusCode,
+      ).toBe(200);
+    },
+  );
+
   it("copies, moves and deletes whole message selections across conversations", async () => {
     const create = async (title: string) =>
       (
@@ -160,6 +362,13 @@ describe("local project-chat API", () => {
       ).json().id as string;
     const first = await add("First");
     const second = await add("Second");
+    const changeStatus = (expected: string | null, status: string) =>
+      app.inject({
+        method: "PUT",
+        url: `/api/chats/${source}/notes/${first}/task-status`,
+        payload: { expected, status },
+      });
+    expect((await changeStatus(null, "in_progress")).statusCode).toBe(200);
     await app.inject({
       method: "PUT",
       url: `/api/chats/${source}/notes/${first}/labels/pin`,
@@ -181,15 +390,31 @@ describe("local project-chat API", () => {
     ).toBe(204);
     const copies = await notes(target);
     expect(copies).toMatchObject([
-      { body: "First", createdAt: 420, sender: "Maya", labels: ["pin"] },
-      { body: "Second", createdAt: 420, sender: "Maya", labels: [] },
+      {
+        body: "First",
+        createdAt: 420,
+        sender: "Maya",
+        labels: ["pin", "todo"],
+        taskStatus: "in_progress",
+      },
+      {
+        body: "Second",
+        createdAt: 420,
+        sender: "Maya",
+        labels: [],
+        taskStatus: null,
+      },
     ]);
     expect(copies.map((n) => n.id)).not.toContain(first);
     expect(await notes(source)).toHaveLength(2);
+    expect((await changeStatus("in_progress", "done")).statusCode).toBe(200);
     expect(
       (await batch(source, { action: "move", ...transfer })).statusCode,
     ).toBe(204);
     expect(await notes(source)).toHaveLength(0);
+    expect((await notes(target)).find((n) => n.id === first)).toMatchObject({
+      taskStatus: "done",
+    });
     expect((await notes(target)).map((n) => n.id)).toEqual(
       expect.arrayContaining([first, second]),
     );
@@ -508,6 +733,121 @@ describe("local project-chat API", () => {
       (await app.inject({ method: "PUT", url: "/api/chats/missing/alert" }))
         .statusCode,
     ).toBe(404);
+  });
+
+  it("keeps the strict schema-16 preference responses usable alongside a dashboard client", async () => {
+    const legacy = {
+      theme: "light",
+      initialized: false,
+      showExamples: true,
+      alwaysShowMessageTime: true,
+      collapsedSections: {
+        Pinned: false,
+        Projects: false,
+        Archive: false,
+        Examples: false,
+      },
+    };
+    const path = "/api/preferences";
+    expect((await app.inject(path)).json()).toEqual(legacy);
+    const initialized = await app.inject({
+      method: "POST",
+      url: path + "/initialize",
+      payload: { theme: "dark" },
+    });
+    const dark = { ...legacy, theme: "dark", initialized: true };
+    expect(initialized.json()).toEqual(dark);
+    const dashboard = {
+      sort: "date",
+      reversed: true,
+      compact: true,
+      grouped: false,
+    };
+    const saved = await app.inject({
+      method: "PATCH",
+      url: path + "?dashboard=1",
+      payload: { dashboard },
+    });
+    expect(saved.json()).toEqual({ ...dark, dashboard });
+    const patched = await app.inject({
+      method: "PATCH",
+      url: path,
+      payload: { alwaysShowMessageTime: false },
+    });
+    const shared = { ...dark, alwaysShowMessageTime: false };
+    expect(patched.json()).toEqual(shared);
+    expect((await app.inject(path + "?dashboard=1")).json()).toEqual({
+      ...shared,
+      dashboard,
+    });
+    const reinitialized = await app.inject({
+      method: "POST",
+      url: path + "/initialize?dashboard=1",
+      payload: {},
+    });
+    expect(reinitialized.json()).toEqual({ ...shared, dashboard });
+    expect((await app.inject(path + "/bootstrap.js")).body).not.toContain(
+      '"dashboard":',
+    );
+    expect(
+      (await app.inject(path + "/bootstrap.js?dashboard=1")).body,
+    ).toContain(JSON.stringify(dashboard));
+  });
+
+  it("preserves nested rows across schema-17 dashboard writes and exposes them to schema-18 clients", async () => {
+    const path = "/api/preferences";
+    const newVersion = path + "?dashboard=2";
+    const first = await app.inject({
+      method: "POST",
+      url: path + "/initialize?dashboard=2",
+      payload: { dashboard: { grouped: true, subthreads: true } },
+    });
+    expect(first.statusCode).toBe(200);
+    expect(first.json().dashboard).toMatchObject({
+      grouped: true,
+      subthreads: true,
+    });
+    const previous = {
+      sort: "date",
+      reversed: false,
+      compact: true,
+      grouped: false,
+    };
+    const changed = await app.inject({
+      method: "PATCH",
+      url: path + "?dashboard=1",
+      payload: { dashboard: previous },
+    });
+    expect(changed.json().dashboard).toEqual(previous);
+    expect((await app.inject(path + "?dashboard=1")).json().dashboard).toEqual(
+      previous,
+    );
+    expect(
+      (await app.inject(path + "/bootstrap.js?dashboard=1")).body,
+    ).not.toContain('"subthreads"');
+    expect((await app.inject(newVersion)).json().dashboard).toEqual({
+      ...previous,
+      subthreads: true,
+    });
+    expect(
+      (await app.inject(path + "/bootstrap.js?dashboard=2")).body,
+    ).toContain('"subthreads":true');
+    const invalid = await app.inject({
+      method: "PATCH",
+      url: newVersion,
+      payload: { dashboard: { subthreads: "false" } },
+    });
+    expect(invalid.statusCode).toBe(400);
+    const saved = await app.inject({
+      method: "PATCH",
+      url: newVersion,
+      payload: { dashboard: { grouped: true } },
+    });
+    expect(saved.json().dashboard).toEqual({
+      ...previous,
+      grouped: true,
+      subthreads: true,
+    });
   });
 
   it("persists workspace preferences and lets the database win over stale browser initialization", async () => {
@@ -1312,10 +1652,97 @@ describe("local project-chat API", () => {
       responses.slice(0, 10).map((response) => response.statusCode),
     ).toEqual(Array(10).fill(404));
     expect(responses[10].statusCode).toBe(429);
+    // Exhausting the launch quota must never prevent re-enabling protection.
+    for (const restricted of [false, true]) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/preferences/attachment-opening",
+        headers,
+        payload: { restricted },
+      });
+      expect(response.statusCode).toBe(restricted ? 200 : 429);
+    }
     expect(responses[10].json()).toEqual({
       code: "native_action_rate_limited",
       message: "Native file actions are temporarily rate-limited.",
     });
+  });
+
+  it("guards opt-out and requires a scoped, current confirmation for each additional file type", async () => {
+    const headers = {
+      host: "localhost:4173",
+      origin: "http://localhost:4173",
+      "sec-fetch-site": "same-origin",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-dest": "empty",
+      "content-type": "application/json",
+    };
+    const post = (url: string, payload: object) =>
+      app.inject({ method: "POST", url, headers, payload });
+    const setting = "/api/preferences/attachment-opening";
+    expect(
+      (await app.inject({ method: "GET", url: setting, headers })).json(),
+    ).toEqual({ restricted: true });
+    await post("/api/chats", { title: "Files", accent: "amber" });
+    const form = new FormData();
+    form.append("files", new File(["{}"], "data.json"));
+    await app.inject({
+      method: "POST",
+      url: "/api/chats/id-1/notes",
+      headers: { host: headers.host, origin: headers.origin },
+      payload: form,
+    });
+    const base = "/api/chats/id-1/notes/id-2/attachments/id-3/";
+    const actions = async () =>
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/chats/id-1",
+          headers: { host: headers.host },
+        })
+      ).json().notes[0].attachments[0].actions;
+    expect(await actions()).toMatchObject({
+      open: "restricted",
+      reveal: "available",
+    });
+    for (const url of [setting, base + "open-confirmed"]) {
+      expect(
+        (
+          await app.inject({
+            method: "POST",
+            url,
+            headers: { ...headers, "sec-fetch-site": "cross-site" },
+            payload: { restricted: false },
+          })
+        ).statusCode,
+      ).toBe(403);
+      expect(
+        (await post(url, { restricted: false, path: "untrusted" })).statusCode,
+      ).toBe(400);
+    }
+    expect((await post(setting, { restricted: false })).json()).toEqual({
+      restricted: false,
+    });
+    const { open, revision } = await actions();
+    expect(open).toBe("confirm");
+    expect(revision).toMatch(/^[a-f0-9]{64}$/);
+    expect((await post(base + "open", {})).statusCode).toBe(409);
+    expect(
+      (await post(base + "open-confirmed", { revision: "0".repeat(64) }))
+        .statusCode,
+    ).toBe(409);
+    expect(nativeFileActions.open).not.toHaveBeenCalled();
+    expect((await post(base + "open-confirmed", { revision })).statusCode).toBe(
+      204,
+    );
+    expect(nativeFileActions.open).toHaveBeenCalledOnce();
+    expect((await post(setting, { restricted: true })).json()).toEqual({
+      restricted: true,
+    });
+    expect((await post(base + "open-confirmed", { revision })).statusCode).toBe(
+      409,
+    );
+    expect(nativeFileActions.open).toHaveBeenCalledOnce();
   });
 
   it("returns a recoverable conflict without launching blocked file types", async () => {

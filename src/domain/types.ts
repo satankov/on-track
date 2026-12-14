@@ -1,3 +1,5 @@
+import type { HistoryCursor } from "./workspace-search.js";
+import type { TaskStatus } from "./task-status.js";
 import type { ProjectLabel } from "./labels.js";
 import type { Accent, ConfigurableLabel, Label } from "./validation.js";
 
@@ -44,13 +46,35 @@ export interface Note {
   sender: string | null;
   createdAt: number;
   labels: Label[];
+  /** Older clients and historical example records can omit this field. */
+  taskStatus?: TaskStatus | null;
   /** Message-owned custom labels retained when a destination has no exact definition. */
   labelSnapshots?: ProjectLabel[];
   attachments?: NoteAttachment[];
 }
 
 export interface ChatDetail extends Chat {
+  window?: {
+    earlier: boolean;
+    later: boolean;
+    first?: HistoryCursor;
+    last?: HistoryCursor;
+  };
   notes: Note[];
+}
+
+/** A saved message projected for the board. projectId is the root, including for Main. */
+export interface DashboardTask {
+  id: string;
+  chatId: string;
+  projectId: string;
+  /** A bounded excerpt of the original message. */
+  body: string;
+  createdAt: number;
+  taskStatus: TaskStatus;
+  attention: boolean;
+  firstFilename: string | null;
+  fileCount: number;
 }
 
 export interface NoteAttachment {
@@ -63,7 +87,14 @@ export interface NoteAttachment {
   createdAt: number;
   status: "available" | "missing" | "unreadable" | "unsafe";
   actions?: {
-    open: "available" | "blocked" | "unavailable" | "unsupported";
+    open:
+      | "available"
+      | "blocked"
+      | "restricted"
+      | "confirm"
+      | "unavailable"
+      | "unsupported";
+    revision?: string;
     reveal: "available" | "unavailable" | "unsupported";
   };
 }

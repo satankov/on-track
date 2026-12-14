@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test as base } from "@playwright/test";
+import { DEFAULT_DASHBOARD_PREFERENCES } from "../src/domain/preferences.js";
 
 interface LocalApp {
   url: string;
@@ -96,6 +97,7 @@ export const test = base.extend<{ resetPreferences: void }, WorkerFixtures>({
           theme: "light",
           showExamples: true,
           alwaysShowMessageTime: true,
+          dashboard: DEFAULT_DASHBOARD_PREFERENCES,
           collapsedSections: {
             Pinned: false,
             Projects: false,

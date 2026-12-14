@@ -1,0 +1,136 @@
+[hidden] {
+  display: none !important;
+}
+body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100dvh;
+  min-height: 0;
+}
+.symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.study-shell {
+  height: 100%;
+}
+[data-embedded] .study-shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-embedded] .project-rail,
+[data-embedded] .study-tools > :not(button) {
+  display: none;
+}
+.study-shell .workspace-chat {
+  grid-template-rows: 64px minmax(0, 1fr);
+  grid-template-areas: "header header" "filters history";
+}
+.study-shell .message-stack {
+  max-width: min(520px, calc(100% - 68px));
+}
+.message-actions:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+.message-labels {
+  align-items: center;
+}
+.study-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "tags time";
+  gap: 0 10px;
+  align-items: center;
+  margin-top: 4px;
+}
+.study-meta .message-labels {
+  grid-area: tags;
+}
+.study-meta
+  .message-labels:not(
+    :has(> .message-label, > .task-status-zone:not([hidden]))
+  ) {
+  display: none;
+}
+.study-meta .message-time {
+  grid-area: time;
+}
+.message-label .icon:not(.task-status-glyph),
+.label-choice-glyph {
+  width: 13px;
+  height: 13px;
+}
+.label-choice-glyph {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-size: 0.68rem;
+}
+.study-shell .project-row--subthread .project-item {
+  padding-inline-start: 34px;
+}
+.empty-row {
+  padding: 16px;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.study-popup {
+  position: fixed;
+  z-index: 12;
+  left: auto;
+  top: auto;
+  right: auto;
+  overflow: auto;
+}
+.study-popup:focus {
+  outline: 0;
+}
+.study-popup .choice-icon {
+  width: 15px;
+  height: 15px;
+}
+.study-tools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--rail);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.study-tools strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+.study-tools button,
+.study-tools select {
+  min-height: 32px;
+  border: 0;
+  border-radius: 6px;
+  padding-inline: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+.study-tools button {
+  margin-inline-start: auto;
+}
+.study-tools label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

@@ -25,9 +25,12 @@ export const ACCENT_FAMILIES = [
   "slate",
 ] as const;
 export type AccentFamily = (typeof ACCENT_FAMILIES)[number];
+export const NEUTRAL_ACCENTS = ["graphite", "mist", "linen"] as const;
+export type NeutralAccent = (typeof NEUTRAL_ACCENTS)[number];
 export const ACCENTS = [
   ...ACCENT_FAMILIES,
   ...ACCENT_FAMILIES.map((family) => `${family}-gradient` as const),
+  ...NEUTRAL_ACCENTS,
 ] as const;
 
 export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
@@ -117,9 +120,19 @@ export const createNoteInputSchema = z.object({
     .optional(),
 });
 
+export const editMetadataSchema = z.strictObject({
+  sender: senderSchema.nullable(),
+  createdAt: z.int().nonnegative(),
+  attachmentIds: z
+    .array(z.string().min(1).max(256))
+    .max(MAX_ATTACHMENTS_PER_MESSAGE),
+});
+export type EditMetadata = z.infer<typeof editMetadataSchema>;
+
 export const updateNoteInputSchema = z
   .object({
     expectedBody: z.string().max(10_000).optional(),
+    expectedMetadata: editMetadataSchema.optional(),
     body: noteBodySchema.optional(),
     sender: senderSchema.nullable().optional(),
     createdAt: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),

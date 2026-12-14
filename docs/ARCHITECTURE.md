@@ -2,22 +2,29 @@
 
 ## Status
 
-The v0.2.2 patch corrects mobile focus after project creation. It retains the
-v0.2.1 architecture, schema 15, backup format 1, and installation contracts.
+Version 0.3.0 adds one nullable task status per message in schema 16.
+Format-1 backups include it. The desktop conversation and Tasks filter share
+the three states defined in [ADR-0015](adr/0015-message-task-status.md).
+The desktop dashboard uses those same records. Schema 17 stores its sort and view choices in workspace preferences. Schema 18 adds the nested-subthread view preference, initially off. [Dashboard design](plans/0042-desktop-task-dashboard.md)
+
+Schema 19 adds `chats.accent_neutral`. The default `none` preserves earlier values. Only plain Slate can carry Graphite, Mist or Linen. The API still accepts a single accent ID and subthreads read all three fields from their root. The sender palette retains its six original families. [Rounded workspace](plans/0043-rounded-workspace.md)
+
+Schema 20 adds `workspace_preferences.restrict_attachment_types`, a checked boolean that defaults to protected. Only the dedicated guarded setting can relax it. [Composer and file controls](plans/0045-desktop-composer-and-attachment-controls.md)
+
 Schema 12 adds a checked boolean to each conversation for manual Alert and a
 checked boolean to workspace preferences for timestamp visibility. Both use
 the existing database and format-1 backup lifecycle. Schema 13 adds a checked plain or gradient finish alongside the six stored
-hues. The API exposes the selection as a single accent ID. Roots supply both
-values to their subthreads. Schema 14 adds note-owned custom label snapshots for
+hues. The API exposes the selection as a single accent ID. Roots supply the effective accent to their subthreads. Schema 14 adds note-owned custom label snapshots for
 messages copied or moved between conversations. The managed compatibility
 floor remains `0.0.7`. See [workspace controls](plans/0036-v0.2.1-workspace-controls.md)
 and [subthread ownership](adr/0014-flat-project-subthreads.md).
-The included flat UI/design-contract slice changes client UI, tests, and documentation
-only; see [plan 0029](plans/0029-flat-ui-and-design-contract.md). It changes no
-API, database, backup, dependency, or installation contract. The included
-[preferences and labels slice](plans/0031-multi-filters-durable-preferences-custom-labels.md)
-adds multi-filters, database preferences (schema 8), and custom labels (schema 9);
-see [ADR-0013](adr/0013-durable-preferences-and-project-labels.md).
+The [preferences and labels slice](plans/0031-multi-filters-durable-preferences-custom-labels.md)
+adds multi-filters, database preferences (schema 8) and custom labels (schema 9).
+See [ADR-0013](adr/0013-durable-preferences-and-project-labels.md).
+
+The [UI cookbook](../branding/threadstr/ui/index.html) imports the application
+stylesheet. Keep its specimens and [design contract](../DESIGN.md) in sync
+with shared styles and component states.
 
 Core boundaries are recorded in [ADR-0001](adr/0001-localhost-typescript-sqlite.md),
 encryption limits in [ADR-0002](adr/0002-defer-at-rest-encryption.md), source
@@ -123,8 +130,7 @@ independent signing identity. Installer/build code executes with user privileges
 dependency review and native prebuild checks remain release requirements. No
 project content is uploaded. Per-platform [installation guides](install/README.md)
 cover adoption, offline local commands, and manual fallback. Published installer
-URLs require actual release assets. v0.0.7 offers experimental installation;
-validated OS support remains contingent on the deferred platform evidence.
+URLs require actual release assets. Managed installation remains experimental pending clean-machine checks.
 
 ## Components and dependency direction
 
@@ -134,20 +140,25 @@ only recorded app artifacts and explicitly selected data. A validated private
 removal record supports retry; unknown files and staging remain. Windows defers
 runtime removal to an external PowerShell helper with a completion receipt.
 Uninstall retains ownership lock files on every platform. See [ADR-0012](adr/0012-managed-uninstall.md) and
-[uninstall guidance](install/README.md#uninstall-next-release). No schema changes.
+[uninstall guidance](install/README.md#uninstall). No schema changes.
 
 - `src/client`: React workspace, styles, and typed API client. It never imports
   server or database modules. A closed Light/Neutral/Dark theme preference is
   validated at the API boundary and stored in SQLite; a same-origin, no-store
   `/api/preferences/bootstrap.js` applies it before React mounts to avoid a theme flash. The
   visible message timeline schedules its next future timestamp and renders one
-  silent accessible boundary without moving the message rows when time advances.
+  project-accented **Future message** divider and a clock on each future row.
+  CSS anchors the glow to the divider and the end of the visible message groups.
+  Capped timers recheck wall time and preserve row identity as the marker advances.
   Rendered Markdown bodies measure their natural height and expose an accessible
   per-message disclosure when they exceed the project's collapse threshold. A
   pure client helper applies Markdown transformations and returns explicit
   textarea selection offsets; the shared add/edit composer restores those
   offsets after its controlled draft updates. The shared composer grows to eight
-  content lines across its full width, above the add/edit toolbar. In short
+  content lines above the add/edit toolbar and expands to 12 lines on request.
+  The shared Calendar stages local timestamp changes separately from the sidebar range.
+  The draft's `timestampOpen` flag indicates an applied timestamp. Opening the picker
+  alone never persists an edit. In short
   viewports, composer content scrolls independently above the visible toolbar;
   opening a utility row brings it into that scroll area's view. Native browser
   file drops into the composer reuse the picker pending-file and multipart save
@@ -155,7 +166,7 @@ Uninstall retains ownership lock files on every platform. See [ADR-0012](adr/001
   a chat is active. A Markdown analysis helper reuses unified/remark-parse and GFM
   to derive readable keyword-search text and automatic Links filtering, using
   the renderer's URL policy without fetching destinations. Reading anchors live in the app
-  session. Sidebar disclosures, Appearance, Show examples and Always show message time persist in
+  session. Dashboard sort and view, sidebar disclosures, Appearance, Show examples, attachment restrictions and Always show message time persist in
   the database singleton `workspace_preferences`. Partial writes are serialized;
   failed fields remain retryable, focus refreshes are ordered, and import pauses
   pending writes. Valid legacy browser values initialize an uninitialized database
@@ -170,9 +181,8 @@ Uninstall retains ownership lock files on every platform. See [ADR-0012](adr/001
   keyboard activation follows the same rule. A compact hint follows the last
   filter and shares the send shortcut typography. Desktop filters span history
   and composer height independently of composer growth; overflowing lists scroll
-  within the rail. Mobile keeps horizontal filters. All clears the selection. Filters intersect (AND)
-  with each other and search; counts cover the current conversation or, when Project
-  search is enabled, all conversations in that project. Ordinary refreshes preserve manual scrolling. Future messages stay in
+  within the rail. Mobile keeps horizontal filters. All clears the selection. Selected task statuses form a union. The other active filters and search intersect with that union. Counts cover the current conversation or, when Project
+  search is enabled, all conversations in that project. The active conversation’s Task status setting controls the Tasks filter in either scope. Disabling it removes the status selections and preserves other active filters. Ordinary refreshes preserve manual scrolling. Future messages stay in
   normal scrolling, including short histories that can show several future rows.
   Contextual history controls scroll to the actual beginning/end of the filtered
   timeline without changing that initial placement policy. An accepted send or
@@ -182,15 +192,18 @@ Uninstall retains ownership lock files on every platform. See [ADR-0012](adr/001
   Both navigation and feedback respect reduced motion.
   A pure sender helper maps a normalized sender name deterministically onto a closed set of theme-safe color
   roles; only the sender text, not a color value, crosses the API boundary.
-- `src/domain`: shared data contracts, immutable built-in labels, bounded custom definitions, and
-  validation rules with no UI or persistence dependency.
+- `src/domain`: shared contracts, label definitions, validation, query normalization
+  and readable Markdown analysis used by the browser and search worker.
 - `src/server/app.ts`: Fastify transport, boundary controls, safe error mapping,
   and route wiring.
 - `src/server/chat-service.ts`: use cases and transactional project/note behavior.
 - `src/server/attachments` and `src/server/native-file-actions.ts`: canonical
   managed-file resolution and shell-free platform dispatch.
-- `src/server/db`: the sole SQLite boundary, repositories, schema, migration
-  startup, permissions, integrity checks, and downgrade refusal.
+- `src/server/db`: project repositories, schema, migration startup, permissions,
+  integrity checks and downgrade refusal.
+- `src/server/workspace-search.ts`: reads batches and tracks changes on the
+  existing project connection. The search worker owns a separate temporary
+  SQLite database. [ADR-0016](adr/0016-disposable-workspace-search.md)
 - `src/server/runtime`: shared data ownership, authenticated local process
   control, build identity, and journaled update/checkpoint primitives. Operational
   locks use auxiliary SQLite files outside the project schema.
@@ -222,10 +235,8 @@ Only exact launcher command display may reveal a trusted installation path;
 commands remain inert text and are never sent to GitHub. See
 [ADR-0011](adr/0011-explicit-home-release-checks.md).
 
-The help block reserves “Report a bug — coming soon”; there is no reporting API
-or receiver. Fixed guide/source links are bundled with the UI. Community/social
-links are omitted until actual destinations are provided. The same utility block
-appears below project sections on mobile without replacing navigation or Settings.
+Home links to the guides and source. “Report a bug — coming soon” is a
+placeholder. There is no in-app reporting service.
 
 ## Data design and location
 
@@ -301,6 +312,14 @@ projects, then order pinned projects by pin time and other projects by activity.
 Current source removes the derived last-message preview and ordinary future
 message timestamp fields and queries; sidebar timers track Attention and local
 midnight only. The visible timeline keeps its independent future boundary.
+
+The `PUT /api/chats/:id/notes/:noteId/task-status` operation reads and writes
+the message inside one immediate SQLite transaction scoped to the conversation.
+If the stored status already matches the requested value, a retry succeeds.
+Otherwise the expected status must match the stored value, or the API returns
+HTTP 409 with the current status. The conversation’s built-in `todo` definition
+gates the first assignment. [Storage and older-client behavior](adr/0015-message-task-status.md)
+
 Built-in `open-question` displays as “Question” through a client presentation
 helper while retaining its canonical schema-9 name in storage and save payloads;
 backup validation is unchanged. See
@@ -364,10 +383,16 @@ after external edits and preserve missing, unreadable, or unsafe rows as
 recoverable DTO states. DTOs also expose server-derived Open/Show capability
 states. Scoped POST routes resolve IDs to canonical managed targets and dispatch
 eligible files through fixed, shell-free macOS, Windows, or Linux commands.
-Open requires both display and managed filename suffixes to be in a small
-document/media allowlist; executable POSIX files remain blocked. Unknown types,
-launchers, archives, and legacy/macro-enabled Office files retain Show in Folder
-only. Allowed suffixes do not guarantee safe contents or default applications.
+Ordinary Open requires matching document or media suffixes on the display
+and managed names. `GET /api/preferences/attachment-opening` reads the local
+policy. A guarded POST to that route accepts only `{restricted: boolean}`.
+When relaxed, an additional eligible format prompts for confirmation on every
+click. The scoped `open-confirmed` route accepts a file revision signed with a
+per-service key that rotates on policy writes. It checks the setting, file
+identity, metadata, names, mode and managed location again before dispatch.
+Recognized runnable formats, legacy or macro-enabled Office files, ambiguous
+names and executable POSIX files stay blocked. An unrecognized association
+can run code. The revision verifies freshness only.
 Folder reveal remains independent. Browser focus refreshes attachment metadata
 after a user returns from an external application. Saved JPEG and PNG pictures have
 a scoped, read-only image route bound to the owning conversation, note and file.
@@ -380,8 +405,14 @@ over 2 megapixels in memory for display. Distant rows release image sources.
 The viewer uses the same protected source at original resolution. Other
 attachment bytes remain accessible through their existing native and backup workflows.
 
-All browser note creation and editing uses the same bounded multipart contract,
-whether or not files are attached. The client keeps project summaries and the
+The browser saves outgoing drafts as bounded multipart requests. Sending uses
+a JSON draft revision and optional timestamp. Full message edits send bounded
+multipart data with the original text, timestamp, sender and attachment IDs in
+the conditional body field. SQLite checks these values in the update transaction
+before replacing any files. A stale edit returns HTTP 409. The composer keeps
+its unsaved changes. Checklist toggles compare and update the text alone.
+
+The client keeps project summaries and the
 active project detail in one canonical server-state value so mutations update
 both views atomically without duplicated synchronization branches. Project pin, archive and Alert mutations target an explicit conversation ID
 and update only their own state, with archiving also clearing the pin. The client excludes conflicting project mutations and invalidates
@@ -395,15 +426,17 @@ Settings exports all or selected projects to a versioned SQLite
 project label configuration and message assignments. Full exports include initialized
 workspace preferences; selected-project exports omit the preference row. Replacement
 adopts included preferences, otherwise retains destination preferences; merge always
-retains destination preferences. An online snapshot
+retains destination preferences. File-opening protection is a local exception.
+Full exports and replacement candidates force it on, even for a modified backup.
+An online snapshot
 temporarily gains reserved payload tables containing every readable
 managed file plus size, time, and SHA-256 metadata; strict canonical-schema,
 integrity, foreign-key, count, size, hash, and inventory checks run before the
 completed private file is streamed. Restore incrementally stages a bounded
 upload, rejects raw SQLite, schema-2, and other unsupported bundles, generates
 fresh managed paths, removes bundle payload tables, and compacts the current-
-schema candidate. Schema 3–14 bundles are checked against their trusted legacy descriptors
-before migration to schema 15 in staging. Legacy projects adopt the plain finish. Older conversations start with manual
+schema candidate. Schema 3–19 bundles are checked against their trusted legacy descriptors
+before migration to schema 20 in staging. Projects from before schema 13 adopt the plain finish. Older conversations start with manual
 Alert off. Older preference rows default to always displaying message time.
 It then uses the maintenance gate and
 restore journal to replace live state. Exact active-schema expectations come
@@ -478,20 +511,24 @@ ordinary user data. See [ADR-0009](adr/0009-application-owned-examples.md).
   origins, including same-site requests. Guards and maintenance admission do not
   depend on raw URL spelling; intended headerless local clients remain supported.
   Vite preserves the browser-facing Host when proxying API requests.
-- Native-file POST routes additionally require exact same-origin Origin and
-  Fetch Metadata headers, an empty JSON object, and a shared ten-action-per-minute
-  process limit. Requests and responses carry IDs only, never local paths.
+- Native file actions and attachment-policy writes require exact same-origin
+  Origin and Fetch Metadata headers. Ordinary Open and Show in Folder require
+  an empty JSON object. Confirmed Open accepts only a revision, and the
+  setting accepts only a boolean `restricted` field. All share a ten-action
+  limit per minute. Restoring protection bypasses only the rate limit.
+  The server resolves scoped IDs without exposing local paths.
 - Production responses set a same-origin content security policy, deny framing,
   suppress referrers, and disable MIME sniffing.
 - Input is schema-validated, SQL is parameterized through prepared
   statements/query tooling, and user notes render through a Markdown component
   with raw HTML skipped.
-- Multipart file uploads are capped at 100 MB per file and ten files per
+- Multipart note uploads are capped at 100 MiB per file and ten files per
   message. Filenames and media types are treated as untrusted metadata, not
   filesystem paths or execution instructions.
 - Database export and import routes are rate-limited before transfer work runs.
 - Error responses avoid internal paths and stack details.
-- The database is plaintext. Filesystem permissions and loopback binding reduce
+- The database, attachments, drafts, search index and backups are plaintext.
+  Filesystem permissions and loopback binding reduce
   exposure but do not protect a copied database, exported backup, or an unlocked
   user account.
 
@@ -512,6 +549,16 @@ response. A stale save retains the local composer contents. Edit sessions use a
 separate in-memory buffer. Project-scoped backups carry draft text, picker states
 and attachment bytes. Merge remaps owners, and restore renews revision tokens.
 
+## Search all projects and filter by date
+
+The Chats rail searches conversation titles directly. A message search waits 150ms and requires at least one normalized term with three Unicode characters. All terms must occur within one saved message across readable Markdown, displayed sender and attachment filenames. Archive participates. Drafts, file contents and read-only Examples do not. Matching text stays literal. The client cancels superseded requests and shows preparation or failure explicitly.
+
+- `POST /api/search/dates` checks for at least one message in each conversation with the existing `(chat_id, created_at, id)` index. The browser supplies local midnight at From and the midnight after To as an exclusive upper bound. This includes both selected dates across clock changes. Dates affect the Chats rail and timeline. Dashboard keeps independent scope. A source jump from Dashboard clears dates.
+- `POST /api/search/messages` accepts a query, optional dates and an optional previous result cursor. It returns up to 20 newest excerpts ordered by timestamp and message ID. While the worker builds or refreshes the temporary FTS5 index, the client polls for a consistent page. Clearing the query stops polling. See [ADR-0016](adr/0016-disposable-workspace-search.md) for storage, change tracking and failure handling.
+- `POST /api/chats/:id/history` loads up to 100 messages, including the requested result or one adjacent page. Stable cursors track the loaded edges independently of new sends. Only page labels and attachments are hydrated. The rail owns whole-conversation attention summaries. In a partial view, timeline filters and conversation search cover loaded messages. Users can load more at either edge. Ordinary navigation keeps the full chat read. Project search still loads the complete project and applies the dates before matching.
+
+These local reads use validated JSON bodies and non-cacheable responses. No search terms or date choices are written to preferences or backups. First search costs depend on message volume, Markdown complexity and temporary storage. They are distinct from warm query latency.
+
 ## Project keyword search
 
 Search defaults to the loaded conversation. Project scope loads the root and all
@@ -529,15 +576,24 @@ the timeline until the debounced query commits. Deletion/replacement clears the
 relevant memory. A rehype transform highlights rendered text nodes (including
 across inline formatting), preserving link attributes and skipping raw HTML;
 Unicode match offsets map back to original graphemes. No raw HTML is injected;
-no search query, index, or history enters an API, URL, persistent browser storage,
-SQLite, or backups. The memory-only history-position hook isolates search anchors
+the in-thread query stays in browser memory. The memory-only history-position hook isolates search anchors
 from ordinary All/filter navigation. Current-conversation results reuse original message rendering and actions;
 project-scope results open the owning conversation before mutation. The context
-action restores All, focuses the original message, and briefly highlights its whole row. Search introduces no persistent data. This is linear search over a fully
-loaded, unvirtualized project, not an architecture for unbounded histories.
+action restores All, focuses the original message, and briefly highlights its whole row. Project search runs linearly over a fully loaded, unvirtualized project.
+
+## Desktop task dashboard
+
+`GET /api/dashboard/tasks` returns one record for each tracked message whose conversation and root project are active. Each record includes its owner and root IDs, creation time, status, a bounded excerpt, Attention membership, first filename and attachment count. The client renders read-only Markdown and uses the existing sidebar order for project and optional subthread rows. The response includes every eligible completion. The client folds Done to its count and reveals batches of 20 across all visible rows.
+
+The mounted Chats and Dashboard panes retain independent selections, expanded branches and scroll positions. Selecting Main on Dashboard includes all active children, even when folded. Selecting a child limits the board to that conversation. Chats opens only the selected conversation. Dashboard scope changes only through its rail, its toolbar clear action or loss of the selected conversation. Sort and View preferences live in the workspace database.
+
+`GET /api/dashboard/sources/:noteId` resolves the current owner before opening and focusing the original message. Dragging and the keyboard selector call the same expected-status write as Chats. After a write, other tabs receive a content-free invalidation and reread their local data. Window focus and dashboard entry also refresh the board. [Task model](adr/0015-message-task-status.md)
 
 ## Critical user journeys
 
+- Search across projects, apply an inclusive range of local dates, open a
+  matching subthread or archived message in context and clear either filter
+  independently.
 - Create an empty independent subthread or continue from a message, follow source
   links, and branch again into a sibling while preserving independent settings
   and saved outgoing drafts.
@@ -557,17 +613,20 @@ loaded, unvirtualized project, not an architecture for unbounded histories.
   edit its attribution back to You.
 - Select draft text, apply Markdown from the compact add/edit strip or a familiar
   Cmd/Ctrl shortcut, retain the intended selection, and save rendered Quote and
-  GFM Table output at desktop and narrow mobile widths.
-- Schedule future-dated messages, see the silent current/future boundary at
-  desktop and mobile widths, and let it advance without losing message-control
-  focus when timestamps arrive.
+  GFM Table output in the desktop composer.
+- Schedule future-dated messages and let the current/future boundary advance
+  without losing focus on a message control.
 - Export and restore a versioned backup bundle through Settings with validation.
 - Choose Light, Neutral, or Dark from accessible preview radios in Appearance,
   reload without a theme flash, and retain preferences through cleared browser
   storage, fresh profiles, restart, and full-backup replacement.
 - Attach a local file to a message, edit message attachments, filter the project
   history to messages with attached files, and use separate eligible Open and
-  Show in Folder actions.
+  Show in Folder actions. Confirm an additional type, cancel another attempt
+  and restore protection from another tab while a confirmation is pending.
+- Set, change or clear a message task in Main and in a subthread. Combine
+  statuses with ⌘/Ctrl-click, then disable Task status in Edit and verify the
+  remaining filters, existing tasks and keyboard focus.
 - Add, rename, order and toggle up to five custom project labels with immediate
   limit feedback; apply several labels to one message, combine filters,
   deactivate a label without deleting assignments, or remove a custom definition
@@ -575,8 +634,8 @@ loaded, unvirtualized project, not an architecture for unbounded histories.
   restart or backup import.
 - Stop and restart the server against the same isolated data directory and
   recover all state.
-- Complete the flow at desktop and mobile widths with keyboard/focus behavior and
-  no unexpected outbound request.
+- Complete the flow in a desktop browser using the pointer and keyboard, with
+  visible focus and no unexpected outbound request.
 
 ## Quality gates
 
@@ -586,14 +645,19 @@ loaded, unvirtualized project, not an architecture for unbounded histories.
 - `npm run test:coverage`: unit, component, API, and database suite with enforced
   80% behavior-bearing coverage thresholds.
 - `npm run test:migrations`: focused real-SQLite migration/integrity tests.
-- `npm run test:e2e`: built application journeys in desktop Chromium and a mobile
-  WebKit viewport, including fake-native Open/Show receipts, external sidecar
-  edits, metadata refresh, stable attachment identity, and server restart. The
-  E2E adapter never launches a desktop application.
-- `npm run security:check`: production dependency audit.
+- After `npm run build`, run the [desktop Chromium command](../CONTRIBUTING.md#desktop-verification)
+  with its exclusions for tests that switch to narrow layouts. It covers the
+  offline cookbook, task status, subthreads, switching
+  workspaces, dashboard source navigation and status edits, keyboard focus,
+  attachment actions through a test adapter and server restart.
+- `npx playwright test --config=branding/threadstr/task-status/playwright.config.ts --project=desktop-chromium`
+  checks the approved design specimen, including its embedded cookbook view.
+- `npm run security:check` audits runtime and development dependencies and fails on high or critical findings.
 - `npm run release:check`: version, license, required-file, tag, and tracked-data
   contract.
-- `npm run verify`: authoritative aggregate local/release gate.
+- `npm run verify` is the CI/release aggregate. Its unfiltered E2E step runs
+  every configured Playwright project. For local desktop verification run the
+  relevant component commands individually and select desktop Chromium.
 - `npm run test:managed-uninstall`: disposable real-process retention/purge smoke;
   Node 24 exercises the dispatcher, while Node 22 uses the source CLI directly.
 
@@ -602,8 +666,8 @@ under `scripts/`, excluding unrelated local tooling and demo suites.
 Vitest runs test files sequentially when `CI` is set to reduce competing SQLite,
 durable filesystem, and native permission-check work on shared runners. Local
 runs retain file parallelism; explicit concurrency inside tests and existing
-test/subprocess deadlines are unchanged. Reproduce CI scheduling locally with
-`CI=true npm run verify`.
+test/subprocess deadlines are unchanged. Use `CI=true npm run test:coverage`
+to reproduce the unit-suite scheduling locally.
 
 GitHub Actions repeats full Linux verification on Node 22.16 and 24, exercises
 native SQLite dependency installation/tests for both runtimes on Linux and

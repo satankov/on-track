@@ -1,13 +1,13 @@
 # threadstr compatibility identifiers
 
-Version 0.0.9 introduced **threadstr** and **thr** as the primary CLI command.
-The v0.2.2 patch retains v0.2.1's data and installation contracts. The repository and existing
+Version 0.0.9 introduced **threadstr** and the **thr** command.
+v0.3.0 migrates the v0.2.2 workspace from schema 15 to 20. Message task status uses schema 16. The dashboard adds view and sort preferences in schema 17 and subthread grouping in schema 18. Schema 19 adds neutral project accents. Schema 20 adds local attachment-opening protection. Backups use format 1. The repository and existing
 published releases retain their real names and URLs.
 
 ## Commands and installation
 
 `thr` and `ontrack` select the same active release, private runtime, recorded data
-folder, and port. Both support `run`, `stop`, `status`, `logs`, `update`, `install`,
+folder, and port. Both support `run`, `stop`, `status`, `logs`, `update`, `uninstall`, `install`,
 `maintenance-recover-import`, help, `--version`, and `--describe-runtime` with
 existing argument behavior. The alias remains supported throughout 0.x and until
 separately approved removal. Removal requires notice in at least two published
@@ -35,7 +35,7 @@ managed launcher path when needed.
 | Environment            | `ON_TRACK_DATA_DIR`, `ON_TRACK_PORT`, `ON_TRACK_INSTALL_ROOT`, `ON_TRACK_MANAGED_LAUNCH`, `ON_TRACK_NATIVE_FILE`, `ON_TRACK_PRIVATE_DIRECTORY`, `ONTRACK_BOOTSTRAP_*`, installer template tokens and archive-helper variables |
 | Database and ownership | `on-track.sqlite` and sidecars, `.on-track-owner.sqlite`, `.on-track-install-owner.sqlite`, `.on-track-instance.json`, existing update/restore journals, staging and checkpoint names                                         |
 | Managed state          | `install.json`, `active.json`, `shim-runtime.json`, `last-update.json`, authenticated control endpoints and protocol shapes                                                                                                   |
-| Backups                | `.on-track-backup`, MIME `application/vnd.on-track.backup+sqlite`, application ID `0x4f545242`, `_on_track_bundle*` tables, format 1/schema 15 and supported legacy schema 3–14 descriptors                                   |
+| Backups                | `.on-track-backup`, MIME `application/vnd.on-track.backup+sqlite`, application ID `0x4f545242`, `_on_track_bundle*` tables, format 1/schema 20 and supported legacy schema 3–19 descriptors                                   |
 | Browser preferences    | `on-track-theme`, `on-track-show-examples`, `on-track-collapsed-sections`: read once for migration to SQLite, then removed; no ongoing browser writes                                                                         |
 | Shell profiles         | Existing On Track marker delimiters, allowing reuse without duplicate PATH blocks                                                                                                                                             |
 | Distribution           | `satankov/on-track` URLs, `on-track-vX.Y.Z.zip`, installer/bootstrap/manifest filenames, protocol 1 and managed compatibility floor `0.0.7`                                                                                   |
@@ -46,8 +46,7 @@ data-path relocation. v0.2.0 separately migrates schema 9 to 11 for subthreads a
 retained source positions. v0.2.1 adds Alerts and timestamp preferences
 in schema 12, project accent finishes in schema 13, and message-owned custom labels
 for Copy and Move in schema 14. Schema 15 adds outgoing drafts and their managed files.
-v0.2.2 adds no migration. Versions before v0.2.1 refuse the schema-15 database. Back up
-before upgrading. Selecting a project for backup includes all its subthreads.
+Schema 16 moves built-in Todo assignments into the message task status. Schema 17 stores the dashboard sort, direction, card density and project grouping in the workspace preferences. Schema 18 remembers whether to split each project row into subthreads. Subthread grouping starts off after an upgrade. Schema 19 adds a checked neutral variant to plain Slate. Existing plain and gradient IDs keep their meaning. Schema 20 enables file restrictions on upgrade and replacement. Merge preserves the destination setting. Earlier binaries refuse newer database schemas. Keep a pre-upgrade backup to reopen the workspace with an earlier binary. Selecting a project for backup includes all its subthreads.
 Do not rename existing files, rewrite backup tables, or edit shipped migrations.
 Keeping ownership identities also prevents old and new launchers from opening
 the same data folder concurrently.

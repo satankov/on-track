@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import type { ApiClient } from "./api.js";
+import { WORKSPACE_REFRESH } from "./useDashboardTasks.js";
 import type { ExampleSummary } from "../domain/examples.js";
 export function ExamplesSection({
   examples,
@@ -80,7 +83,101 @@ export function ExamplesSection({
   );
 }
 
+type FileSettingProps = {
+  api: Pick<ApiClient, "getAttachmentRestriction" | "setAttachmentRestriction">;
+  onPolicyChange: () => void;
+};
+
+function AttachmentRestriction({ api, onPolicyChange }: FileSettingProps) {
+  const [restricted, setRestricted] = useState<boolean>();
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<"load" | boolean>();
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (pending) return;
+    let request = 0;
+    function refresh() {
+      const current = ++request;
+      void api
+        .getAttachmentRestriction()
+        .then((value) => {
+          if (current !== request) return;
+          setRestricted(value.restricted);
+          setFailure((previous) =>
+            previous === "load" || previous === value.restricted
+              ? undefined
+              : previous,
+          );
+        })
+        .catch(() => {
+          if (current === request) setFailure("load");
+        });
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener(WORKSPACE_REFRESH, refresh);
+    return () => {
+      request++;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener(WORKSPACE_REFRESH, refresh);
+    };
+  }, [api, pending, retry]);
+
+  async function save(next: boolean) {
+    setPending(true);
+    setFailure(undefined);
+    try {
+      const result = await api.setAttachmentRestriction(next);
+      setRestricted(result.restricted);
+      onPolicyChange();
+    } catch {
+      setFailure(next);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <>
+      <div className="general-preferences">
+        <label className="examples-preference">
+          <strong>Restrict opening by file type</strong>
+          <input
+            type="checkbox"
+            checked={restricted ?? true}
+            disabled={restricted === undefined || pending || failure === "load"}
+            aria-describedby="attachment-opening-help"
+            onChange={(event) => void save(event.target.checked)}
+          />
+        </label>
+      </div>
+      <p className="field-help" id="attachment-opening-help">
+        Turn this off to open more file types after a warning each time. Files
+        can run code, including files from backups. Known executables and
+        scripts stay blocked.
+      </p>
+      {failure !== undefined && (
+        <p role="alert" className="field-help">
+          {failure === "load"
+            ? "The file setting could not be loaded."
+            : "The file setting could not be saved."}{" "}
+          <button
+            type="button"
+            className="button button-quiet"
+            onClick={() =>
+              failure === "load" ? setRetry((n) => n + 1) : void save(failure)
+            }
+          >
+            Retry
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+
 export function GeneralSettingsWorkspace({
+  api,
+  onPolicyChange,
   showExamples,
   alwaysShowMessageTime,
   onMessageTimeChange,
@@ -92,7 +189,7 @@ export function GeneralSettingsWorkspace({
   onMessageTimeChange: (show: boolean) => void;
   onChange: (show: boolean) => void;
   warning: string;
-}) {
+} & FileSettingProps) {
   return (
     <main className="workspace settings-workspace">
       <header className="settings-workspace-header">
@@ -129,6 +226,7 @@ export function GeneralSettingsWorkspace({
           When message times are hidden, hover over, focus, or tap a message to
           see its time.
         </p>
+        <AttachmentRestriction api={api} onPolicyChange={onPolicyChange} />
         {warning && <p role="status">{warning}</p>}
       </section>
     </main>

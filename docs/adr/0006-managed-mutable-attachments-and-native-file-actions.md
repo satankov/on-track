@@ -37,7 +37,7 @@ must not accept a browser-supplied path or shell command.
   managed paths, removes payload tables before activation, and uses a journaled
   replacement protocol. v0.0.3 is the compatibility baseline; raw SQLite and
   the unreleased development BLOB schema are not imported.
-- Native Open and Show in Folder POST routes accept scoped IDs and an empty JSON
+- Ordinary Open and Show in Folder POST routes accept scoped IDs and an empty JSON
   object only. They require exact browser-origin and Fetch Metadata checks, run
   behind the maintenance gate and a shared rate limit, and resolve ownership and
   paths on the server. Responses and recoverable errors do not disclose paths.
@@ -45,10 +45,17 @@ must not accept a browser-supplied path or shell command.
   bounded wait. macOS uses `/usr/bin/open`; Windows uses fixed PowerShell for
   Open and Explorer for reveal; Linux uses `/usr/bin/xdg-open` and opens the
   containing directory for reveal.
-- Open requires allowlisted document/media suffixes on both the display and
-  managed filename and is denied for executable POSIX files. Show in Folder is
-  authorized independently. This supersedes the initial denylist after security
-  review found handler-executed formats outside it; see plan 0025.
+- Ordinary Open requires matching allowlisted document or media suffixes
+  on both filenames. Show in Folder is authorized independently. [Plan 0025](../plans/0025-security-audit-response.md)
+  explains why that allowlist remains the default.
+- [Plan 0045](../plans/0045-desktop-composer-and-attachment-controls.md) adds a
+  local opt-out for other file types. A separate guarded action requires a
+  revision bound to the file identity, managed path, names and metadata.
+  The UI warns before each exception and initially focuses Cancel. Changing
+  the setting or replacing the database invalidates pending revisions.
+  Executable POSIX files, ambiguous names, known executable, script, installer,
+  launcher and macro-enabled formats stay blocked. Other OS associations can
+  still run code. The user must judge each file, including files from backups.
 - No production dependency or native packaging layer is introduced.
 
 ## Alternatives considered

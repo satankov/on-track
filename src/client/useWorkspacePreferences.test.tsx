@@ -39,6 +39,36 @@ beforeEach(() => {
   delete window.__THREADSTR_PREFERENCES__;
 });
 
+it("keeps a schema-17 prepaint snapshot's board layout until current preferences arrive", async () => {
+  const previous = {
+    sort: "date",
+    compact: true,
+    grouped: true,
+    reversed: false,
+  };
+  Object.assign(window, {
+    __THREADSTR_PREFERENCES__: {
+      ...DEFAULT_PREFERENCES,
+      initialized: true,
+      dashboard: previous,
+    },
+  });
+  const api = apiFixture();
+  const read = deferred<WorkspacePreferences>();
+  api.getPreferences.mockImplementationOnce(() => read.promise);
+  const { result } = renderHook(() => useWorkspacePreferences(api));
+  expect(result.current.preferences.dashboard).toEqual({
+    ...previous,
+    subthreads: false,
+  });
+  await act(async () =>
+    read.resolve({ ...DEFAULT_PREFERENCES, initialized: true }),
+  );
+  expect(result.current.preferences.dashboard).toEqual(
+    DEFAULT_PREFERENCES.dashboard,
+  );
+});
+
 it("preserves the prepaint snapshot and blocks writes until the database is loaded", async () => {
   const saved = {
     ...DEFAULT_PREFERENCES,
@@ -151,6 +181,39 @@ it("ignores older focus responses when they finish after a newer refresh", async
     }),
   );
   expect(result.current.preferences.theme).toBe("dark");
+});
+
+it("retries only unsaved dashboard settings after a newer partial edit succeeds", async () => {
+  const api = apiFixture();
+  api.updatePreferences.mockRejectedValueOnce(new Error("Offline"));
+  const { result } = renderHook(() => useWorkspacePreferences(api));
+  await waitFor(() =>
+    expect(result.current.preferences.initialized).toBe(true),
+  );
+  act(() => {
+    result.current.update({
+      dashboard: { compact: true, sort: "attention", subthreads: true },
+    });
+    result.current.update({ dashboard: { compact: false, grouped: true } });
+  });
+  await waitFor(() =>
+    expect(result.current.preferences.dashboard).toMatchObject({
+      grouped: true,
+      sort: "default",
+    }),
+  );
+  act(() => result.current.retry());
+  await waitFor(() => expect(result.current.warning).toBe(""));
+  expect(api.updatePreferences).toHaveBeenLastCalledWith({
+    dashboard: { sort: "attention", subthreads: true },
+  });
+  expect(result.current.preferences.dashboard).toEqual({
+    sort: "attention",
+    reversed: false,
+    compact: false,
+    grouped: true,
+    subthreads: true,
+  });
 });
 
 it("keeps legacy settings after initialization failure and removes them only after a successful retry", async () => {

@@ -2,6 +2,11 @@ import {
   rewindToSchema7,
   rewindToSchema11,
   rewindToSchema12,
+  rewindToSchema15,
+  rewindToSchema16,
+  rewindToSchema17,
+  rewindToSchema18,
+  rewindToSchema19,
 } from "../../test/legacy-database.js";
 import {
   createV010Database,
@@ -10,7 +15,12 @@ import {
   V010_MIGRATION_MARKER,
 } from "../../test/released-v010.js";
 import { DEFAULT_PREFERENCES } from "../../domain/preferences.js";
-import { readPreferences } from "./preferences.js";
+import {
+  readAttachmentRestriction,
+  writeAttachmentRestriction,
+  readPreferences,
+  updatePreferences,
+} from "./preferences.js";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -18,7 +28,12 @@ import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { LATEST_BUNDLED_MIGRATION_AT, openDatabase } from "./database.js";
+import {
+  applyBundledMigrations,
+  CURRENT_SCHEMA_VERSION,
+  LATEST_BUNDLED_MIGRATION_AT,
+  openDatabase,
+} from "./database.js";
 import { SqliteChatRepository } from "./repository.js";
 import {
   applyTransferLabels,
@@ -39,6 +54,382 @@ describe("SQLite project-chat persistence", () => {
   afterEach(() => {
     database.close();
     rmSync(directory, { recursive: true, force: true });
+  });
+
+  it("protects existing attachments on upgrade and preserves only an explicit opt-out across restarts", () => {
+    rewindToSchema19(database);
+    database.exec(
+      "CREATE TRIGGER halt_20 BEFORE UPDATE ON app_metadata WHEN NEW.schema_version=20 BEGIN SELECT RAISE(ABORT,'Interrupted'); END",
+    );
+    expect(() => applyBundledMigrations(database)).toThrow();
+    expect(
+      database.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
+    ).toBe(19);
+    expect(() =>
+      database.prepare(
+        "SELECT restrict_attachment_types FROM workspace_preferences",
+      ),
+    ).toThrow();
+    database.exec("DROP TRIGGER halt_20");
+    applyBundledMigrations(database);
+    expect(readAttachmentRestriction(database)).toBe(true);
+    expect(() =>
+      database.exec(
+        "UPDATE workspace_preferences SET restrict_attachment_types=2",
+      ),
+    ).toThrow();
+    writeAttachmentRestriction(database, false);
+    updatePreferences(database, { theme: "dark" });
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(readAttachmentRestriction(database)).toBe(false);
+    expect(readPreferences(database).theme).toBe("dark");
+  });
+
+  it("migrates existing hues and inherits neutral accents through edits and restarts", () => {
+    repository.createChat({
+      id: "p",
+      title: "Print",
+      accent: "slate-gradient",
+      now: 1,
+    });
+    rewindToSchema18(database);
+    database.exec(`CREATE TRIGGER halt_schema_change BEFORE UPDATE ON app_metadata
+      WHEN NEW.schema_version=19 BEGIN SELECT RAISE(ABORT,'Simulated interruption'); END`);
+    expect(() => applyBundledMigrations(database)).toThrow(
+      /UPDATE app_metadata/,
+    );
+    expect(
+      database.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
+    ).toBe(18);
+    expect(
+      database
+        .prepare(
+          "SELECT name FROM pragma_table_info('chats') WHERE name='accent_neutral'",
+        )
+        .get(),
+    ).toBeUndefined();
+    database.exec("DROP TRIGGER halt_schema_change");
+    applyBundledMigrations(database);
+    expect(repository.getChat("p")?.accent).toBe("slate-gradient");
+    expect(() =>
+      database.exec("UPDATE chats SET accent_neutral='mist'"),
+    ).toThrow(/CHECK constraint/);
+    repository.updateChat("p", { accent: "graphite", now: 2 });
+    repository.createSubthread("p", { id: "child", title: "Proof", now: 3 });
+    expect(repository.getChat("child")?.accent).toBe("graphite");
+    expect(
+      repository.updateChat("p", { accent: "mist", now: 4 }),
+    ).toMatchObject({ accent: "mist", updatedAt: 4 });
+    expect(
+      repository.updateChat("p", { accent: "mist", now: 5 })?.updatedAt,
+    ).toBe(4);
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    repository = new SqliteChatRepository(database);
+    expect(repository.getChat("child")?.accent).toBe("mist");
+    repository.updateChat("p", { accent: "slate", now: 6 });
+    expect(repository.getChat("child")?.accent).toBe("slate");
+    expect(() =>
+      database.exec("UPDATE chats SET accent_neutral='random'"),
+    ).toThrow(/CHECK constraint/);
+  });
+
+  it("adds default dashboard preferences to a schema-16 workspace and preserves separate view and sort updates on restart", () => {
+    repository.createChat({
+      id: "p",
+      title: "My project",
+      accent: "moss",
+      now: 1,
+    });
+    repository.appendNote({ id: "n", chatId: "p", body: "My task", now: 2 });
+    repository.setNoteLabel("p", "n", "todo", true);
+    updatePreferences(database, { theme: "dark" });
+    rewindToSchema16(database);
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(readPreferences(database)).toMatchObject({
+      theme: "dark",
+      initialized: true,
+      dashboard: {
+        sort: "default",
+        reversed: false,
+        compact: false,
+        grouped: false,
+        subthreads: false,
+      },
+    });
+    expect(
+      database
+        .prepare("SELECT task_status FROM notes WHERE id='n'")
+        .pluck()
+        .get(),
+    ).toBe("todo");
+    updatePreferences(database, {
+      dashboard: { sort: "date", reversed: true },
+    });
+    updatePreferences(database, { dashboard: { compact: true } });
+    expect(() =>
+      updatePreferences(database, {
+        dashboard: { sort: "messages" as "date", grouped: true },
+      }),
+    ).toThrow();
+    expect(() =>
+      database.exec("UPDATE workspace_preferences SET dashboard_compact=2"),
+    ).toThrow(/CHECK constraint/);
+    expect(() =>
+      database.exec(
+        "UPDATE workspace_preferences SET dashboard_sort='messages'",
+      ),
+    ).toThrow(/CHECK constraint/);
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(readPreferences(database).dashboard).toEqual({
+      sort: "date",
+      reversed: true,
+      compact: true,
+      grouped: false,
+      subthreads: false,
+    });
+  });
+
+  it("rolls back earlier dashboard columns and the migration marker if an upgrade fails", () => {
+    updatePreferences(database, { theme: "neutral" });
+    rewindToSchema16(database);
+    database.exec(
+      "ALTER TABLE workspace_preferences ADD COLUMN dashboard_compact text",
+    );
+    expect(() => applyBundledMigrations(database)).toThrow(
+      /ADD COLUMN dashboard_compact/,
+    );
+    expect(
+      database
+        .prepare(
+          "SELECT name FROM pragma_table_info('workspace_preferences') WHERE name LIKE 'dashboard_%'",
+        )
+        .pluck()
+        .all(),
+    ).toEqual(["dashboard_compact"]);
+    expect(
+      database.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
+    ).toBe(16);
+    expect(
+      database
+        .prepare("SELECT max(created_at) FROM __drizzle_migrations")
+        .pluck()
+        .get(),
+    ).toBe(1796986625698);
+    expect(readPreferences(database, 16).theme).toBe("neutral");
+  });
+
+  it("upgrades schema 17 with subthreads off and remembers nested rows while project grouping is off", () => {
+    updatePreferences(database, {
+      dashboard: { sort: "date", compact: true, grouped: true },
+    });
+    rewindToSchema17(database);
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(readPreferences(database).dashboard).toEqual({
+      sort: "date",
+      reversed: false,
+      compact: true,
+      grouped: true,
+      subthreads: false,
+    });
+    updatePreferences(database, { dashboard: { subthreads: true } });
+    updatePreferences(database, { dashboard: { grouped: false } });
+    expect(() =>
+      database.exec("UPDATE workspace_preferences SET dashboard_subthreads=2"),
+    ).toThrow(/CHECK constraint/);
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(readPreferences(database).dashboard).toMatchObject({
+      grouped: false,
+      subthreads: true,
+    });
+    expect(
+      updatePreferences(database, { dashboard: { grouped: true } }).dashboard,
+    ).toMatchObject({ grouped: true, subthreads: true });
+  });
+
+  it("recovers a failed subthread preference migration without changing the schema-17 workspace", () => {
+    updatePreferences(database, { dashboard: { grouped: true } });
+    rewindToSchema17(database);
+    database.exec(`CREATE TRIGGER halt_schema_change BEFORE UPDATE ON app_metadata
+      WHEN NEW.schema_version=18 BEGIN SELECT RAISE(ABORT,'Simulated interruption'); END`);
+    expect(() => applyBundledMigrations(database)).toThrow(
+      /UPDATE app_metadata/,
+    );
+    expect(
+      database
+        .prepare(
+          "SELECT name FROM pragma_table_info('workspace_preferences') WHERE name='dashboard_subthreads'",
+        )
+        .get(),
+    ).toBeUndefined();
+    expect(
+      database
+        .prepare("SELECT max(created_at) FROM __drizzle_migrations")
+        .pluck()
+        .get(),
+    ).toBe(1797026442905);
+    expect(
+      database.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
+    ).toBe(17);
+    database.exec("DROP TRIGGER halt_schema_change");
+    applyBundledMigrations(database);
+    expect(readPreferences(database).dashboard).toMatchObject({
+      grouped: true,
+      subthreads: false,
+    });
+  });
+
+  it("migrates only built-in Todo assignments, including archived and disabled conversations, and enforces one storage path", () => {
+    const project = repository.createChat({
+      id: "root",
+      title: "Project",
+      accent: "ocean",
+      now: 1,
+    });
+    repository.updateChat("root", {
+      now: 2,
+      labelConfiguration: {
+        revision: 0,
+        labels: [
+          ...project.labelDefinitions!.map(({ id, name, symbol, enabled }) => ({
+            id,
+            name,
+            symbol,
+            enabled,
+          })),
+          { name: "To do", symbol: null, enabled: true },
+        ],
+      },
+    });
+    const custom = repository
+      .getChat("root")!
+      .labelDefinitions!.find((label) => !label.builtin)!;
+    repository.createSubthread("root", { id: "child", title: "Child", now: 2 });
+    for (const [id, chatId] of [
+      ["tracked", "root"],
+      ["ordinary", "root"],
+      ["child-note", "child"],
+    ])
+      repository.appendNote({
+        id,
+        chatId,
+        body: "- [ ] A step",
+        sender: chatId === "root" ? "Maya" : null,
+        now: 5,
+      });
+    repository.setNoteLabel("root", "ordinary", custom.id, true);
+    database
+      .prepare(
+        "INSERT INTO note_label_snapshots(note_id,label,name,symbol,position) VALUES(?,?,?,?,?)",
+      )
+      .run(
+        "ordinary",
+        "custom-70e36ca1-554e-4123-84aa-152af48cb780",
+        "To do",
+        null,
+        0,
+      );
+    repository.updateChat("child", { now: 7, enabledLabels: [] });
+    repository.setChatArchived("root", true, 8);
+    rewindToSchema15(database);
+    database.exec(
+      "INSERT INTO note_labels(note_id,chat_id,label) VALUES ('tracked','root','todo'),('child-note','child','todo')",
+    );
+    for (let restarts = 0; restarts < 2; restarts++) {
+      database.close();
+      database = openDatabase(join(directory, "on-track.sqlite"));
+      repository = new SqliteChatRepository(database);
+      expect(
+        repository.listNotes("root").map((n) => [n.id, n.taskStatus]),
+      ).toEqual([
+        ["ordinary", null],
+        ["tracked", "todo"],
+      ]);
+      expect(repository.listNotes("root")[0]).toMatchObject({
+        labels: [custom.id, "custom-70e36ca1-554e-4123-84aa-152af48cb780"],
+        sender: "Maya",
+      });
+      expect(repository.listNotes("child")[0]).toMatchObject({
+        sender: null,
+        taskStatus: "todo",
+        labels: ["todo"],
+      });
+      expect(
+        database
+          .prepare("SELECT COUNT(*) FROM note_labels WHERE label='todo'")
+          .pluck()
+          .get(),
+      ).toBe(0);
+      expect(database.pragma("foreign_key_check")).toEqual([]);
+      expect(database.pragma("integrity_check", { simple: true })).toBe("ok");
+    }
+    expect(() =>
+      database.exec(
+        "INSERT INTO note_labels(note_id,chat_id,label) VALUES('tracked','root','todo')",
+      ),
+    ).toThrow(/CHECK/i);
+    expect(() =>
+      database.exec("UPDATE notes SET task_status='open' WHERE id='tracked'"),
+    ).toThrow(/CHECK/i);
+  });
+
+  it("rolls back a failed task backfill without consuming the legacy assignment or migration marker", () => {
+    repository.createChat({
+      id: "root",
+      title: "Project",
+      accent: "ocean",
+      now: 1,
+    });
+    repository.appendNote({ id: "n", chatId: "root", body: "A", now: 2 });
+    rewindToSchema15(database);
+    database.exec(
+      "INSERT INTO note_labels(note_id,chat_id,label) VALUES('n','root','todo'); CREATE TRIGGER fail_backfill BEFORE UPDATE ON notes BEGIN SELECT RAISE(ABORT,'blocked backfill'); END;",
+    );
+    const marker = database
+      .prepare("SELECT MAX(created_at) FROM __drizzle_migrations")
+      .pluck()
+      .get();
+    expect(() => openDatabase(join(directory, "on-track.sqlite"))).toThrow(
+      expect.objectContaining({
+        cause: expect.objectContaining({ message: "blocked backfill" }),
+      }),
+    );
+    expect(
+      database
+        .prepare("SELECT MAX(created_at) FROM __drizzle_migrations")
+        .pluck()
+        .get(),
+    ).toBe(marker);
+    expect(
+      database.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
+    ).toBe(15);
+    expect(
+      database
+        .prepare("SELECT label FROM note_labels WHERE note_id='n'")
+        .pluck()
+        .get(),
+    ).toBe("todo");
+    expect(
+      database
+        .prepare(
+          "SELECT name FROM pragma_table_info('notes') WHERE name='task_status'",
+        )
+        .get(),
+    ).toBeUndefined();
+    database.exec("DROP TRIGGER fail_backfill");
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(
+      database
+        .prepare("SELECT task_status FROM notes WHERE id='n'")
+        .pluck()
+        .get(),
+    ).toBe("todo");
   });
 
   it("preserves a message-owned custom label across restart, editing, and removal", () => {
@@ -84,7 +475,7 @@ describe("SQLite project-chat persistence", () => {
     expect(repository.listNotes("chat")[0]?.labelSnapshots).toBeUndefined();
   });
 
-  it("transfers every label through a full conflicting destination and back to an exact matching catalog", () => {
+  it("transfers descriptive labels through a full conflicting destination and back to an exact matching catalog", () => {
     for (const [id, custom] of [
       [
         "src",
@@ -142,7 +533,7 @@ describe("SQLite project-chat persistence", () => {
     const sourceCustom = repository
       .getChat("src")!
       .labelDefinitions!.filter((l) => !l.builtin);
-    for (const id of ["todo", ...sourceCustom.map((l) => l.id)] as const)
+    for (const id of ["pin", ...sourceCustom.map((l) => l.id)] as const)
       repository.setNoteLabel("src", "original", id, true);
     repository.updateChat("dest", { now: 3, enabledLabels: [] });
     applyTransferLabels(
@@ -153,7 +544,7 @@ describe("SQLite project-chat persistence", () => {
     );
     const copied = repository.listNotes("dest")[0]!;
     expect(copied.labels).toEqual([
-      "todo",
+      "pin",
       dest.labelDefinitions!.find((l) => l.name === "Ship")!.id,
       copied.labelSnapshots![0]!.id,
     ]);
@@ -170,12 +561,12 @@ describe("SQLite project-chat persistence", () => {
       readTransferLabels(database, "copy"),
     );
     expect(repository.listNotes("src").map((n) => n.labels)).toEqual([
-      ["todo", ...sourceCustom.map((l) => l.id)],
-      ["todo", ...sourceCustom.map((l) => l.id)],
+      ["pin", ...sourceCustom.map((l) => l.id)],
+      ["pin", ...sourceCustom.map((l) => l.id)],
     ]);
   });
 
-  it("upgrades forward-built v0.1.0 data to schema 15 without losing released state on restart", () => {
+  it("upgrades forward-built v0.1.0 data without losing released state on restart", () => {
     const released = createV010Database(join(directory, "released"), {
       missingAttachment: true,
     });
@@ -203,7 +594,7 @@ describe("SQLite project-chat persistence", () => {
           .prepare("SELECT schema_version FROM app_metadata")
           .pluck()
           .get(),
-      ).toBe(15);
+      ).toBe(CURRENT_SCHEMA_VERSION);
       expect(
         database
           .prepare("SELECT max(created_at) FROM __drizzle_migrations")
@@ -746,7 +1137,7 @@ describe("SQLite project-chat persistence", () => {
         .prepare("SELECT schema_version FROM app_metadata WHERE id = 1")
         .pluck()
         .get(),
-    ).toBe(15);
+    ).toBe(CURRENT_SCHEMA_VERSION);
     expect(repository.getChat("chat-a")?.pinnedAt).toBeNull();
     expect(repository.getChat("chat-a")?.collapseLongMessages).toBe(true);
     expect(repository.listNotes("chat-a")).toMatchObject([

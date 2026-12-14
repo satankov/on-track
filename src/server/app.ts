@@ -1,14 +1,25 @@
+import {
+  dateRangeSchema,
+  historySchema,
+  messageSearchSchema,
+} from "../domain/workspace-search.js";
+import { WorkspaceSearch } from "./workspace-search.js";
 import { registerDraftRoutes } from "./draft-routes.js";
 import { DraftConflictError, DraftFileSelectionError } from "./db/drafts.js";
 import {
   InvalidSubthreadError,
   NoteBodyConflictError,
+  TaskStatusConflictError,
 } from "./db/repository.js";
 import { BatchContentsChangedError } from "./db/batch-notes.js";
 import {
   LabelConfigurationConflictError,
   InvalidLabelConfigurationError,
 } from "./db/project-labels.js";
+import {
+  readAttachmentRestriction,
+  writeAttachmentRestriction,
+} from "./db/preferences.js";
 import { registerPreferenceRoutes } from "./preferences-routes.js";
 import { createHomeService, type HomeService } from "./home/service.js";
 import { registerHomeRoutes } from "./home/routes.js";
@@ -58,6 +69,8 @@ import type { StagedUpload } from "./database-transfer/staged-upload.js";
 import {
   MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_ATTACHMENT_BYTES,
+  editMetadataSchema,
+  type EditMetadata,
 } from "../domain/validation.js";
 
 interface BuildAppOptions {
@@ -104,6 +117,7 @@ function isNativeActionRateLimitError(error: unknown): boolean {
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit: MULTIPART_BODY_LIMIT_BYTES });
   let database = options.database;
+  let search: WorkspaceSearch | undefined;
   const dataDirectory =
     options.dataDirectory ??
     (options.databasePath ? dirname(options.databasePath) : undefined);
@@ -128,10 +142,13 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       options.clock,
       attachmentStore,
       nativeFileActions,
+      () => readAttachmentRestriction(database),
     );
   }
 
   function reopenDatabase(databasePath: string): void {
+    search?.close();
+    search = undefined;
     database = openDatabase(databasePath);
     repository = new SqliteChatRepository(database);
     service = createService();
@@ -154,6 +171,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     .object({
       body: z.string().max(10_000),
       expectedBody: z.string().max(10_000),
+      expectedMetadata: editMetadataSchema.optional(),
     })
     .strict();
 
@@ -170,6 +188,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   }): Promise<{
     body?: string;
     expectedBody?: string;
+    expectedMetadata?: EditMetadata;
     sender?: string | null;
     createdAt?: number;
     keepAttachmentIds?: string[];
@@ -183,6 +202,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   }> {
     let body: string | undefined;
     let expectedBody: string | undefined;
+    let expectedMetadata: EditMetadata | undefined;
     let sender: string | null | undefined;
     let senderSeen = false;
     let createdAt: number | undefined;
@@ -213,6 +233,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
           const change = conditionalBody.parse(JSON.parse(part.value));
           body = change.body;
           expectedBody = change.expectedBody;
+          expectedMetadata = change.expectedMetadata;
         }
         if (part.fieldname === "sender") {
           if (senderSeen || typeof part.value !== "string") {
@@ -245,6 +266,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     return {
       body,
       expectedBody,
+      expectedMetadata,
       sender,
       createdAt,
       keepAttachmentIds,
@@ -327,6 +349,12 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         code: "note_body_conflict",
         message:
           "This message changed in another window. Review the latest message before trying again.",
+      });
+    if (error instanceof TaskStatusConflictError)
+      return reply.code(409).send({
+        code: "task_status_conflict",
+        taskStatus: error.taskStatus,
+        message: error.message,
       });
     if (error instanceof LabelConfigurationConflictError)
       return reply.code(409).send({
@@ -419,8 +447,48 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }),
   );
 
+  app.post("/api/search/dates", { bodyLimit: 4096 }, async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const range = dateRangeSchema.parse(request.body);
+    return maintenanceGate.runRead(() => repository.matchingChats(range));
+  });
+  app.post(
+    "/api/search/messages",
+    { bodyLimit: 4096 },
+    async (request, reply) => {
+      reply.header("Cache-Control", "no-store");
+      const input = messageSearchSchema.parse(request.body);
+      return maintenanceGate.runRead(() =>
+        (search ??= new WorkspaceSearch(database)).search(input),
+      );
+    },
+  );
+  app.post<{ Params: { id: string } }>(
+    "/api/chats/:id/history",
+    { bodyLimit: 4096 },
+    async (request, reply) => {
+      reply.header("Cache-Control", "no-store");
+      const input = historySchema.parse(request.body);
+      return maintenanceGate.runMutation(() =>
+        service.getChat(request.params.id, input),
+      );
+    },
+  );
   app.get("/api/chats", async () =>
     maintenanceGate.runRead(() => service.listChats()),
+  );
+  app.get("/api/dashboard/tasks", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return maintenanceGate.runRead(() => service.listDashboardTasks());
+  });
+  app.get<{ Params: { noteId: string } }>(
+    "/api/dashboard/sources/:noteId",
+    async (request, reply) => {
+      reply.header("Cache-Control", "no-store");
+      return maintenanceGate.runRead(() =>
+        service.locateDashboardSource(request.params.noteId),
+      );
+    },
   );
   app.post("/api/chats", async (request, reply) => {
     const chat = await maintenanceGate.runMutation(() =>
@@ -537,6 +605,17 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       return reply.code(204).send();
     },
   );
+  app.put<{ Params: { id: string; noteId: string } }>(
+    "/api/chats/:id/notes/:noteId/task-status",
+    async (request) =>
+      maintenanceGate.runMutation(() =>
+        service.setTaskStatus(
+          request.params.id,
+          request.params.noteId,
+          request.body,
+        ),
+      ),
+  );
   app.put<{ Params: { id: string; noteId: string; label: string } }>(
     "/api/chats/:id/notes/:noteId/labels/:label",
     async (request) =>
@@ -600,8 +679,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         contentType !== "application/json" ||
         typeof request.body !== "object" ||
         request.body === null ||
-        Array.isArray(request.body) ||
-        Object.keys(request.body).length !== 0
+        Array.isArray(request.body)
       ) {
         return reply.code(400).send({
           code: "invalid_input",
@@ -610,13 +688,60 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       }
     }
 
+    const setting = "/api/preferences/attachment-opening";
+    const protection = z.strictObject({ restricted: z.boolean() });
     const nativeRateLimit = nativeApp.rateLimit({
+      // Re-enabling protection is always available, including after many launches.
+      allowList: (request) =>
+        request.routeOptions.url === setting &&
+        protection.safeParse(request.body).data?.restricted === true,
       max: 10,
       timeWindow: NATIVE_ACTION_RATE_LIMIT_WINDOW_MS,
     });
-    const routeOptions = {
+    const guarded = {
+      bodyLimit: 2048,
       preHandler: [nativeRequestPreHandler, nativeRateLimit],
     };
+    const routeOptions = {
+      ...guarded,
+      preHandler: [
+        nativeRequestPreHandler,
+        async (request: FastifyRequest) => {
+          z.strictObject({}).parse(request.body);
+        },
+        nativeRateLimit,
+      ],
+    };
+    nativeApp.get(setting, async (_request, reply) => {
+      const restricted = await maintenanceGate.runRead(() =>
+        readAttachmentRestriction(database),
+      );
+      return reply.header("Cache-Control", "no-store").send({ restricted });
+    });
+    nativeApp.post(setting, guarded, async (request, reply) => {
+      const { restricted } = protection.parse(request.body);
+      await maintenanceGate.runMutation(() => {
+        writeAttachmentRestriction(database, restricted);
+        service.invalidateOpenConfirmations();
+      });
+      return reply.header("Cache-Control", "no-store").send({ restricted });
+    });
+    nativeApp.post<{
+      Params: { id: string; noteId: string; attachmentId: string };
+    }>(
+      "/api/chats/:id/notes/:noteId/attachments/:attachmentId/open-confirmed",
+      guarded,
+      async (request, reply) => {
+        const { revision } = z
+          .strictObject({ revision: z.string().regex(/^[a-f0-9]{64}$/) })
+          .parse(request.body);
+        const { id, noteId, attachmentId } = request.params;
+        await maintenanceGate.runMutation(() =>
+          service.openAttachment(id, noteId, attachmentId, revision),
+        );
+        return reply.code(204).send();
+      },
+    );
 
     nativeApp.post<{
       Params: { id: string; noteId: string; attachmentId: string };
@@ -671,6 +796,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
 
   app.addHook("onClose", async () => {
     try {
+      search?.close();
       if (database.open) database.close();
     } finally {
       await options.onDatabaseClosed?.();

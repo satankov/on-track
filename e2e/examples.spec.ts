@@ -17,6 +17,15 @@ test("examples can be explored, copied, edited, backed up and hidden", async ({
     page.getByRole("textbox", { name: "Add a note", exact: true }),
   ).toBeDisabled();
   await expect(page.locator(".history")).toHaveJSProperty("scrollTop", 0);
+  const packingPlan = page
+    .locator(".message-row")
+    .filter({ hasText: "Before we go" });
+  await expect(
+    packingPlan.getByTitle("In progress", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    packingPlan.getByRole("button", { name: /Change task status/ }),
+  ).toHaveCount(0);
 
   const composer = page.locator(".composer");
   await expect(
@@ -164,6 +173,11 @@ test("examples can be explored, copied, edited, backed up and hidden", async ({
       exact: true,
     }),
   ).toBeFocused();
+  await expect(
+    packingPlan.getByRole("button", {
+      name: "Change task status, In progress",
+    }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Files 2", exact: true }).click();
   await open.click();
   await expect.poll(() => localApp.nativeActionReceipts().length).toBe(1);
@@ -262,7 +276,7 @@ test("Amsterdam story renders rich content and future plans", async ({
     fullPage: true,
   });
   await itinerary.getByRole("button", { name: "Show less" }).click();
-  const boundary = page.getByRole("separator", { name: "Future messages" });
+  const boundary = page.getByRole("separator", { name: "Future message" });
   await boundary.scrollIntoViewIfNeeded();
   await expect(boundary).toBeVisible();
   await page.screenshot({

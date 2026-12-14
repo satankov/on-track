@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted through approval of plan 0027 on 2026-10-21. Implementation is for the
-next release. No database or backup schema change.
+Accepted through approval of plan 0027 on 2026-10-21. Shipped in v0.1.0
+with no database or backup schema change.
 
 ## Decision
 

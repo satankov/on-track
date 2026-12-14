@@ -6,12 +6,22 @@ updates:
       interval: weekly
     open-pull-requests-limit: 10
     groups:
+      # The coverage provider requires the matching Vitest release.
+      vitest:
+        patterns: ["vitest", "@vitest/coverage-v8", "@testing-library/jest-dom"]
       react-family:
         patterns: [react, react-dom, "@types/react", "@types/react-dom"]
         update-types: [minor, patch]
       npm-development:
         dependency-type: development
-        exclude-patterns: ["@types/react", "@types/react-dom"]
+        exclude-patterns:
+          [
+            "@types/react",
+            "@types/react-dom",
+            "vitest",
+            "@vitest/coverage-v8",
+            "@testing-library/jest-dom",
+          ]
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /

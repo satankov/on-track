@@ -15,6 +15,7 @@ export default tseslint.config(
       "node_modules/**",
       "**/on-track-backups/**",
       "**/on-track-exports/**",
+      "output/**",
       "playwright-report/**",
       "test-results/**",
     ],

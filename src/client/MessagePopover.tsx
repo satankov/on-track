@@ -64,16 +64,35 @@ export function MessagePopover({
     const trigger = triggerRef.current;
     const popover = popoverRef.current;
     const history = rootRef.current?.closest(".history");
+    if (!menu && !usingMouse.current) {
+      popover
+        ?.querySelector<HTMLElement>(
+          '.task-status-options button[tabindex="0"], input:not(:disabled)',
+        )
+        ?.focus({ preventScroll: true });
+    }
     if (!trigger || !popover || !history) return;
+    const composer = history.parentElement?.querySelector<HTMLElement>(
+      ":scope > .composer-wrap",
+    );
     let horizontalShift = 0;
     const position = () => {
       const button = trigger.getBoundingClientRect();
       const bounds = history.getBoundingClientRect();
-      const above = Math.max(0, button.top - Math.max(0, bounds.top) - 7);
-      const below = Math.max(
-        0,
-        Math.min(window.innerHeight, bounds.bottom) - button.bottom - 7,
+      const fade = composer
+        ? parseFloat(
+            getComputedStyle(composer).getPropertyValue(
+              "--composer-fade-height",
+            ),
+          ) || 0
+        : 0;
+      const bottom = Math.min(
+        window.innerHeight,
+        bounds.bottom,
+        composer ? composer.getBoundingClientRect().top - fade : Infinity,
       );
+      const above = Math.max(0, button.top - Math.max(0, bounds.top) - 7);
+      const below = Math.max(0, bottom - button.bottom - 7);
       const up = popover.scrollHeight > below && above > below;
       popover.dataset.side = up ? "up" : "down";
       popover.style.maxHeight = `${up ? above : below}px`;

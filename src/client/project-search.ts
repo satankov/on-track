@@ -1,24 +1,8 @@
 import type { Note } from "../domain/types.js";
-import { analyzeMarkdown } from "./markdown-analysis.js";
+import { analyzeMarkdown } from "../domain/markdown-analysis.js";
 
-export interface SearchQuery {
-  terms: string[];
-  key: string;
-  error?: string;
-}
-
-function normalize(value: string): string {
-  return value.normalize("NFC").toLowerCase().normalize("NFC");
-}
-
-export function parseSearchQuery(value: string): SearchQuery {
-  if (value.length > 256)
-    return { terms: [], key: "invalid", error: "Use 256 characters or fewer." };
-  const terms = [
-    ...new Set(normalize(value).split(/\s+/u).filter(Boolean)),
-  ].sort();
-  return { terms, key: terms.length ? JSON.stringify(terms) : "" };
-}
+import { normalize, type SearchQuery } from "../domain/search-query.js";
+export { parseSearchQuery, type SearchQuery } from "../domain/search-query.js";
 
 export function buildSearchDocument(
   note: Note,

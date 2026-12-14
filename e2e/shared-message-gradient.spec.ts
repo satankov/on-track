@@ -135,7 +135,7 @@ test("outgoing bubbles share one gradient through scrolling, reflow and search",
   await page
     .getByRole("button", { name: "Search messages", exact: true })
     .click();
-  await page.getByRole("searchbox").fill("the");
+  await page.getByRole("searchbox", { name: "Search messages" }).fill("the");
   await expect(own).toHaveCount(3);
   await expectSharedField(own);
   await page.getByRole("checkbox", { name: "Project", exact: true }).check();

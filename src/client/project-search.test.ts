@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "../domain/types.js";
+import { findProjectSearchResults } from "./project-search-results.js";
 import {
   buildSearchDocument,
   createSearchDocumentBuilder,
@@ -23,6 +24,38 @@ const finds = (body: string, query: string, extra: Partial<Note> = {}) =>
   );
 
 describe("literal project search", () => {
+  it.each([
+    "İstanbul ".repeat(120),
+    "🌳".repeat(199) + " ",
+    "a" + "\u0301".repeat(400) + " ",
+  ])(
+    "shows the match without splitting graphemes in project excerpts %#",
+    (prefix) => {
+      const [hit] = findProjectSearchResults(
+        [
+          {
+            id: "p",
+            title: "Journal",
+            accent: "ocean",
+            enabledLabels: [],
+            collapseLongMessages: false,
+            archivedAt: null,
+            pinnedAt: null,
+            manualAlert: false,
+            latestAttentionAt: null,
+            nextAttentionAt: null,
+            createdAt: 1,
+            updatedAt: 1,
+            notes: [note(prefix + "schedule" + "🌳".repeat(200))],
+          },
+        ],
+        parseSearchQuery("schedule"),
+      );
+      expect(hit.excerpt).toContain("schedule");
+      expect(Buffer.from(hit.excerpt).toString()).toBe(hit.excerpt);
+      expect(hit.excerpt).not.toMatch(/^…\p{Mark}/u);
+    },
+  );
   it("refreshes changed text, senders and filenames and forgets removed messages", () => {
     const build = createSearchDocumentBuilder();
     const original = note("Hotel budget");

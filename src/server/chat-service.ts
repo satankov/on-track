@@ -1,3 +1,5 @@
+import { createHmac, randomBytes } from "node:crypto";
+import type { HistoryRequest } from "../domain/workspace-search.js";
 import {
   saveDraftSchema,
   sendDraftSchema,
@@ -15,11 +17,13 @@ import type {
   StoredNoteAttachment,
 } from "../domain/types.js";
 import { z } from "zod";
+import { taskStatusChangeSchema } from "../domain/task-status.js";
 import type { Label } from "../domain/validation.js";
 import {
   MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_ATTACHMENT_BYTES,
   batchNotesSchema,
+  editMetadataSchema,
   createChatInputSchema,
   createSubthreadInputSchema,
   updateChatInputSchema,
@@ -35,6 +39,7 @@ import {
   ManagedAttachmentTooLargeError,
   ManagedAttachmentUnavailableError,
   type ManagedAttachmentStore,
+  type ManagedAttachmentTarget,
 } from "./attachments/managed-attachment-store.js";
 import {
   MAX_PICTURE_PREVIEW_BYTES,
@@ -136,6 +141,7 @@ const updateNoteCommandSchema = z
   .object({
     body: noteBodySchema.optional(),
     expectedBody: z.string().max(10_000).optional(),
+    expectedMetadata: editMetadataSchema.optional(),
     sender: senderSchema.nullable().optional(),
     createdAt: noteTimestampSchema.optional(),
     keepAttachmentIds: z
@@ -189,28 +195,58 @@ const updateNoteCommandSchema = z
   });
 
 export class ChatService {
+  private confirmationKey = randomBytes(32);
+
+  invalidateOpenConfirmations() {
+    this.confirmationKey = randomBytes(32);
+  }
+
   constructor(
     private readonly repository: SqliteChatRepository,
     private readonly idFactory: () => string = () => crypto.randomUUID(),
     private readonly clock: () => number = () => Date.now(),
     private readonly attachmentStore?: AttachmentStore,
     private readonly nativeFileActions?: NativeFileActions,
+    private readonly restrictOpening: () => boolean = () => true,
   ) {}
 
   listChats(): Chat[] {
     return this.repository.listChats(this.clock());
   }
 
-  getChat(id: string): ChatDetail {
-    const chat = this.repository.getChat(id, this.clock());
+  listDashboardTasks() {
+    return this.repository.listDashboardTasks();
+  }
+
+  locateDashboardSource(noteId: string) {
+    const source = this.repository.locateDashboardSource(noteId);
+    if (!source)
+      throw new ProjectNotFoundError(
+        "This message is no longer in an active conversation.",
+      );
+    return source;
+  }
+
+  getChat(id: string, request?: HistoryRequest): ChatDetail {
+    // The rail owns whole-chat attention. A page must never scan the full history for it.
+    const chat = this.repository.getChat(id, this.clock(), !request);
     if (!chat) throw new ProjectNotFoundError();
-    const notes = this.repository.listStoredNotes(id).map((note) => ({
-      ...note,
-      attachments: note.attachments.map((attachment) =>
-        this.refreshAttachment(attachment),
-      ),
-    }));
-    return { ...chat, notes };
+    const page = request
+      ? this.repository.listHistoryPage(id, request)
+      : undefined;
+    if (request && !page)
+      throw new ProjectNotFoundError(
+        "This message is no longer available in this selection.",
+      );
+    const notes = (page?.notes ?? this.repository.listStoredNotes(id)).map(
+      (note) => ({
+        ...note,
+        attachments: note.attachments.map((attachment) =>
+          this.refreshAttachment(attachment),
+        ),
+      }),
+    );
+    return { ...chat, notes, ...(page ? { window: page.window } : {}) };
   }
 
   createChat(input: unknown): Chat {
@@ -416,6 +452,7 @@ export class ChatService {
       result = this.repository.updateNote(chatId, noteId, {
         body: values.body,
         expectedBody: values.expectedBody,
+        expectedMetadata: values.expectedMetadata,
         sender: values.sender,
         createdAt: values.createdAt,
         now,
@@ -519,6 +556,14 @@ export class ChatService {
     }
   }
 
+  setTaskStatus(chatId: string, noteId: string, input: unknown) {
+    const change = taskStatusChangeSchema.parse(input);
+    const result = this.repository.setTaskStatus(chatId, noteId, change);
+    if (result === undefined) throw new ProjectNotFoundError();
+    if (result === null) throw new InvalidInputError();
+    return result;
+  }
+
   setNoteLabel(
     chatId: string,
     noteId: string,
@@ -550,10 +595,41 @@ export class ChatService {
     if (mediaType) return { content, mediaType };
   }
 
+  private opening(
+    attachment: StoredNoteAttachment,
+    target: ManagedAttachmentTarget,
+  ) {
+    const open = attachmentOpenPolicy(
+      {
+        displayFilename: attachment.filename,
+        managedFilename: target.managedFilename,
+        mode: target.mode,
+        platform: this.requireNativeFileActions().platform,
+      },
+      this.restrictOpening,
+    );
+    if (open !== "confirm") return { open };
+    // Bind the confirmation to this service lifetime, policy, attachment and file.
+    // Never expose the path or filesystem identity in the public representation.
+    const revision = createHmac("sha256", this.confirmationKey)
+      .update(
+        JSON.stringify([
+          attachment.noteId,
+          attachment.id,
+          attachment.filename,
+          attachment.storagePath,
+          target.revision,
+        ]),
+      )
+      .digest("hex");
+    return { open: "confirm" as const, revision };
+  }
+
   async openAttachment(
     chatId: string,
     noteId: string,
     attachmentId: string,
+    revision?: string,
   ): Promise<void> {
     const attachment = this.requireScopedAttachment(
       chatId,
@@ -565,13 +641,11 @@ export class ChatService {
       throw new AttachmentUnavailableError(refreshed.status);
     }
     const target = this.resolveAvailableTarget(attachment.storagePath);
+    const current = this.opening(attachment, target);
     if (
-      attachmentOpenPolicy({
-        displayFilename: attachment.filename,
-        managedFilename: target.managedFilename,
-        mode: target.mode,
-        platform: this.requireNativeFileActions().platform,
-      }) === "blocked"
+      revision === undefined
+        ? current.open !== "available"
+        : current.open !== "confirm" || revision !== current.revision
     ) {
       throw new AttachmentOpenBlockedError();
     }
@@ -608,11 +682,10 @@ export class ChatService {
       attachment.storagePath,
     );
     if (observation.status !== "available") {
-      return {
-        ...this.toPublicAttachment(attachment),
+      return this.toPublicAttachment({
+        ...attachment,
         status: observation.status,
-        actions: this.actionCapabilities(attachment, observation.status),
-      };
+      });
     }
     const { byteSize, modifiedAt } = observation;
     if (byteSize === undefined || modifiedAt === undefined) {
@@ -628,13 +701,12 @@ export class ChatService {
         modifiedAt,
       );
     }
-    return {
-      ...this.toPublicAttachment(attachment),
+    return this.toPublicAttachment({
+      ...attachment,
       byteSize,
       modifiedAt,
       status: "available",
-      actions: this.actionCapabilities(attachment, "available"),
-    };
+    });
   }
 
   private requireScopedAttachment(
@@ -670,15 +742,7 @@ export class ChatService {
     if (status !== "available") return { open: "unavailable", reveal };
     try {
       const target = this.resolveAvailableTarget(attachment.storagePath);
-      return {
-        open: attachmentOpenPolicy({
-          displayFilename: attachment.filename,
-          managedFilename: target.managedFilename,
-          mode: target.mode,
-          platform: actions.platform,
-        }),
-        reveal,
-      };
+      return { ...this.opening(attachment, target), reveal };
     } catch {
       return { open: "unavailable", reveal };
     }

@@ -76,7 +76,8 @@ function attachment(
 /**
  * Release-maintained feature coverage (natural story; no reader exercises):
  * intro/budget: Pin, headings, emphasis, GFM table, project accent/title.
- * plan/weather: Todo, Risk, Attention, multiple labels, Markdown checklist.
+ * plan/packing/departure-check: task states, Attention, Markdown checklists.
+ * weather: Risk and Attention together.
  * reply/reply-breakfast/wishlist: named sender, grouping, attachment-only note.
  * research: blockquote, Markdown links and Links filter.
  * packing/wishlist: multiple text attachments, Files filter, inline code;
@@ -94,7 +95,7 @@ function attachment(
 const story: ExampleDetail = {
   kind: "example",
   slug: "weekend-trip",
-  revision: 3,
+  revision: 4,
   id,
   title: "🇳🇱 Trip to Amsterdam",
   description: "Canals, art, long breakfasts, and a winter escape with Maya.",
@@ -115,7 +116,8 @@ const story: ExampleDetail = {
       chatId: id,
       sender: null,
       createdAt: day + hour,
-      labels: ["todo"],
+      labels: [],
+      taskStatus: "in_progress",
       body: "**Before we go**\n\n- [x] Choose Amsterdam\n- [x] Agree on three days\n- [x] Reserve somewhere quiet\n- [ ] Choose a museum time\n- [ ] Save the arrival instructions\n- [ ] Leave one afternoon unplanned\n\nThree months should be plenty of time to arrange a weekend without turning it into a second job.",
     },
     {
@@ -155,7 +157,8 @@ const story: ExampleDetail = {
       chatId: id,
       sender: null,
       createdAt: day + 58 * hour,
-      labels: ["todo"],
+      labels: [],
+      taskStatus: "done",
       body: "The practical bits are in `packing-list.txt` and `booking-notes.txt`.\n\nFor any changes, **edit this file, don't create a copy**. Open the attachment from this chat in the usual editor and save it in place, so the same file stays with our plan. No more packing-list-final-final.\n\nWarm layers are already on the list. The power bank is still somewhere in the drawer.",
       attachments: [
         attachment("file", "packing", "packing-list.txt", day + 58 * hour),
@@ -204,7 +207,8 @@ const story: ExampleDetail = {
       chatId: id,
       sender: null,
       createdAt: Date.UTC(2026, 11, 14, 18),
-      labels: ["todo", "attention"],
+      labels: ["attention"],
+      taskStatus: "todo",
       body: "**Two days to go — final checks**\n\n- [ ] Check the weather and adjust the packing list\n- [ ] Confirm arrival instructions and museum time\n- [ ] Save travel details for offline use\n- [ ] Charge the power bank\n- [ ] Water the plants\n\nEverything important should fit in one bag. Leave room for a book on the way home.",
     },
     {
@@ -212,7 +216,8 @@ const story: ExampleDetail = {
       chatId: id,
       sender: null,
       createdAt: Date.UTC(2026, 11, 16, 7),
-      labels: ["todo"],
+      labels: [],
+      taskStatus: "todo",
       body: "**Amsterdam today.**\n\nOne last check: travel documents, phone, charger, keys, and the return journey. Message Maya before leaving.\n\nThe rest can wait until after breakfast.",
     },
     {
@@ -246,7 +251,13 @@ export function listExamples(): ExampleSummary[] {
   return [{ kind, slug, revision, title, description, accent }];
 }
 export function getExample(slug: string): ExampleDetail | undefined {
-  return slug === story.slug ? structuredClone(story) : undefined;
+  if (slug !== story.slug) return;
+  const example = structuredClone(story);
+  for (const note of example.notes) {
+    note.taskStatus ??= null;
+    if (note.taskStatus) note.labels.push("todo");
+  }
+  return example;
 }
 export function exampleFileContent(attachmentId: string): Buffer {
   const content = files.get(attachmentId);

@@ -1,3 +1,9 @@
+import type {
+  DateRange,
+  HistoryRequest,
+  MessageSearch,
+  SearchPage,
+} from "../domain/workspace-search.js";
 import type { ConversationDraft, DraftFields } from "../domain/drafts.js";
 import type {
   PreferenceInput,
@@ -12,11 +18,17 @@ import type {
 import type {
   Chat,
   ChatDetail,
+  DashboardTask,
   Note,
   ProjectPinState,
   ProjectArchiveState,
 } from "../domain/types.js";
 import type { Label } from "../domain/validation.js";
+import {
+  TASK_STATUSES,
+  type TaskStatus,
+  type TaskStatusChange,
+} from "../domain/task-status.js";
 import type {
   BackupPreview,
   ImportOptions,
@@ -24,6 +36,18 @@ import type {
   ProjectSelection,
 } from "../domain/database-transfer.js";
 export class NoteBodyConflictError extends Error {}
+
+export class TaskStatusConflictError extends Error {
+  constructor(
+    readonly taskStatus: TaskStatus | null,
+    message?: string,
+  ) {
+    super(
+      message ??
+        "The task status changed elsewhere. Choose a status to try again.",
+    );
+  }
+}
 
 export class ImportOutcomeUnknownError extends Error {
   constructor() {
@@ -69,6 +93,16 @@ export interface ApiClient {
     revision: string,
     createdAt?: number,
   ): Promise<SentDraft>;
+  getAttachmentRestriction(): Promise<{ restricted: boolean }>;
+  setAttachmentRestriction(
+    restricted: boolean,
+  ): Promise<{ restricted: boolean }>;
+  openConfirmedAttachment(
+    chatId: string,
+    noteId: string,
+    attachmentId: string,
+    revision: string,
+  ): Promise<void>;
   getPreferences(): Promise<WorkspacePreferences>;
   initializePreferences(input: PreferenceInput): Promise<WorkspacePreferences>;
   updatePreferences(input: PreferenceInput): Promise<WorkspacePreferences>;
@@ -77,7 +111,19 @@ export interface ApiClient {
   listExamples(): Promise<ExampleSummary[]>;
   getExample(slug: string): Promise<ExampleDetail>;
   copyExample(slug: string, revision: number): Promise<CopyExampleResult>;
+  matchingChats(range: DateRange, signal: AbortSignal): Promise<string[]>;
+  searchMessages(
+    input: MessageSearch,
+    signal: AbortSignal,
+  ): Promise<SearchPage>;
+  getHistory(
+    id: string,
+    input: HistoryRequest,
+    signal?: AbortSignal,
+  ): Promise<ChatDetail>;
   listChats(): Promise<Chat[]>;
+  listDashboardTasks(): Promise<DashboardTask[]>;
+  locateDashboardSource(noteId: string): Promise<{ chatId: string }>;
   getChat(id: string): Promise<ChatDetail>;
   createSubthread(
     id: string,
@@ -101,6 +147,11 @@ export interface ApiClient {
   ): Promise<Note>;
   deleteNote(chatId: string, noteId: string): Promise<void>;
   batchNotes(chatId: string, input: BatchNotesInput): Promise<void>;
+  setTaskStatus(
+    chatId: string,
+    noteId: string,
+    change: TaskStatusChange,
+  ): Promise<{ taskStatus: TaskStatus | null }>;
   setNoteLabel(
     chatId: string,
     noteId: string,
@@ -137,9 +188,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const payload = (await response.json().catch(() => null)) as {
       message?: string;
       code?: string;
+      taskStatus?: unknown;
     } | null;
     if (response.status === 409 && payload?.code === "note_body_conflict")
       throw new NoteBodyConflictError(payload.message);
+    if (
+      response.status === 409 &&
+      payload?.code === "task_status_conflict" &&
+      (payload.taskStatus === null ||
+        TASK_STATUSES.some((status) => status === payload.taskStatus))
+    ) {
+      throw new TaskStatusConflictError(
+        payload.taskStatus as TaskStatus | null,
+        payload.message,
+      );
+    }
     throw new RequestError(
       response.status,
       payload?.message ?? "The local service could not complete that request.",
@@ -166,14 +229,27 @@ export const apiClient: ApiClient = {
       method: "POST",
       body: JSON.stringify({ revision, createdAt }),
     }),
-  getPreferences: () => request("/api/preferences", { cache: "no-store" }),
+  getAttachmentRestriction: () =>
+    request("/api/preferences/attachment-opening", { cache: "no-store" }),
+  setAttachmentRestriction: (restricted) =>
+    request("/api/preferences/attachment-opening", {
+      method: "POST",
+      body: JSON.stringify({ restricted }),
+    }),
+  openConfirmedAttachment: (chatId, noteId, attachmentId, revision) =>
+    request<void>(
+      attachmentPath(chatId, noteId, attachmentId, "open-confirmed"),
+      { method: "POST", body: JSON.stringify({ revision }) },
+    ),
+  getPreferences: () =>
+    request("/api/preferences?dashboard=2", { cache: "no-store" }),
   initializePreferences: (input) =>
-    request("/api/preferences/initialize", {
+    request("/api/preferences/initialize?dashboard=2", {
       method: "POST",
       body: JSON.stringify(input),
     }),
   updatePreferences: (input) =>
-    request("/api/preferences", {
+    request("/api/preferences?dashboard=2", {
       method: "PATCH",
       body: JSON.stringify(input),
     }),
@@ -217,7 +293,30 @@ export const apiClient: ApiClient = {
       throw unknown();
     }
   },
+  matchingChats: (range, signal) =>
+    request<string[]>("/api/search/dates", {
+      method: "POST",
+      body: JSON.stringify(range),
+      signal,
+    }),
+  searchMessages: (input, signal) =>
+    request<SearchPage>("/api/search/messages", {
+      method: "POST",
+      body: JSON.stringify(input),
+      signal,
+    }),
+  getHistory: (id, input, signal) =>
+    request<ChatDetail>(`/api/chats/${encodeURIComponent(id)}/history`, {
+      method: "POST",
+      body: JSON.stringify(input),
+      signal,
+    }),
   listChats: () => request<Chat[]>("/api/chats"),
+  listDashboardTasks: () => request<DashboardTask[]>("/api/dashboard/tasks"),
+  locateDashboardSource: (noteId) =>
+    request<{ chatId: string }>(
+      `/api/dashboard/sources/${encodeURIComponent(noteId)}`,
+    ),
   getChat: (id) => request<ChatDetail>(`/api/chats/${encodeURIComponent(id)}`),
   createSubthread: (id, input) =>
     request<Chat>(`/api/chats/${encodeURIComponent(id)}/subthreads`, {
@@ -306,6 +405,14 @@ export const apiClient: ApiClient = {
       payload?.message ?? "The selected messages could not be processed.",
     );
   },
+  setTaskStatus: (chatId, noteId, change) =>
+    request(
+      `/api/chats/${encodeURIComponent(chatId)}/notes/${encodeURIComponent(noteId)}/task-status`,
+      {
+        method: "PUT",
+        body: JSON.stringify(change),
+      },
+    ),
   setNoteLabel: (chatId, noteId, label, applied) =>
     request<Label[]>(
       `/api/chats/${encodeURIComponent(chatId)}/notes/${encodeURIComponent(noteId)}/labels/${encodeURIComponent(label)}`,
@@ -382,7 +489,11 @@ function noteFormData(input: CreateNoteInput | UpdateNoteInput): FormData {
   if ("expectedBody" in input && input.expectedBody !== undefined) {
     form.set(
       "bodyChange",
-      JSON.stringify({ body: input.body, expectedBody: input.expectedBody }),
+      JSON.stringify({
+        body: input.body,
+        expectedBody: input.expectedBody,
+        expectedMetadata: input.expectedMetadata,
+      }),
     );
   } else if (input.body !== undefined) form.set("body", input.body);
   if (input.sender !== undefined) form.set("sender", input.sender ?? "");
@@ -405,7 +516,7 @@ export function attachmentPath(
   chatId: string,
   noteId: string,
   attachmentId: string,
-  action: "open" | "reveal" | "preview",
+  action: "open" | "open-confirmed" | "reveal" | "preview",
 ): string {
   return `/api/chats/${encodeURIComponent(chatId)}/notes/${encodeURIComponent(noteId)}/attachments/${encodeURIComponent(attachmentId)}/${action}`;
 }

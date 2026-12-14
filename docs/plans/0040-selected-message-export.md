@@ -11,7 +11,7 @@ Let someone who wasn't in the conversation understand a handful of notes: where 
 ## Context and reusable precedent
 
 - [Message selection](../../src/client/useMessageSelection.ts) already tracks visible IDs, range selection, the 1,000-message limit and the reading anchor. [The selection bar and destination picker](../../src/client/MessageBatchControls.tsx) already replace the composer and switch the main pane without a dialog. **Copy** in that bar duplicates messages into another conversation.
-- [ProjectWorkspace in App.tsx](../../src/client/App.tsx) already has the current conversation, root title, and visible notes sorted by timeline position. The [Markdown analysis](../../src/client/markdown-analysis.ts) parser already understands the app's [GFM features](https://github.com/remarkjs/remark-gfm), but its search text collapses whitespace and loses link targets. Reuse the parser setup, not that string.
+- [ProjectWorkspace in App.tsx](../../src/client/App.tsx) already has the current conversation, root title, and visible notes sorted by timeline position. The [Markdown analysis](../../src/domain/markdown-analysis.ts) parser already understands the app's [GFM features](https://github.com/remarkjs/remark-gfm), but its search text collapses whitespace and loses link targets. Reuse the parser setup, not that string.
 - [The design contract](../../DESIGN.md) and [selection specimen](../../branding/threadstr/ui/index.html#message-selection) supply the selection bar, Edit workspace gutters, type, checked/focus states and buttons. The mock uses the application stylesheet. No shared rule changes at proposal time.
 
 ## Proposed design

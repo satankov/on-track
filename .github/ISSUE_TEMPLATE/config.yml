@@ -1,2 +1,5 @@
 blank_issues_enabled: false
-contact_links: []
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/satankov/on-track/security/advisories/new
+    about: Use private reporting for suspected vulnerabilities. Omit personal data, credentials and real project files.

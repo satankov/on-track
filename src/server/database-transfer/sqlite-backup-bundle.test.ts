@@ -4,6 +4,11 @@ import {
   rewindToSchema12,
   rewindToSchema13,
   rewindToSchema14,
+  rewindToSchema15,
+  rewindToSchema16,
+  rewindToSchema17,
+  rewindToSchema18,
+  rewindToSchema19,
 } from "../../test/legacy-database.js";
 import { insertProjectLabel, seedProjectLabels } from "../db/project-labels.js";
 import { readPreferences, writePreferences } from "../db/preferences.js";
@@ -34,12 +39,14 @@ import {
 import {
   DEFAULT_SQLITE_BACKUP_BUNDLE_LIMITS,
   SQL_ON_TRACK_BACKUP_APPLICATION_ID,
+  SQL_ON_TRACK_BACKUP_SCHEMA_VERSION,
   SqliteBackupBundleValidationError,
   createSqliteBackupBundle,
   prepareSqliteBackupBundle,
   readBackupProjects,
   validatePreparedSqliteBackupDatabase,
   validatePreparedSqliteBackupRestore,
+  validateRecoverableSqliteBackupDatabase,
   validateSqliteBackupBundle,
 } from "./sqlite-backup-bundle.js";
 import { ManagedRestoreCoordinator } from "./restore-journal.js";
@@ -68,6 +75,25 @@ describe("SQLite backup bundle", () => {
   afterEach(() => {
     if (sourceDatabase.open) sourceDatabase.close();
     rmSync(directory, { recursive: true, force: true });
+  });
+
+  it("recovers an exact previously committed schema-15 restore before startup migrates it", () => {
+    sourceDatabase.exec("UPDATE notes SET task_status='in_progress'");
+    rewindToSchema15(sourceDatabase);
+    expect(() => validatePreparedSqliteBackupDatabase(sourcePath)).toThrow(
+      SqliteBackupBundleValidationError,
+    );
+    validateRecoverableSqliteBackupDatabase(sourcePath, directory);
+    sourceDatabase.exec("CREATE INDEX unexpected ON notes(body)");
+    expect(() =>
+      validateRecoverableSqliteBackupDatabase(sourcePath, directory),
+    ).toThrow(SqliteBackupBundleValidationError);
+    sourceDatabase.exec("DROP INDEX unexpected");
+    sourceDatabase.close();
+    sourceDatabase = openDatabase(sourcePath);
+    expect(
+      sourceDatabase.prepare("SELECT task_status FROM notes").pluck().all(),
+    ).toEqual(["todo"]);
   });
 
   it.each([
@@ -119,11 +145,45 @@ describe("SQLite backup bundle", () => {
     },
   );
 
-  it.each([11, 12, 13, 14])(
+  it("cannot export or restore a relaxed attachment opening policy", async () => {
+    const bundlePath = join(directory, "policy.on-track-backup");
+    const read = (database: Database.Database) =>
+      database
+        .prepare("SELECT restrict_attachment_types FROM workspace_preferences")
+        .pluck()
+        .get();
+    sourceDatabase.exec(
+      "UPDATE workspace_preferences SET restrict_attachment_types=0",
+    );
+    await createSqliteBackupBundle({
+      sourceDatabase,
+      destinationPath: bundlePath,
+      attachmentStore: new ManagedAttachmentStore(directory),
+    });
+    expect(read(sourceDatabase)).toBe(0);
+    mutateBundle(bundlePath, (bundle) => {
+      expect(read(bundle)).toBe(1);
+      bundle.exec(
+        "UPDATE workspace_preferences SET restrict_attachment_types=0",
+      );
+    });
+    const prepared = prepareSqliteBackupBundle({
+      bundlePath,
+      workspace: createRestoreWorkspace(directory, "policy"),
+    });
+    const candidate = new Database(prepared.candidateDatabasePath);
+    try {
+      expect(read(candidate)).toBe(1);
+    } finally {
+      candidate.close();
+    }
+  });
+
+  it.each([11, 12, 13, 14, 15, 16, 17, 18, 19])(
     "restores schema %i projects with the original plain accent and note attachment",
     async (version) => {
       sourceDatabase.exec(
-        "UPDATE workspace_preferences SET theme='dark', initialized=1",
+        "UPDATE workspace_preferences SET theme='dark', initialized=1, dashboard_compact=1, dashboard_subthreads=1; UPDATE notes SET task_status='todo'",
       );
       const store = new ManagedAttachmentStore(directory);
       const legacyFile = store.create({
@@ -143,7 +203,12 @@ describe("SQLite backup bundle", () => {
         attachmentStore: store,
       });
       mutateBundle(bundlePath, (legacy) => {
-        if (version === 14) rewindToSchema14(legacy);
+        if (version === 19) rewindToSchema19(legacy);
+        else if (version === 18) rewindToSchema18(legacy);
+        else if (version === 17) rewindToSchema17(legacy);
+        else if (version === 16) rewindToSchema16(legacy);
+        else if (version === 15) rewindToSchema15(legacy);
+        else if (version === 14) rewindToSchema14(legacy);
         else if (version === 13) rewindToSchema13(legacy);
         else if (version === 12) rewindToSchema12(legacy);
         else rewindToSchema11(legacy);
@@ -181,16 +246,115 @@ describe("SQLite backup bundle", () => {
         expect(readPreferences(candidate)).toMatchObject({
           theme: "dark",
           alwaysShowMessageTime: true,
+          dashboard: {
+            ...DEFAULT_PREFERENCES.dashboard,
+            compact: version >= 17,
+            subthreads: version >= 18,
+          },
         });
         expect(
           candidate.prepare("SELECT manual_alert FROM chats").pluck().all(),
         ).toEqual([0]);
         expect(
-          candidate.prepare("SELECT body FROM notes").pluck().all(),
-        ).toEqual(["Plan"]);
+          candidate.prepare("SELECT body,task_status FROM notes").all(),
+        ).toEqual([{ body: "Plan", task_status: "todo" }]);
       } finally {
         candidate.close();
       }
+    },
+  );
+
+  it.each([
+    ["all", "all"],
+    ["all", "selected"],
+    ["selected", "all"],
+  ] as const)(
+    "preserves each note's status and owner through a %s export and %s import with restore or merge",
+    async (exportScope, importScope) => {
+      sourceDatabase.exec(`
+        INSERT INTO chats(id,title,accent,created_at,updated_at,project_id) VALUES
+          ('child','Child','ocean',2,2,'chat-a'), ('other','Other','ocean',1,1,NULL);
+        UPDATE notes SET task_status='in_progress' WHERE id='note-a';
+        INSERT INTO notes(id,chat_id,body,created_at,task_status) VALUES
+          ('done','child','File booking',2,'done'), ('todo','child','Get tickets',3,'todo'),
+          ('plain','child','Train times',4,NULL), ('exclude','other','Outside selection',5,'todo');
+      `);
+      for (const id of ["child", "other"])
+        seedProjectLabels(sourceDatabase, id);
+      const bundlePath = join(directory, "tasks.on-track-backup");
+      const manifest = await createSqliteBackupBundle({
+        sourceDatabase,
+        destinationPath: bundlePath,
+        selection: exportScope === "all" ? "all" : ["chat-a"],
+        attachmentStore: { read: vi.fn() },
+      });
+      expect(manifest.schemaVersion).toBe(SQL_ON_TRACK_BACKUP_SCHEMA_VERSION);
+      const prepared = prepareSqliteBackupBundle({
+        bundlePath,
+        workspace: createRestoreWorkspace(directory, "tasks"),
+        selection: importScope === "all" ? "all" : ["chat-a"],
+      });
+      const restored = new Database(prepared.candidateDatabasePath, {
+        readonly: true,
+      });
+      const target = openDatabase(join(directory, "merge.sqlite"));
+      const statuses = (db: Database.Database) =>
+        db
+          .prepare(
+            "SELECT c.title, n.body, n.task_status FROM notes n JOIN chats c ON c.id=n.chat_id ORDER BY n.body",
+          )
+          .all();
+      const expected = [
+        { title: "Child", body: "File booking", task_status: "done" },
+        { title: "Child", body: "Get tickets", task_status: "todo" },
+        ...(exportScope === "all" && importScope === "all"
+          ? [{ title: "Other", body: "Outside selection", task_status: "todo" }]
+          : []),
+        { title: "Roadmap", body: "Plan", task_status: "in_progress" },
+        { title: "Child", body: "Train times", task_status: null },
+      ];
+      try {
+        expect(statuses(restored)).toEqual(expected);
+        mergePreparedProjects({
+          database: target,
+          candidateDatabasePath: prepared.candidateDatabasePath,
+          candidateDataDirectory: prepared.candidateDataDirectory,
+          dataDirectory: directory,
+          now: 1,
+        });
+        expect(statuses(target)).toEqual(expected);
+        expect(
+          target
+            .prepare("SELECT id FROM notes WHERE body='File booking'")
+            .pluck()
+            .get(),
+        ).not.toBe("done");
+      } finally {
+        target.close();
+        restored.close();
+      }
+    },
+  );
+
+  it.each([
+    "UPDATE notes SET task_status='unknown'",
+    "INSERT INTO note_labels(note_id,chat_id,label) VALUES('note-a','chat-a','todo')",
+  ])(
+    "rejects invalid task data before staging a bundle: %s",
+    async (mutation) => {
+      const bundlePath = join(directory, "invalid-task.on-track-backup");
+      await createSqliteBackupBundle({
+        sourceDatabase,
+        destinationPath: bundlePath,
+        attachmentStore: { read: vi.fn() },
+      });
+      mutateBundle(bundlePath, (bundle) => {
+        bundle.pragma("ignore_check_constraints=ON");
+        bundle.exec(mutation);
+      });
+      expect(() => validateSqliteBackupBundle(bundlePath)).toThrow(
+        SqliteBackupBundleValidationError,
+      );
     },
   );
 
@@ -523,7 +687,7 @@ describe("SQLite backup bundle", () => {
           .prepare("SELECT schema_version FROM app_metadata")
           .pluck()
           .get(),
-      ).toBe(15);
+      ).toBe(SQL_ON_TRACK_BACKUP_SCHEMA_VERSION);
       expect(candidate.pragma("foreign_key_check")).toEqual([]);
     } finally {
       candidate.close();
@@ -631,7 +795,7 @@ describe("SQLite backup bundle", () => {
             .prepare("SELECT schema_version FROM app_metadata")
             .pluck()
             .get(),
-        ).toBe(15);
+        ).toBe(SQL_ON_TRACK_BACKUP_SCHEMA_VERSION);
       } finally {
         candidate.close();
       }
@@ -641,9 +805,15 @@ describe("SQLite backup bundle", () => {
   it.each([
     "UPDATE workspace_preferences SET theme='invalid'",
     "UPDATE workspace_preferences SET initialized=2",
+    "UPDATE workspace_preferences SET restrict_attachment_types=2",
     "UPDATE workspace_preferences SET always_show_message_time=2",
+    "UPDATE workspace_preferences SET dashboard_sort='invalid'",
+    "UPDATE workspace_preferences SET dashboard_grouped=2",
+    "UPDATE workspace_preferences SET dashboard_subthreads=2",
     "UPDATE chats SET manual_alert=2 WHERE id='chat-b'",
     "UPDATE chats SET accent_style='unknown' WHERE id='chat-b'",
+    "UPDATE chats SET accent_neutral='ink' WHERE id='chat-b'",
+    "UPDATE chats SET accent='ocean',accent_neutral='linen' WHERE id='chat-b'",
     "UPDATE project_labels SET name_key='wrong' WHERE chat_id='chat-b' AND id='todo'",
     "UPDATE project_labels SET position=99 WHERE chat_id='chat-b' AND id='todo'",
     "UPDATE project_labels SET name='123456789',name_key='123456789' WHERE chat_id='chat-b' AND builtin=0",
@@ -724,7 +894,7 @@ describe("SQLite backup bundle", () => {
     );
     expect(manifest).toEqual({
       formatVersion: 1,
-      schemaVersion: 15,
+      schemaVersion: SQL_ON_TRACK_BACKUP_SCHEMA_VERSION,
       createdAt: 1_725_000_100_000,
       attachmentCount: 1,
       totalBytes: 12,
@@ -1771,7 +1941,7 @@ describe("SQLite backup bundle", () => {
     });
 
     expect(validateSqliteBackupBundle(bundlePath)).toMatchObject({
-      schemaVersion: 15,
+      schemaVersion: SQL_ON_TRACK_BACKUP_SCHEMA_VERSION,
     });
     const prepared = prepareSqliteBackupBundle({
       bundlePath,
@@ -1909,7 +2079,7 @@ describe("SQLite backup bundle", () => {
     });
 
     expect(validateSqliteBackupBundle(bundlePath)).toMatchObject({
-      schemaVersion: 15,
+      schemaVersion: SQL_ON_TRACK_BACKUP_SCHEMA_VERSION,
     });
     const prepared = prepareSqliteBackupBundle({
       bundlePath,
@@ -1994,7 +2164,7 @@ describe("SQLite backup bundle", () => {
           .prepare("SELECT schema_version FROM app_metadata WHERE id = 1")
           .pluck()
           .get(),
-      ).toBe(15);
+      ).toBe(SQL_ON_TRACK_BACKUP_SCHEMA_VERSION);
       expect(
         candidate
           .prepare("SELECT sender FROM notes WHERE id = 'note-a'")
@@ -2048,7 +2218,7 @@ describe("SQLite backup bundle", () => {
           .prepare("SELECT schema_version FROM app_metadata WHERE id = 1")
           .pluck()
           .get(),
-      ).toBe(15);
+      ).toBe(SQL_ON_TRACK_BACKUP_SCHEMA_VERSION);
       expect(
         candidate
           .prepare(
@@ -2169,7 +2339,7 @@ describe("SQLite backup bundle", () => {
           .prepare("SELECT schema_version FROM app_metadata WHERE id = 1")
           .pluck()
           .get(),
-      ).toBe(15);
+      ).toBe(SQL_ON_TRACK_BACKUP_SCHEMA_VERSION);
       expect(
         candidate
           .prepare("SELECT pinned_at FROM chats WHERE id = 'chat-a'")

@@ -1,3 +1,8 @@
+import type {
+  DateRange,
+  HistoryRequest,
+  HistoryCursor,
+} from "../../domain/workspace-search.js";
 import { DraftRepository } from "./drafts.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -7,7 +12,11 @@ import {
   BatchContentsChangedError,
   type PreparedAttachment,
 } from "./batch-notes.js";
-import { storedAccent, type AccentStyle } from "./project-accent.js";
+import {
+  storedAccent,
+  type AccentStyle,
+  type StoredNeutral,
+} from "./project-accent.js";
 import {
   insertProjectLabel,
   readProjectLabels,
@@ -16,11 +25,13 @@ import {
   InvalidLabelConfigurationError,
 } from "./project-labels.js";
 import type { LabelConfiguration, ProjectLabel } from "../../domain/labels.js";
+import type { TaskStatus, TaskStatusChange } from "../../domain/task-status.js";
 import { readNoteLabelFields } from "./message-label-transfer.js";
 import type Database from "better-sqlite3";
 
 import type {
   Chat,
+  DashboardTask,
   Note,
   NoteAttachment,
   ProjectPinState,
@@ -33,6 +44,7 @@ import {
   type AccentFamily,
   type ConfigurableLabel,
   type BatchNotesInput,
+  type EditMetadata,
   type Label,
 } from "../../domain/validation.js";
 
@@ -40,6 +52,7 @@ interface ChatRow {
   project_id: string | null;
   effective_accent: AccentFamily;
   effective_accent_style: AccentStyle;
+  effective_accent_neutral: StoredNeutral;
   origin_id: string | null;
   source_chat_id: string | null;
   source_note_id: string | null;
@@ -67,6 +80,7 @@ interface NoteRow {
   body: string;
   sender: string | null;
   created_at: number;
+  task_status: TaskStatus | null;
 }
 
 interface NoteAttachmentRow {
@@ -92,9 +106,11 @@ function toChat(
     id: row.id,
     title: row.title,
     accent:
-      row.effective_accent_style === "gradient"
-        ? `${row.effective_accent}-gradient`
-        : row.effective_accent,
+      row.effective_accent_neutral !== "none"
+        ? row.effective_accent_neutral
+        : row.effective_accent_style === "gradient"
+          ? `${row.effective_accent}-gradient`
+          : row.effective_accent,
     projectId: row.project_id,
     origin:
       row.origin_id == null
@@ -154,6 +170,7 @@ function toNote(
     body: row.body,
     sender: row.sender,
     createdAt: row.created_at,
+    taskStatus: row.task_status,
     ...labelFields,
     attachments,
   };
@@ -166,6 +183,14 @@ export class ArchivedProjectPinError extends Error {
 }
 
 export class NoteBodyConflictError extends Error {}
+
+export class TaskStatusConflictError extends Error {
+  constructor(readonly taskStatus: TaskStatus | null) {
+    super(
+      "This task changed in another window. Review its current status before choosing again.",
+    );
+  }
+}
 
 export class InvalidAttachmentSelectionError extends Error {
   constructor() {
@@ -182,11 +207,17 @@ export class InvalidSubthreadError extends Error {
 
 const CHAT_SELECT = `SELECT chats.*, COALESCE(root.accent, chats.accent) AS effective_accent,
   COALESCE(root.accent_style, chats.accent_style) AS effective_accent_style,
+  COALESCE(root.accent_neutral, chats.accent_neutral) AS effective_accent_neutral,
   origin.chat_id AS origin_id, origin.source_chat_id, origin.source_note_id,
   COALESCE(source_note.created_at, origin.source_note_created_at) AS source_note_created_at, origin.source_note_position_id
   FROM chats LEFT JOIN chats AS root ON root.id = chats.project_id
   LEFT JOIN subthread_origins AS origin ON origin.chat_id = chats.id
   LEFT JOIN notes AS source_note ON source_note.id = origin.source_note_id`;
+
+const ACTIVE_DASHBOARD_SOURCES = `FROM notes
+  JOIN chats AS owner ON owner.id = notes.chat_id
+  JOIN chats AS root ON root.id = COALESCE(owner.project_id, owner.id)
+  WHERE owner.archived_at IS NULL AND root.archived_at IS NULL`;
 
 export class SqliteChatRepository {
   readonly drafts: DraftRepository;
@@ -203,8 +234,8 @@ export class SqliteChatRepository {
     const create = this.database.transaction(() => {
       this.database
         .prepare(
-          `INSERT INTO chats (id, title, accent, accent_style, created_at, updated_at)
-           VALUES (@id, @title, @accent, @accent_style, @now, @now)`,
+          `INSERT INTO chats (id, title, accent, accent_style, accent_neutral, created_at, updated_at)
+           VALUES (@id, @title, @accent, @accent_style, @accent_neutral, @now, @now)`,
         )
         .run({ ...input, ...storedAccent(input.accent) });
       seedProjectLabels(this.database, input.id);
@@ -234,8 +265,8 @@ export class SqliteChatRepository {
         throw new InvalidSubthreadError();
       this.database
         .prepare(
-          `INSERT INTO chats (id, title, accent, accent_style, created_at, updated_at, project_id, collapse_long_messages)
-        VALUES (@id, @title, @accent, @accent_style, @now, @now, @projectId, @collapseLongMessages)`,
+          `INSERT INTO chats (id, title, accent, accent_style, accent_neutral, created_at, updated_at, project_id, collapse_long_messages)
+        VALUES (@id, @title, @accent, @accent_style, @accent_neutral, @now, @now, @projectId, @collapseLongMessages)`,
         )
         .run({
           id: input.id,
@@ -293,7 +324,39 @@ export class SqliteChatRepository {
     );
   }
 
-  getChat(id: string, now = Date.now()): Chat | undefined {
+  listDashboardTasks(): DashboardTask[] {
+    const tasks = this.database
+      .prepare<[], Omit<DashboardTask, "attention"> & { attention: number }>(
+        `SELECT notes.id, notes.chat_id AS chatId, root.id AS projectId,
+                substr(notes.body, 1, 512) AS body, notes.created_at AS createdAt,
+                notes.task_status AS taskStatus,
+                EXISTS(SELECT 1 FROM note_labels
+                       WHERE note_id = notes.id AND label = 'attention') AS attention,
+                (SELECT filename FROM note_attachments WHERE note_id = notes.id
+                 ORDER BY position IS NULL, position, created_at, id LIMIT 1) AS firstFilename,
+                (SELECT COUNT(*) FROM note_attachments WHERE note_id = notes.id) AS fileCount
+         ${ACTIVE_DASHBOARD_SOURCES} AND notes.task_status IS NOT NULL`,
+      )
+      .all();
+    return tasks.map((task) => ({
+      ...task,
+      attention: Boolean(task.attention),
+    }));
+  }
+
+  locateDashboardSource(noteId: string): { chatId: string } | undefined {
+    return this.database
+      .prepare<[string], { chatId: string }>(
+        `SELECT notes.chat_id AS chatId ${ACTIVE_DASHBOARD_SOURCES} AND notes.id = ?`,
+      )
+      .get(noteId);
+  }
+
+  getChat(
+    id: string,
+    now = Date.now(),
+    includeAttention = true,
+  ): Chat | undefined {
     const row = this.database
       .prepare(`${CHAT_SELECT} WHERE chats.id = ?`)
       .get(id) as ChatRow | undefined;
@@ -301,7 +364,9 @@ export class SqliteChatRepository {
     return toChat(
       row,
       readProjectLabels(this.database, id),
-      this.listSidebarSummariesForChats([id], now).get(id),
+      includeAttention
+        ? this.listSidebarSummariesForChats([id], now).get(id)
+        : undefined,
     );
   }
 
@@ -328,12 +393,13 @@ export class SqliteChatRepository {
            SET title = COALESCE(@title, title),
                accent = COALESCE(@accent, accent),
                accent_style = COALESCE(@accent_style, accent_style),
+               accent_neutral = COALESCE(@accent_neutral, accent_neutral),
                collapse_long_messages = COALESCE(
                  @collapseLongMessages,
                  collapse_long_messages
                ),
                updated_at = CASE WHEN (@title IS NOT NULL AND @title != title)
-                 OR (@accent IS NOT NULL AND (@accent != accent OR @accent_style != accent_style))
+                 OR (@accent IS NOT NULL AND (@accent != accent OR @accent_style != accent_style OR @accent_neutral != accent_neutral))
                  OR (@collapseLongMessages IS NOT NULL AND @collapseLongMessages != collapse_long_messages) THEN @now ELSE updated_at END
            WHERE id = @id`,
         )
@@ -341,7 +407,7 @@ export class SqliteChatRepository {
           id,
           title: input.title ?? null,
           ...(input.accent === undefined
-            ? { accent: null, accent_style: null }
+            ? { accent: null, accent_style: null, accent_neutral: null }
             : storedAccent(input.accent)),
           collapseLongMessages:
             input.collapseLongMessages === undefined
@@ -524,22 +590,93 @@ export class SqliteChatRepository {
          ORDER BY created_at ASC, id ASC`,
       )
       .all(chatId) as NoteRow[];
+    return this.hydrateNotes(rows, chatId);
+  }
+
+  matchingChats({ from, until }: DateRange): string[] {
+    return this.database
+      .prepare(
+        `SELECT c.id FROM chats c WHERE EXISTS (
+      SELECT 1 FROM notes n WHERE n.chat_id=c.id AND n.created_at>=? AND n.created_at<?
+    )`,
+      )
+      .pluck()
+      .all(from, until) as string[];
+  }
+
+  listHistoryPage(chatId: string, request: HistoryRequest) {
+    const { range, around, before, after } = request;
+    const bounds = range ? " AND created_at>=? AND created_at<?" : "";
+    const values = range ? [range.from, range.until] : [];
+    function cursor(row: NoteRow) {
+      return { id: row.id, createdAt: row.created_at };
+    }
+    const read = (
+      direction: "<" | ">" | ">=",
+      limit: number,
+      anchor?: HistoryCursor,
+    ) => {
+      const order = direction === "<" ? "DESC" : "ASC";
+      const bound = anchor ? ` AND (created_at,id) ${direction} (?,?)` : "";
+      return this.database
+        .prepare(
+          `SELECT * FROM notes WHERE chat_id=?${bound}${bounds}
+        ORDER BY created_at ${order},id ${order} LIMIT ?`,
+        )
+        .all(
+          chatId,
+          ...(anchor ? [anchor.createdAt, anchor.id] : []),
+          ...values,
+          limit,
+        ) as NoteRow[];
+    };
+    let rows: NoteRow[];
+    if (around) {
+      const target = this.database
+        .prepare(`SELECT * FROM notes WHERE chat_id=?${bounds} AND id=?`)
+        .get(chatId, ...values, around) as NoteRow | undefined;
+      if (!target) return undefined;
+      const point = cursor(target);
+      rows = [...read("<", 50, point).reverse(), ...read(">=", 50, point)];
+    } else
+      rows = after ? read(">", 100, after) : read("<", 100, before).reverse();
+    const first = rows[0],
+      last = rows.at(-1);
+    return {
+      notes: this.hydrateNotes(rows),
+      window: {
+        first: first && cursor(first),
+        last: last && cursor(last),
+        earlier: !!first && read("<", 1, cursor(first)).length > 0,
+        later: !!last && read(">", 1, cursor(last)).length > 0,
+      },
+    };
+  }
+
+  private hydrateNotes(rows: NoteRow[], chatId?: string) {
+    if (!rows.length) return [];
+    const filter =
+      chatId === undefined
+        ? "WHERE a.note_id IN (SELECT value FROM json_each(?))"
+        : "INNER JOIN notes n ON n.id=a.note_id WHERE n.chat_id=?";
+    const key = chatId ?? JSON.stringify(rows.map((row) => row.id));
     const attachmentRows = this.database
       .prepare(
-        `SELECT note_attachments.*
-         FROM note_attachments
-         INNER JOIN notes ON notes.id = note_attachments.note_id
-         WHERE notes.chat_id = ?
-         ORDER BY note_attachments.position IS NULL, note_attachments.position, note_attachments.created_at ASC, note_attachments.id ASC`,
+        `SELECT a.* FROM note_attachments a ${filter}
+         ORDER BY a.position IS NULL, a.position, a.created_at ASC, a.id ASC`,
       )
-      .all(chatId) as NoteAttachmentRow[];
+      .all(key) as NoteAttachmentRow[];
     const attachmentsByNote = new Map<string, StoredNoteAttachment[]>();
     for (const row of attachmentRows) {
       const current = attachmentsByNote.get(row.note_id) ?? [];
       current.push(toStoredAttachment(row));
       attachmentsByNote.set(row.note_id, current);
     }
-    const labelsByNote = readNoteLabelFields(this.database, "chat", chatId);
+    const labelsByNote = readNoteLabelFields(
+      this.database,
+      chatId === undefined ? "notes" : "chat",
+      key,
+    );
     return rows.map((row) => ({
       ...toNote(row, [], labelsByNote.get(row.id)),
       attachments: attachmentsByNote.get(row.id) ?? [],
@@ -552,6 +689,7 @@ export class SqliteChatRepository {
     input: {
       body?: string;
       expectedBody?: string;
+      expectedMetadata?: EditMetadata;
       sender?: string | null;
       createdAt?: number;
       now: number;
@@ -579,6 +717,19 @@ export class SqliteChatRepository {
         throw new NoteBodyConflictError();
       }
       const existingAttachments = this.listStoredAttachments(noteId);
+      // A full edit replaces the file list. A body-only comparison cannot
+      // detect files added in another window since the editor opened.
+      const expected = input.expectedMetadata;
+      if (
+        expected &&
+        (existing.created_at !== expected.createdAt ||
+          existing.sender !== expected.sender ||
+          existingAttachments.length !== expected.attachmentIds.length ||
+          existingAttachments.some(
+            (file) => !expected.attachmentIds.includes(file.id),
+          ))
+      )
+        throw new NoteBodyConflictError();
       if (input.keepAttachmentIds !== undefined) {
         const existingAttachmentIds = new Set(
           existingAttachments.map((attachment) => attachment.id),
@@ -781,6 +932,53 @@ export class SqliteChatRepository {
       .immediate();
   }
 
+  private storedTaskStatus(
+    chatId: string,
+    noteId: string,
+  ): TaskStatus | null | undefined {
+    return this.database
+      .prepare("SELECT task_status FROM notes WHERE id = ? AND chat_id = ?")
+      .pluck()
+      .get(noteId, chatId) as TaskStatus | null | undefined;
+  }
+
+  private labelEnabled(chatId: string, label: Label): boolean {
+    return Boolean(
+      this.database
+        .prepare(
+          "SELECT 1 FROM project_labels WHERE chat_id = ? AND id = ? AND enabled = 1",
+        )
+        .pluck()
+        .get(chatId, label),
+    );
+  }
+
+  /** The caller holds an immediate transaction from the scoped read through the write. */
+  private changeTaskStatus(
+    chatId: string,
+    noteId: string,
+    current: TaskStatus | null,
+    change: TaskStatusChange,
+  ) {
+    if (current === change.status) return { taskStatus: current };
+    if (current !== change.expected) throw new TaskStatusConflictError(current);
+    if (current === null && !this.labelEnabled(chatId, "todo")) return null;
+    this.database
+      .prepare("UPDATE notes SET task_status = ? WHERE id = ? AND chat_id = ?")
+      .run(change.status, noteId, chatId);
+    return { taskStatus: change.status };
+  }
+
+  setTaskStatus(chatId: string, noteId: string, change: TaskStatusChange) {
+    return this.database
+      .transaction(() => {
+        const current = this.storedTaskStatus(chatId, noteId);
+        if (current === undefined) return undefined;
+        return this.changeTaskStatus(chatId, noteId, current, change);
+      })
+      .immediate();
+  }
+
   setNoteLabel(
     chatId: string,
     noteId: string,
@@ -788,23 +986,17 @@ export class SqliteChatRepository {
     applied: boolean,
   ): Label[] | null | undefined {
     const change = this.database.transaction(() => {
-      const noteExists = this.database
-        .prepare("SELECT 1 FROM notes WHERE id = ? AND chat_id = ?")
-        .pluck()
-        .get(noteId, chatId);
-      if (!noteExists) return undefined;
-
-      if (applied) {
-        const enabled = this.database
-          .prepare(
-            "SELECT 1 FROM project_labels WHERE chat_id = ? AND id = ? AND enabled = 1",
-          )
-          .pluck()
-          .get(chatId, label);
-        if (!enabled) return null;
-      }
-
-      if (applied) {
+      const current = this.storedTaskStatus(chatId, noteId);
+      if (current === undefined) return undefined;
+      if (label === "todo") {
+        // A legacy add can acknowledge any task. A legacy remove knows only the To do state.
+        const change: TaskStatusChange = applied
+          ? { expected: null, status: current ?? "todo" }
+          : { expected: "todo", status: null };
+        if (!this.changeTaskStatus(chatId, noteId, current, change))
+          return null;
+      } else if (applied) {
+        if (!this.labelEnabled(chatId, label)) return null;
         this.database
           .prepare(
             "INSERT OR IGNORE INTO note_labels (note_id, chat_id, label) VALUES (?, ?, ?)",
@@ -825,7 +1017,7 @@ export class SqliteChatRepository {
           ?.labels ?? []
       );
     });
-    return change();
+    return change.immediate();
   }
 
   private refreshChatActivity(chatId: string, fallbackNow?: number): void {

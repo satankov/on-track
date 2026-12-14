@@ -138,7 +138,9 @@ test("reveals a message time on demand without moving its bubble", async ({
   await page
     .getByRole("button", { name: "Search messages", exact: true })
     .click();
-  await page.getByRole("searchbox").fill("send time");
+  await page
+    .getByRole("searchbox", { name: "Search messages" })
+    .fill("send time");
   await page.getByRole("checkbox", { name: "Project", exact: true }).check();
   await expect(page.locator(".project-search-result time")).toHaveCSS(
     "opacity",
@@ -206,11 +208,11 @@ test("creates five compact custom labels, combines filters and retains disabled 
   if (!isMobile) {
     await page.setViewportSize({ width: 1024, height: 600 });
     const first = page.getByRole("button", {
-      name: "Reorder Todo",
+      name: "Reorder Decision",
       exact: true,
     });
     await first.scrollIntoViewIfNeeded();
-    const scroller = page.getByRole("main", { name: "Edit project" });
+    const scroller = page.locator(".project-edit-fields");
     const before = await scroller.evaluate((element) => element.scrollTop);
     const origin = (await first.boundingBox())!;
     await page.mouse.move(
@@ -227,7 +229,7 @@ test("creates five compact custom labels, combines filters and retains disabled 
     await expect(first).toHaveAttribute("aria-pressed", "false");
     await expect(
       page.getByRole("button", { name: /^Reorder / }).first(),
-    ).toHaveAttribute("aria-label", "Reorder Todo");
+    ).toHaveAttribute("aria-label", "Reorder Decision");
     await page.setViewportSize({ width: 1440, height: 900 });
     await first.scrollIntoViewIfNeeded();
     const nearEdge = (await first.boundingBox())!;
@@ -243,7 +245,7 @@ test("creates five compact custom labels, combines filters and retains disabled 
     await page.mouse.up();
     await expect(
       page.getByRole("button", { name: /^Reorder / }).first(),
-    ).toHaveAttribute("aria-label", "Reorder Todo");
+    ).toHaveAttribute("aria-label", "Reorder Decision");
   }
   if (isMobile) {
     await reviewHandle.tap();
@@ -411,7 +413,7 @@ test("creates five compact custom labels, combines filters and retains disabled 
   const enabledBounds = (await page
     .getByRole("checkbox", { name: "Enable Checked", exact: true })
     .boundingBox())!;
-  expect(removeBounds.x).toBeGreaterThan(enabledBounds.x + enabledBounds.width);
+  expect(removeBounds.x + removeBounds.width).toBeLessThan(enabledBounds.x);
   await remove.click();
   await expect(
     page.getByRole("button", { name: "Reorder Checked" }),
@@ -602,6 +604,38 @@ test("validates inline, aligns rows and saves cleared custom labels without losi
       }),
     );
   for (const row of dimensions) expect(row).toEqual(dimensions[0]);
+  const editor = page.locator(".project-edit-workspace");
+  const actions = [
+    page.getByRole("button", { name: "Back to project" }),
+    page.getByRole("button", { name: "Save changes" }),
+  ];
+  await page.setViewportSize({ width: 1024, height: 580 });
+  const actionY = async () =>
+    Promise.all(
+      actions.map((el) =>
+        el.evaluate((node) => node.getBoundingClientRect().y),
+      ),
+    );
+  const before = await actionY();
+  await editor
+    .getByText("Collapse long messages by default")
+    .scrollIntoViewIfNeeded();
+  for (const action of actions)
+    await expect(action).toBeInViewport({ ratio: 1 });
+  expect(await actionY()).toEqual(before);
+  const margins = await editor
+    .locator("input[type=checkbox]")
+    .evaluateAll((inputs) =>
+      inputs.map(
+        (n) =>
+          n
+            .closest(".project-label-options, .project-message-display-option")!
+            .getBoundingClientRect().right - n.getBoundingClientRect().right,
+      ),
+    );
+  expect(margins.length).toBeGreaterThan(5);
+  for (const margin of margins) expect(margin).toBeCloseTo(11, 0);
+  await page.setViewportSize({ width: 1440, height: 900 });
   for (const theme of ["light", "neutral", "dark"]) {
     await request.patch(`${localApp.url}/api/preferences`, { data: { theme } });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));

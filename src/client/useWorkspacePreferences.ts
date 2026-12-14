@@ -25,6 +25,17 @@ declare global {
   }
 }
 
+function remainingFields<T extends object>(
+  failed: T | undefined,
+  saved: T | undefined,
+): T | undefined {
+  if (!failed) return undefined;
+  const remaining = { ...failed };
+  for (const key of Object.keys(saved ?? {}) as Array<keyof T>)
+    delete remaining[key];
+  return Object.keys(remaining).length ? remaining : undefined;
+}
+
 export function useWorkspacePreferences(
   api: Pick<
     ApiClient,
@@ -129,18 +140,22 @@ export function useWorkspacePreferences(
           if (retryInput.current) {
             const remaining = {
               ...retryInput.current,
-              collapsedSections: { ...retryInput.current.collapsedSections },
             };
             if (input.theme !== undefined) delete remaining.theme;
             if (input.alwaysShowMessageTime !== undefined)
               delete remaining.alwaysShowMessageTime;
             if (input.showExamples !== undefined) delete remaining.showExamples;
-            for (const key of Object.keys(
-              input.collapsedSections ?? {},
-            ) as Array<keyof WorkspacePreferences["collapsedSections"]>)
-              delete remaining.collapsedSections[key];
-            if (!Object.keys(remaining.collapsedSections).length)
-              delete (remaining as PreferenceInput).collapsedSections;
+            remaining.collapsedSections = remainingFields(
+              remaining.collapsedSections,
+              input.collapsedSections,
+            );
+            if (!remaining.collapsedSections)
+              delete remaining.collapsedSections;
+            remaining.dashboard = remainingFields(
+              remaining.dashboard,
+              input.dashboard,
+            );
+            if (!remaining.dashboard) delete remaining.dashboard;
             retryInput.current = Object.keys(remaining).length
               ? remaining
               : undefined;
@@ -153,6 +168,10 @@ export function useWorkspacePreferences(
             retryInput.current = {
               ...retryInput.current,
               ...input,
+              dashboard: {
+                ...retryInput.current?.dashboard,
+                ...input.dashboard,
+              },
               collapsedSections: {
                 ...retryInput.current?.collapsedSections,
                 ...input.collapsedSections,

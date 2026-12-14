@@ -13,12 +13,10 @@ The archive contains 18 retained concept boards and five saved prompt documents.
 It preserves the early comparison with trackstr, the progressively more
 expressive designs, the preference for D and H, and the final density study.
 
-This directory is an asset handoff. It does not update the running app, replace
-existing product-title mentions, change package metadata, or migrate data paths.
-Those changes belong to a separate rebranding task.
-
 ## Product integration
 
-The next-release rebrand now integrates the approved v1 assets into the product.
-The handoff and exploration provenance above remain historical; v1 artwork and
-archive bytes are unchanged. See the [transition decision](../../docs/adr/0010-threadstr-identity-and-cli-transition.md).
+The running app has used the v1 wordmark and icons since v0.0.9. The public
+product name is threadstr and the CLI command is `thr`. Data paths and release
+identifiers preserve compatibility with earlier installations.
+[Transition decision](../../docs/adr/0010-threadstr-identity-and-cli-transition.md) ·
+[Compatibility identifiers](../../docs/compatibility.md)

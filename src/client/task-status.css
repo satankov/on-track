@@ -1,0 +1,345 @@
+/* The source stylesheet supplies chip and rail typography, padding, radii and colors. */
+.task-status-zone {
+  --segment-inset: 1px;
+  --chip-height: max(18px, calc(0.78rem + 2px));
+  --mark-width: 25px;
+  --switch-host: var(--message-surface, var(--paper));
+  --status-ink: var(--current-ink);
+  --track: color-mix(in srgb, var(--message-muted) 10%, var(--switch-host));
+  --thumb: var(--current);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: var(--mark-width);
+  height: var(--chip-height);
+}
+.message-row--participant .task-status-zone,
+.message-label-popover .task-status-zone {
+  --switch-host: var(--paper);
+}
+.task-status-zone[data-open="true"],
+.message-row:has(.task-status-zone[data-open="true"]) {
+  z-index: 3;
+}
+.task-status-zone[data-placement="message"][data-open="true"] {
+  width: var(--inline-width, var(--mark-width));
+}
+
+.task-status-summary.message-label {
+  position: relative;
+  width: var(--mark-width);
+  height: var(--chip-height);
+  flex: none;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--status-ink);
+}
+.task-status-summary.message-label > .task-status-glyph,
+.task-status-option > .task-status-glyph {
+  width: 14px;
+  height: 14px;
+}
+.task-status-zone[data-placement="message"] .task-status-summary,
+.task-status-zone[data-placement="message"] .task-status-thumb {
+  background: color-mix(
+    in srgb,
+    var(--accent-action) 42%,
+    var(--attachment-surface)
+  );
+  color: var(--on-action);
+  box-shadow: none;
+}
+.task-status-zone[data-placement="message"]
+  .task-status-option[aria-pressed="true"],
+.task-status-zone[data-placement="message"]
+  .task-status-option[aria-pressed="true"]
+  > .task-status-glyph {
+  color: var(--on-action);
+}
+.task-status-zone:not([data-placement="filter"])[data-open="true"]
+  .task-status-summary {
+  visibility: hidden;
+}
+
+.task-status-options.message-label {
+  position: absolute;
+  left: var(--face-x, 0px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: max-content;
+  height: var(--chip-height);
+  padding: var(--segment-inset);
+  border-radius: 999px;
+  gap: 0;
+  align-items: stretch;
+  isolation: isolate;
+  background: var(--track);
+  visibility: hidden;
+}
+.task-status-zone[data-open="true"] .task-status-options {
+  visibility: visible;
+}
+.task-status-thumb {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: var(--segment-inset) auto var(--segment-inset) 0;
+  border-radius: inherit;
+  width: var(--thumb-width, 0px);
+  transform: translateX(var(--thumb-x, 0px));
+  background: var(--thumb);
+  opacity: 0;
+}
+.task-status-options[data-picked] .task-status-thumb {
+  opacity: 1;
+}
+.task-status-option,
+.task-status-clear {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  min-width: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--message-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* The painted chip stays label-sized. Its vertical pointer target is at least 24px. */
+.task-status-summary.message-label::after,
+.task-status-option::after,
+.task-status-clear::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: max(100%, 24px);
+  transform: translateY(-50%);
+}
+.task-status-option[aria-pressed="true"],
+.task-status-option:hover,
+.task-status-clear:enabled:hover {
+  color: var(--ink);
+}
+.task-status-option[aria-pressed="true"] > .task-status-glyph {
+  color: var(--status-ink);
+}
+.task-status-clear {
+  padding: 0;
+}
+.task-status-clear .task-status-glyph {
+  width: 11px;
+  height: 11px;
+}
+.task-status-clear:disabled {
+  display: none;
+}
+.task-status-options :focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .task-status-thumb {
+    transition:
+      transform 130ms ease-out,
+      width 130ms ease-out;
+  }
+  .task-status-zone:not([data-placement="panel"])[data-open="true"]
+    .task-status-options {
+    animation: task-status-unfold 110ms ease-out;
+  }
+  .task-status-zone[data-opens-left] {
+    --reveal-right: 0%;
+    --reveal-left: 82%;
+  }
+  @keyframes task-status-unfold {
+    from {
+      clip-path: inset(
+        -4px var(--reveal-right, 82%) -4px var(--reveal-left, 0%) round 999px
+      );
+    }
+    to {
+      clip-path: inset(-4px -2px -4px -2px round 999px);
+    }
+  }
+}
+.history-filter:has(.history-filter-pinned) {
+  position: relative;
+  z-index: 4;
+}
+.history-filter-pinned {
+  display: grid;
+  flex: none;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+/* At desktop zoom the native rail becomes a single horizontal strip. */
+@media (max-width: 760px) {
+  .history-filter:has(.history-filter-pinned) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 4px;
+  }
+  .history-filter-pinned {
+    display: flex;
+    margin-bottom: 0;
+  }
+  .history-filter-pinned .task-status-zone[data-placement="filter"] {
+    width: auto;
+  }
+  .history-filter-pinned ~ .history-filter-help {
+    grid-column: 1 / -1;
+  }
+}
+.task-status-zone[data-placement="filter"] {
+  --segment-inset: 3px;
+  --switch-host: var(--history);
+  width: 100%;
+  height: auto;
+}
+.task-status-zone[data-placement="filter"] .history-filter-icon {
+  color: inherit;
+}
+.task-status-zone[data-placement="filter"] .task-status-options {
+  left: 100%;
+  height: 100%;
+}
+.task-status-zone[data-placement="filter"]:not(.board-sort)[data-open="true"]
+  .task-status-summary {
+  color: var(--current-ink);
+  background: var(--current);
+}
+.task-status-zone[data-placement="filter"]
+  .task-status-option[aria-pressed="true"] {
+  background: var(--thumb);
+  color: var(--current-ink);
+}
+.task-status-zone[data-placement="filter"]
+  .task-status-option[aria-pressed="true"]:hover {
+  background: var(--current-hover);
+}
+.task-status-zone[data-placement="filter"]
+  .task-status-option[aria-pressed="false"]:hover {
+  background: var(--hover);
+}
+
+.task-status-glyph {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.task-status-summary.task-status-static {
+  cursor: default;
+}
+.task-status-option[aria-disabled="true"],
+.task-status-clear[aria-disabled="true"] {
+  cursor: progress;
+}
+.message-footer:has(.task-status-zone) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+}
+.message-labels:has(.task-status-zone) {
+  align-items: center;
+}
+.message-label-popover:has(.task-label-section) {
+  width: min(20.5rem, calc(100vw - 24px));
+}
+.task-label-section {
+  container: task-picker / inline-size;
+  padding-bottom: 8px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.task-status-zone[data-placement="panel"] {
+  --segment-inset: 2px;
+  display: flex;
+  width: 100%;
+  height: auto;
+}
+.task-status-zone[data-placement="panel"] .task-status-options {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: 100%;
+  height: auto;
+}
+.task-status-zone[data-placement="panel"] .task-status-option {
+  flex: 1 1 auto;
+}
+.task-status-zone:is([data-placement="panel"], [data-placement="filter"])
+  .task-status-option {
+  padding-inline: 9px;
+  gap: 5px;
+}
+.task-status-zone[data-placement="filter"] .task-status-option {
+  padding-inline: 11px;
+}
+.task-status-zone:is([data-placement="panel"], [data-placement="filter"])
+  .task-status-option
+  > .task-status-glyph {
+  width: 1rem;
+  height: 1rem;
+}
+.task-status-zone[data-placement="panel"] .task-status-clear {
+  min-width: 26px;
+}
+/* Keep all choices and Clear in the row when enlarged text fills the picker. */
+@container task-picker (max-width: 18rem) {
+  .task-status-zone[data-placement="panel"] .task-status-option {
+    flex-direction: column;
+    gap: 0;
+    padding-inline: 2px;
+    line-height: 1.1;
+  }
+}
+@media (forced-colors: active) {
+  .task-status-summary.message-label,
+  .task-status-options {
+    outline: 1px solid ButtonText;
+  }
+  .task-status-options[data-picked] .task-status-thumb,
+  .task-status-zone[data-placement="filter"]
+    .task-status-option[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .task-status-zone .task-status-option[aria-pressed="true"],
+  .task-status-zone
+    .task-status-option[aria-pressed="true"]
+    > .task-status-glyph,
+  .task-status-zone[data-placement="message"]
+    .task-status-option[aria-pressed="true"],
+  .task-status-zone[data-placement="message"]
+    .task-status-option[aria-pressed="true"]
+    > .task-status-glyph {
+    forced-color-adjust: none;
+    color: HighlightText;
+  }
+  .task-status-zone[data-placement="message"] .task-status-summary,
+  .task-status-zone[data-placement="message"] .task-status-thumb {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .task-status-options :focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 1px;
+  }
+}
