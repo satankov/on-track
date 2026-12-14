@@ -84,6 +84,7 @@ test("offers a protected local file exception with Cancel focused for each open"
   page,
   request,
   localApp,
+  isMobile,
 }, testInfo) => {
   const chat = await (
     await request.post(localApp.url + "/api/chats", {
@@ -97,9 +98,11 @@ test("offers a protected local file exception with Cancel focused for each open"
       },
     });
   await page.goto(localApp.url);
-  await page
-    .getByRole("button", { name: "Open File review", exact: true })
-    .click();
+  const project = page.getByRole("button", {
+    name: "Open File review",
+    exact: true,
+  });
+  await project.click();
   const open = page.getByRole("button", { name: "Open review.json" });
   const executable = page.getByRole("button", { name: "Open review.command" });
   await expect(open).toBeDisabled();
@@ -113,6 +116,7 @@ test("offers a protected local file exception with Cancel focused for each open"
     name: "Back to projects",
     exact: true,
   });
+  if (isMobile) await back.click();
   await settings.click();
   await expect(restrict).toBeEnabled();
   await expect(restrict).toBeChecked();
@@ -121,11 +125,15 @@ test("offers a protected local file exception with Cancel focused for each open"
   await expect(restrict).not.toBeChecked();
   await page.screenshot({ path: testInfo.outputPath("file-setting.png") });
   await back.click();
+  if (isMobile) await project.click();
   await expect(open).toBeEnabled();
   await expect(executable).toBeDisabled();
   const offset = localApp.nativeActionReceipts().length;
   const dialog = page.getByRole("dialog", { name: "Open this file?" });
-  await open.click();
+  // Native dialogs return focus to the previously focused element. A pointer
+  // click alone does not focus a button on WebKit.
+  await open.focus();
+  await open.press("Enter");
   await expect(dialog).toContainText("review.json");
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Escape");

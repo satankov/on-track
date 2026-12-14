@@ -4,6 +4,7 @@ test("searches all projects and applies an inclusive range to both panes", async
   page,
   request,
   localApp,
+  isMobile,
 }, testInfo) => {
   const api = localApp.url + "/api/chats";
   const now = new Date(),
@@ -41,6 +42,7 @@ test("searches all projects and applies an inclusive range to both panes", async
   const field = page.getByRole("searchbox", { name: "Search all projects" });
   await buttons("Open Amsterdam").click();
   await expect(page.locator(".message-row")).toHaveCount(3);
+  if (isMobile) await buttons("Back to projects").click();
   await expect(field).toHaveAttribute("placeholder", "Search all projects");
   expect((await field.boundingBox())!.height).toBe(34);
   await buttons("Filter by date").click();
@@ -63,6 +65,7 @@ test("searches all projects and applies an inclusive range to both panes", async
   await expect(buttons("Open Travel notes")).toHaveCount(0);
   await expect(buttons("Open Reservations")).toBeVisible();
   await expect(page.locator("#rail-items-Pinned")).toContainText("Amsterdam");
+  if (isMobile) await buttons("Open Amsterdam").click();
   await expect(page.locator(".message-row")).toHaveCount(2);
   await expect(buttons("All 2")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("filtered.png") });
@@ -73,6 +76,7 @@ test("searches all projects and applies an inclusive range to both panes", async
   await page.getByRole("checkbox", { name: "Project", exact: true }).check();
   await expect(page.getByText("No matching messages")).toBeVisible();
   await local.press("Escape");
+  if (isMobile) await buttons("Back to projects").click();
   await field.fill("vermeer");
   await expect(page.locator(".message-hit")).toHaveCount(2);
   await page
@@ -82,13 +86,20 @@ test("searches all projects and applies an inclusive range to both panes", async
   await expect(page.locator(".message-row")).toHaveCount(1);
   await expect(page.locator(".message-row")).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath("combined.png") });
-  await page.mouse.move(500, 40);
+  if (isMobile) await buttons("Back to projects").click();
+  else await page.mouse.move(500, 40);
   for (const value of ["neutral", "dark", "light"]) {
     await page.evaluate((theme) => {
       document.documentElement.dataset.theme = theme;
     }, value);
     await expect(chip).toBeInViewport();
     const selected = page.locator(".message-hit[aria-current=true]");
+    if (isMobile) {
+      // Back closes the active conversation and restores the matching list.
+      await expect(selected).toHaveCount(0);
+      await expect(page.locator(".message-hit")).toHaveCount(2);
+      continue;
+    }
     await expect(selected).toBeVisible();
     expect(
       await chip.evaluate((el) => getComputedStyle(el).backgroundColor),
@@ -112,6 +123,7 @@ test("keeps later pages reachable after opening an older result and sending a me
   page,
   request,
   localApp,
+  isMobile,
 }) => {
   const endpoint = localApp.url + "/api/chats";
   const chat = await (
@@ -152,6 +164,10 @@ test("keeps later pages reachable after opening an older result and sending a me
   await expect(page.locator(".message-row")).toHaveCount(117);
   await expect(later).toHaveCount(0);
   expect(fullReads).toHaveLength(0);
+  if (isMobile)
+    await page
+      .getByRole("button", { name: "Back to projects", exact: true })
+      .click();
   await search.fill("Studio entry");
   await expect(page.locator(".message-hit")).toHaveCount(20);
   await page.getByRole("button", { name: "Show more", exact: true }).click();

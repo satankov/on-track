@@ -3150,6 +3150,10 @@ test("keeps expanded edit controls reachable at 200 percent reflow", async ({
   await field.focus();
   await page.keyboard.press("Tab");
   await expect(
+    page.getByRole("button", { name: "Expand composer", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
     page.getByRole("button", { name: /Hide sender options/ }),
   ).toBeFocused();
   for (

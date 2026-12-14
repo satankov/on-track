@@ -200,12 +200,15 @@ test("expands Tasks to the right and combines status and ordinary filters with t
   page,
   request,
   localApp,
+  isMobile,
 }, testInfo) => {
   await request.patch(`${localApp.url}/api/preferences`, {
     data: { theme: "dark" },
   });
   const modifier = await page.evaluate(() =>
-    /Mac/.test(navigator.platform) ? "Meta" : "Control",
+    /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+      ? "Meta"
+      : "Control",
   );
   await openConversation(
     page,
@@ -225,13 +228,20 @@ test("expands Tasks to the right and combines status and ordinary filters with t
   await expect(choices).toBeHidden();
   const anchor = await bounds(tasks);
   const native = await bounds(files);
-  expect(anchor.x).toBe(native.x);
-  expect(anchor.width).toBe(native.width);
   expect(anchor.height).toBe(native.height);
-  expect(anchor.height).toBe(42);
-  expect(anchor.y).toBeGreaterThan((await bounds(all)).y);
-  expect(anchor.y).toBeLessThan(native.y);
-  await pointAt(tasks);
+  if (isMobile) {
+    expect(anchor.y).toBe(native.y);
+    expect(anchor.x).toBeGreaterThan((await bounds(all)).x);
+    expect(anchor.x).toBeLessThan(native.x);
+    await tasks.focus();
+  } else {
+    expect(anchor.x).toBe(native.x);
+    expect(anchor.width).toBe(native.width);
+    expect(anchor.height).toBe(42);
+    expect(anchor.y).toBeGreaterThan((await bounds(all)).y);
+    expect(anchor.y).toBeLessThan(native.y);
+    await pointAt(tasks);
+  }
   await expect(choices.getByRole("button")).toHaveText([
     "To do",
     "In progress",
@@ -271,11 +281,17 @@ test("expands Tasks to the right and combines status and ordinary filters with t
     files,
     choices,
   );
+  // The expanded strip covers the adjacent filters in a horizontal rail.
+  if (isMobile) {
+    await progress.press("Escape");
+    await expect(choices).toBeHidden();
+  }
   await milestone.click({ modifiers: [modifier] });
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(aboutTheBooking);
   await expect(tasks).toHaveAccessibleName("Tasks, To do or In progress, 2");
-  await pointAt(tasks);
+  if (isMobile) await tasks.focus();
+  else await pointAt(tasks);
   await progress.click({ modifiers: [modifier] });
   await expect(rows).toHaveCount(0);
   await todo.click({ modifiers: [modifier] });
@@ -335,11 +351,18 @@ test("keeps task marks highlighted across themes and the enlarged picker operabl
   await row.getByRole("button", { name: "Change labels" }).click();
   const panel = row.locator(".message-label-popover");
   const track = panel.getByRole("toolbar", { name: "Task status" });
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
   expect((await bounds(track)).height).toBe(
     (await bounds(panel.locator(".message-label-choice").first())).height,
   );
-  for (const button of await track.getByRole("button").all())
+  for (const button of await track.getByRole("button").all()) {
     await expect(button).toBeInViewport({ ratio: 1 });
+    expect(
+      await button.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+  }
   await track.getByRole("button", { name: "Done", exact: true }).click();
   await expect(
     track.getByRole("button", { name: "Done", exact: true }),

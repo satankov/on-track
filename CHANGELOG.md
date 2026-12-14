@@ -41,6 +41,8 @@ below `1.0.0`, releases may contain breaking changes.
   files are preserved, and your unsaved edit stays in the composer.
 - Search previews keep the matching text visible after Unicode case conversion
   or accent normalization, and avoid splitting emoji.
+- The task picker keeps all three statuses and the clear button visible when
+  enlarged text leaves little space in the label menu.
 
 ### Security
 

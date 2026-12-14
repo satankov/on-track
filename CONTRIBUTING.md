@@ -63,8 +63,8 @@ default data directory.
 
 ## Desktop verification
 
-Run these commands from the repository root. The exclusion list keeps mixed
-tests that resize the viewport outside the local desktop run. CI runs
+Run these commands from the repository root. Include the keyboard test at
+200% desktop reflow. The exclusion list omits mixed-layout cases. CI runs
 `npm run verify` with all configured browser projects on Linux and separately
 checks native dependencies on macOS, Linux and Windows.
 
@@ -76,7 +76,7 @@ npm run lint
 npm run format:check
 CI=true npm run test:coverage
 npm run test:migrations
-npx playwright test --project=desktop-chromium --workers=4 --grep-invert 'search remains usable in read-only examples|creates five compact custom labels|validates inline, aligns rows|keeps labels visible and attachments|attributes participant messages|switches and persists appearance|keeps expanded edit controls reachable|keeps bottom message labels'
+npx playwright test --project=desktop-chromium --workers=4 --grep-invert 'search remains usable in read-only examples|creates five compact custom labels|validates inline, aligns rows|keeps labels visible and attachments|attributes participant messages|switches and persists appearance|keeps bottom message labels'
 npx playwright test --project=desktop-chromium --config=branding/threadstr/task-status/playwright.config.ts
 npm run security:check
 npm run test:managed-install

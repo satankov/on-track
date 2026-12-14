@@ -262,6 +262,7 @@
   width: min(20.5rem, calc(100vw - 24px));
 }
 .task-label-section {
+  container: task-picker / inline-size;
   padding-bottom: 8px;
   margin-bottom: 3px;
   border-bottom: 1px solid var(--line);
@@ -298,6 +299,15 @@
 }
 .task-status-zone[data-placement="panel"] .task-status-clear {
   min-width: 26px;
+}
+/* Keep all choices and Clear in the row when enlarged text fills the picker. */
+@container task-picker (max-width: 18rem) {
+  .task-status-zone[data-placement="panel"] .task-status-option {
+    flex-direction: column;
+    gap: 0;
+    padding-inline: 2px;
+    line-height: 1.1;
+  }
 }
 @media (forced-colors: active) {
   .task-status-summary.message-label,

@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { extractVerifiedSource } from "../src/server/cli/archive.js";
 import {
   createManagedManifest,
   packageManagedRelease,
@@ -200,6 +201,7 @@ describe("managed release packaging", () => {
     const git = (args: string[]) =>
       execFileSync("git", args, { cwd: root, stdio: "pipe" });
     git(["init", "--quiet"]);
+    git(["config", "core.autocrlf", "false"]);
     git(["add", "."]);
     git([
       "-c",
@@ -234,12 +236,15 @@ describe("managed release packaging", () => {
       "`ontrack` remains a supported compatibility alias",
     );
     expect(manifest.source.name).toBe("on-track-v0.0.9.zip");
-    const names = execFileSync(
-      "unzip",
-      ["-Z1", join(output, manifest.source.name)],
-      { encoding: "utf8" },
+    const extracted = join(temporary, "extracted");
+    await extractVerifiedSource(
+      join(output, manifest.source.name),
+      extracted,
+      manifest,
     );
-    expect(names.split("\n")).toContain("package.json");
+    expect(readFileSync(join(extracted, "package.json"))).toEqual(
+      git(["show", "HEAD:package.json"]),
+    );
     expect(readFileSync(join(output, "install.sh"), "utf8")).toBe(
       `v0.0.9 ${createHash("sha256")
         .update(readFileSync(join(output, "managed-bootstrap.mjs")))
