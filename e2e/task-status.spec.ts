@@ -357,8 +357,12 @@ test("keeps task marks highlighted across themes and the enlarged picker operabl
   expect((await bounds(track)).height).toBe(
     (await bounds(panel.locator(".message-label-choice").first())).height,
   );
-  for (const button of await track.getByRole("button").all()) {
-    await expect(button).toBeInViewport({ ratio: 1 });
+  const options = track.getByRole("button");
+  await expect(options).toHaveCount(4);
+  for (const button of await options.all()) {
+    // WebKit can round a fully visible fractional width down by 1/64 CSS px.
+    // At this size a single clipped pixel still fails the assertion.
+    await expect(button).toBeInViewport({ ratio: 0.999 });
     expect(
       await button.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
