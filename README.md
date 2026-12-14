@@ -19,57 +19,34 @@
   <a href="https://t.me/threadstr_app"><strong>Telegram community</strong></a>
 </p>
 
-## A chat-like knowledge base
+![The Harbour radio chat keeps Maya’s suggestion to open with the gulls beside the decision to use take four.](docs/screenshots/project-chat.webp)
 
-Keep a running record of each project. Write notes in Markdown, attribute a
-quote to its speaker, and pin decisions beside the checklists they inspired.
-Everything stays on your computer.
+![The Dashboard shows the Film club trailer in progress alongside tasks from the box office, print room and café.](docs/screenshots/task-dashboard.webp)
 
-![The Field recordings chat shows a pinned note, two speakers, a table of takes and a checklist.](docs/screenshots/project-chat.webp)
+![The Window lights subthread in Stage crew links back to the discussion that started it.](docs/screenshots/project-subthreads.webp)
 
-## A Kanban dashboard for your messages
+![A Ridge walks note shows the attached trail map from the jetty to the lookout.](docs/screenshots/files-in-context.webp)
 
-Give a message a task status to put it on the [Dashboard](docs/USER_GUIDE.md#task-dashboard).
-Drag a card between **To do**, **In progress** and **Done**, or use the status
-selector. Open the card to jump back to the original conversation.
+![The Sunday bakery chat shows three steps with separate times below the Future message divider.](docs/screenshots/future-messages.webp)
 
-![The dark Dashboard shows five tasks in each column, with a source project or subthread on each card.](docs/screenshots/task-dashboard.webp)
+## What you can do
 
-## Subthreads for side conversations
-
-Start a [subthread](docs/USER_GUIDE.md#project-subthreads) from a message to
-explore a question without losing the original discussion. Follow the link at
-the top to return to the point where you branched off.
-
-![The Paper tests subthread branches from Harbour Press alongside Cover lettering, Bookshops and Final proofs.](docs/screenshots/project-subthreads.webp)
-
-## File previews in context
-
-Attach files to the notes that explain them. Preview JPEG and PNG pictures in
-the conversation, select one to enlarge it, or open a supported file in its
-usual application.
-
-![A North Cape poster proof appears inline below feedback on the title, with Open and Show in Folder controls.](docs/screenshots/files-in-context.webp)
-
-## Future messages
-
-Pick a future date and time in the composer. Upcoming notes appear below
-**Future message** with a clock beside each time. As the time arrives, the
-note becomes part of the regular history.
-
-![The Winter market chat separates today's packing notes from tomorrow's three scheduled messages.](docs/screenshots/future-messages.webp)
-
-## Find and reuse your notes
-
-- **Search all projects** finds titles, messages, senders and filenames, including
-  archived conversations. Use a word or fragment of at least three characters
-  for messages. The first search builds a temporary local index.
-- [Filter by date](docs/USER_GUIDE.md#search-all-projects-and-filter-by-date)
-  to narrow both the sidebar and the conversation. Combine task statuses with
-  labels, files and links using ⌘-click or Ctrl-click.
-- [Export selected messages](docs/USER_GUIDE.md#work-with-selected-messages)
-  as Markdown or plain text. For a restorable copy with drafts and attachments,
-  use **Settings → Backups**.
+- **Keep a notebook for each project.** Write Markdown notes, checklists and
+  tables in one conversation. Pin decisions and record who said what.
+- **Turn messages into tasks.** Drag cards between To do, In progress and Done
+  on the [Dashboard](docs/USER_GUIDE.md#task-dashboard). Open a card to return
+  to the original message.
+- **Explore a side topic.** Start a [subthread](docs/USER_GUIDE.md#project-subthreads)
+  from any message and follow the link back when you need the context.
+- **Keep files with your notes.** Preview JPEG and PNG images in the conversation
+  or open a supported file in its usual app.
+- **Plan ahead.** Give a note a future date and time. It stays separate from
+  the rest of the conversation until that time arrives.
+- **Find an old decision.** [Search across projects](docs/USER_GUIDE.md#search-all-projects-and-filter-by-date)
+  by keyword or date, including archived chats. In a conversation, combine
+  filters for labels, task status, files and links.
+- **Take your work with you.** [Export selected messages](docs/USER_GUIDE.md#work-with-selected-messages)
+  as Markdown or plain text, or back up whole projects with their files and drafts.
 
 ## Install with an AI agent
 
