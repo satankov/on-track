@@ -18,7 +18,11 @@ recovery parts of that promise.
 The local v0.3.0 release branch adds message task status, the Tasks filter,
 a desktop dashboard across active projects, and search and date filtering in Chats.
 Each project and subthread controls new task assignments in Edit. A dashboard
-card opens its original message and edits its current status.
+card opens its original message and edits its current status. The
+[desktop composer](plans/0045-desktop-composer-and-attachment-controls.md)
+expands to 12 lines, separates inline code and code blocks, and shares the
+sidebar calendar for timestamps. A project-colored **Future message** divider,
+a glow across the upcoming messages and individual clocks mark future entries.
 [Message status](plans/0041-v0.3.0-message-task-status.md) · [Desktop dashboard](plans/0042-desktop-task-dashboard.md) · [Rounded controls, tree selection and project colors](plans/0043-rounded-workspace.md) · [Search and dates](plans/0044-global-search-and-dates.md)
 
 threadstr runs locally under Apache License 2.0. Its database, attachments and
@@ -100,9 +104,8 @@ is tracked under [current risks](#current-risks).
 
 ## v0.0.5 outcome
 
-- Chronological history marks the first future-dated message with a silent,
-  square-edged, full-width accent fade and accessible separator. The boundary
-  advances or disappears at delivery time without remounting message controls.
+- Chronological history gained an accessible future boundary that advances
+  or disappears at delivery time without remounting message controls.
 - The current project-rail slice adds persistent project pins, current-time
   message previews, and today/earlier Attention status without changing message
   activity ordering.
@@ -233,8 +236,9 @@ is tracked under [current risks](#current-risks).
   last-message previews entirely; Attention still advances at future timestamps
   and local midnight. See [plan 0033](plans/0033-release-candidate-ui-trim.md).
 - Open eligible managed files with the operating system's default association,
-  or show their safe managed folder. Open uses an explicit document/media
-  allowlist; other types remain accessible through Show in Folder.
+  or show their safe managed folder. General settings can permit additional
+  formats after a warning on each Open. The default document and media
+  restrictions remain on after upgrades and database replacement.
 - Copy, edit, timestamp-adjust and delete notes. Select messages together to
   copy, move, delete or export them as Markdown or plain text. Copy and Move
   retain task status and source-specific labels. [Selected-message export](plans/0040-selected-message-export.md)
@@ -350,6 +354,10 @@ live in `docs/adr/`; significant work lives in `docs/plans/`.
 - Restoring a v0.0.3/schema-2 backup bundle has been unsupported since v0.0.4.
   Live v0.0.3 databases still migrate at startup. The original compatibility
   decision is recorded in [plan 0012](plans/0012-node-22-and-complexity-simplification.md).
+- Disabling file-type restrictions can let an operating system run code,
+  including from a restored attachment. Threadstr asks before each exception.
+  [ADR-0006](adr/0006-managed-mutable-attachments-and-native-file-actions.md)
+  records the limits of these protections.
 - Native command construction is tested for macOS, Windows, and Linux, but real
   OS dispatch has been manually reported only on one macOS host. Windows and
   Linux desktop integration remains unverified.

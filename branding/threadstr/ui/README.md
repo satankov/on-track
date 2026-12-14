@@ -9,6 +9,13 @@ Use the theme control in the cookbook to compare them in Neutral and Dark. The s
 
 In [Edit](index.html#settings), scroll the fields below Back and Save changes. In the [task dashboard](index.html#task-dashboard), compare the selected branch with a single child, then switch to Chats. Both workspaces keep their selection and expansion state.
 
+In [Messages & composer](index.html#messages), hover over Show more and Show less
+to see the text change color and underline over the original bubble. Follow the
+glow through both future messages. Try all ten formatting tools, expand the
+editor to 12 lines and compare Choose timestamp with the [Chats date filter](index.html#workspace-search).
+Turn off file restrictions to try the confirmation for `itinerary.json`.
+The example never opens a file, contacts a server or writes a preference.
+
 The [Task status section](index.html#task-status) embeds the approved desktop
 prototype. Its messages, picker and filter use the same production styles as the
 app. Change a task or combine filters with ⌘/Ctrl-click, then switch the cookbook
@@ -52,6 +59,7 @@ discoverable from `AGENTS.md` and `.agents/skills/design/SKILL.md`.
 
 For documentation changes, run Prettier, `node --check` on `cookbook.js` and local
 link checks. Render affected specimens in each theme at 1440×900 and 1024×768.
+Run `npx playwright test --project=desktop-chromium e2e/cookbook.spec.ts` for the offline controls.
 For task status run `npx playwright test --config=branding/threadstr/task-status/playwright.config.ts --project=desktop-chromium`.
 Product UI changes also need the app’s focused tests and desktop journeys.
 

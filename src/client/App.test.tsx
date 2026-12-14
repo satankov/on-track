@@ -61,6 +61,11 @@ function createApi(overrides: Partial<ApiClient> = {}): ApiClient {
   });
   const appendNote = overrides.appendNote ?? vi.fn();
   return {
+    getAttachmentRestriction: vi.fn(async () => ({ restricted: true })),
+    setAttachmentRestriction: vi.fn(async (restricted: boolean) => ({
+      restricted,
+    })),
+    openConfirmedAttachment: vi.fn(),
     getPreferences: vi.fn(async () => preferences),
     initializePreferences: vi.fn(
       async (input) =>
@@ -494,6 +499,58 @@ describe("personal project chat workspace", () => {
     ).toBeVisible();
   });
 
+  it.each(["", "2026-11-18T09:00:43.678"])(
+    "sends a legacy draft with its original timestamp precision (%s)",
+    async (timestamp) => {
+      const user = userEvent.setup();
+      const chat = {
+        id: "legacy",
+        title: "Legacy",
+        accent: "iris",
+        createdAt: 1,
+        updatedAt: 2,
+      };
+      const api = createApi({
+        listChats: vi.fn().mockResolvedValue([chat]),
+        getChat: vi.fn().mockResolvedValue({ ...chat, notes: [] }),
+        getDraft: vi.fn().mockResolvedValue({
+          ...EMPTY_DRAFT_FIELDS,
+          revision: "restored",
+          body: "Draft",
+          timestampOpen: true,
+          timestamp,
+          attachments: [],
+        }),
+        sendDraft: vi.fn().mockResolvedValue({
+          id: "sent",
+          chatId: chat.id,
+          body: "Draft",
+          createdAt: 2,
+          draftRevision: "sent",
+        }),
+      });
+      render(<App api={api} />);
+      await user.click(
+        await screen.findByRole("button", { name: "Open Legacy" }),
+      );
+      await waitFor(() =>
+        expect(screen.getByLabelText("Add a note")).toHaveValue("Draft"),
+      );
+      if (timestamp)
+        expect(
+          screen.getByRole("button", { name: /Change timestamp/ }),
+        ).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Add note" }));
+      await waitFor(() =>
+        expect(api.sendDraft).toHaveBeenCalledWith(
+          chat.id,
+          "restored",
+          timestamp ? new Date(timestamp).getTime() : undefined,
+        ),
+      );
+    },
+  );
+
   it("restores the saved outgoing draft and its files after editing another message", async () => {
     const user = userEvent.setup();
     const chat = {
@@ -544,9 +601,11 @@ describe("personal project chat workspace", () => {
     const composer = await screen.findByLabelText("Add a note");
     await waitFor(() => expect(composer).toHaveValue(saved.body));
     expect(screen.getByLabelText("Sender name")).toHaveValue("Maya");
-    expect(screen.getByLabelText("Message timestamp")).toHaveValue(
-      saved.timestamp,
-    );
+    expect(
+      screen.getByRole("button", {
+        name: /Change timestamp, November 18, 2026.*09:00/,
+      }),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(
       screen.getByRole("button", { name: "Remove outline.txt" }),
     ).toBeVisible();
@@ -1665,6 +1724,119 @@ describe("personal project chat workspace", () => {
     );
     expect(api.copyExample).toHaveBeenCalledTimes(1);
     expect(api.getChat).toHaveBeenCalledWith("created");
+  });
+
+  it("recovers the saved file restriction after a failed read without writing a default", async () => {
+    const user = userEvent.setup();
+    const api = createApi({
+      getAttachmentRestriction: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("Offline"))
+        .mockResolvedValue({ restricted: false }),
+    });
+    render(<App api={api} />);
+    await user.click(await screen.findByRole("button", { name: /^Settings/ }));
+    const toggle = screen.getByRole("checkbox", {
+      name: "Restrict opening by file type",
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /could not be loaded/i,
+    );
+    expect(toggle).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).not.toBeChecked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(api.setAttachmentRestriction).not.toHaveBeenCalled();
+  });
+
+  it("sends only the confirmed file revision through the additional file type action", async () => {
+    const user = userEvent.setup();
+    const chat = {
+      id: "file-review",
+      title: "File review",
+      accent: "iris",
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    const revision = "a".repeat(64);
+    const note = {
+      id: "review",
+      chatId: chat.id,
+      body: "",
+      createdAt: 2,
+      labels: [],
+      attachments: [
+        {
+          id: "file",
+          noteId: "review",
+          filename: "measurements.json",
+          status: "available",
+          byteSize: 5,
+          mediaType: "application/json",
+          createdAt: 2,
+          modifiedAt: 2,
+          actions: { open: "confirm", revision, reveal: "available" },
+        },
+      ],
+    };
+    const api = createApi({
+      listChats: vi.fn().mockResolvedValue([chat]),
+      getChat: vi.fn().mockResolvedValue({ ...chat, notes: [note] }),
+    });
+    render(<App api={api} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Open File review" }),
+    );
+    const open = await screen.findByRole("button", {
+      name: "Open measurements.json",
+    });
+    await user.click(open);
+    const dialog = await screen.findByRole("dialog", {
+      name: "Open this file?",
+    });
+    expect(dialog).toHaveTextContent("measurements.json");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(api.openConfirmedAttachment).not.toHaveBeenCalled();
+    await user.click(open);
+    await user.click(
+      await screen.findByRole("button", { name: "Open anyway" }),
+    );
+    expect(api.openConfirmedAttachment).toHaveBeenCalledExactlyOnceWith(
+      chat.id,
+      note.id,
+      "file",
+      revision,
+    );
+    expect(api.openAttachment).not.toHaveBeenCalled();
+  });
+
+  it("keeps protection checked after a failed write and offers an explicit retry", async () => {
+    const user = userEvent.setup();
+    const api = createApi();
+    vi.mocked(api.setAttachmentRestriction)
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockImplementationOnce(async (restricted) => {
+        vi.mocked(api.getAttachmentRestriction).mockResolvedValue({
+          restricted,
+        });
+        return { restricted };
+      });
+    render(<App api={api} />);
+    await user.click(await screen.findByRole("button", { name: /^Settings/ }));
+    const toggle = screen.getByRole("checkbox", {
+      name: "Restrict opening by file type",
+    });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /could not be saved/i,
+    );
+    expect(toggle).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(api.setAttachmentRestriction).toHaveBeenCalledTimes(2);
   });
 
   it("saves the message time preference from General", async () => {
@@ -4745,11 +4917,15 @@ describe("personal project chat workspace", () => {
     await user.type(sender, "Maya Chen");
     const composer = await screen.findByLabelText("Add a note");
     await user.type(composer, "**Decision** recorded{enter}<img src=x>");
+    await user.click(screen.getByRole("button", { name: "Expand composer" }));
     await user.keyboard("{Control>}{Enter}{/Control}");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your note is still here",
     );
+    expect(
+      screen.getByRole("button", { name: "Collapse composer" }),
+    ).toBeVisible();
     expect(composer).toHaveValue("**Decision** recorded\n<img src=x>");
     expect(sender).toHaveValue("Maya Chen");
     expect(appendNote).toHaveBeenLastCalledWith("chat-1", {
@@ -4765,6 +4941,9 @@ describe("personal project chat workspace", () => {
     expect(await screen.findByText("Decision")).toBeVisible();
     expect(screen.getByText("Decision").tagName).toBe("STRONG");
     expect(document.querySelector(".history img")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Expand composer" }),
+    ).toBeVisible();
     expect(composer).toHaveValue("");
     expect(sender).toHaveValue("Maya Chen");
     expect(document.querySelector('[data-note-id="note-1"]')).toHaveClass(
@@ -4787,7 +4966,7 @@ describe("personal project chat workspace", () => {
         id: "note-1",
         chatId: chat.id,
         body: "Original message",
-        createdAt: 2_000,
+        createdAt: new Date("2026-03-12T11:15:24.765").getTime(),
         labels: [],
       };
       const saved = deferred<typeof note>();
@@ -4804,6 +4983,18 @@ describe("personal project chat workspace", () => {
       const editor = screen.getByRole("textbox", { name: "Edit message" });
       await user.clear(editor);
       await user.type(editor, "Revised message");
+      if (trigger === "Save") {
+        await user.click(
+          screen.getByRole("button", { name: "Choose timestamp" }),
+        );
+        fireEvent.change(screen.getByLabelText("Message time"), {
+          target: { value: "14:23" },
+        });
+        await user.click(screen.getByRole("button", { name: "Apply" }));
+        await user.click(
+          screen.getByRole("button", { name: "Clear timestamp" }),
+        );
+      }
       expect(document.querySelector(".composer")).not.toHaveAttribute(
         "data-send-feedback",
       );
@@ -4811,6 +5002,11 @@ describe("personal project chat workspace", () => {
         await user.click(screen.getByRole("button", { name: "Save" }));
       else await user.keyboard(`{${trigger}>}{Enter}{/${trigger}}`);
       expect(api.updateNote).toHaveBeenCalledOnce();
+      expect(api.updateNote).toHaveBeenCalledWith(
+        chat.id,
+        note.id,
+        expect.objectContaining({ createdAt: note.createdAt }),
+      );
       expect(document.querySelector(".composer")).toHaveAttribute(
         "data-send-feedback",
       );
@@ -4873,6 +5069,15 @@ describe("personal project chat workspace", () => {
       expect(composer).toHaveStyle({ height: "48px" });
 
       await user.type(composer, "One{enter}Two{enter}Three");
+      expect(composer).toHaveStyle({ height: "96px" });
+      (composer as HTMLTextAreaElement).setSelectionRange(2, 5);
+      await user.click(screen.getByRole("button", { name: "Expand composer" }));
+      expect(composer).toHaveFocus();
+      expect(composer).toHaveStyle({ height: "312px" });
+      expect(composer).toMatchObject({ selectionStart: 2, selectionEnd: 5 });
+      await user.click(
+        screen.getByRole("button", { name: "Collapse composer" }),
+      );
       expect(composer).toHaveStyle({ height: "96px" });
 
       await user.clear(composer);
@@ -4949,7 +5154,12 @@ describe("personal project chat workspace", () => {
     });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(toggle).toHaveAccessibleName("Hide Markdown assistance");
-    expect(within(tools).getAllByRole("button")).toHaveLength(9);
+    expect(
+      within(tools).getByRole("button", { name: /Inline code/ }),
+    ).toBeVisible();
+    expect(
+      within(tools).getByRole("button", { name: "Code block" }),
+    ).toBeVisible();
 
     const bold = within(tools).getByRole("button", { name: /Bold/ });
     expect(bold).toHaveAttribute("aria-keyshortcuts", "Meta+B Control+B");
@@ -5194,8 +5404,7 @@ describe("personal project chat workspace", () => {
       createdAt: 1,
       updatedAt: 1,
     };
-    const timestamp = "2026-08-30T10:15";
-    const createdAt = new Date(timestamp).getTime();
+    const createdAt = new Date(Date.now()).setHours(10, 15, 0, 0);
     const api = createApi({
       listChats: vi.fn().mockResolvedValue([chat]),
       getChat: vi.fn().mockResolvedValue({ ...chat, notes: [] }),
@@ -5213,8 +5422,21 @@ describe("personal project chat workspace", () => {
     );
     await user.type(screen.getByLabelText("Add a note"), "Backfilled message");
     await user.click(screen.getByRole("button", { name: "Choose timestamp" }));
-    await user.clear(screen.getByLabelText("Message timestamp"));
-    await user.type(screen.getByLabelText("Message timestamp"), timestamp);
+    const dialog = screen.getByRole("dialog", { name: "Choose timestamp" });
+    const today = dialog.querySelector('[aria-current="date"]')!;
+    expect(today).toHaveFocus();
+    await user.keyboard("{ArrowRight}{Enter}{Escape}");
+    expect(
+      screen.getByRole("button", { name: "Choose timestamp" }),
+    ).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Choose timestamp" }));
+    fireEvent.change(screen.getByLabelText("Message time"), {
+      target: { value: "10:15" },
+    });
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(
+      screen.getByRole("button", { name: "Clear timestamp" }),
+    ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Add note" }));
 
     expect(api.appendNote).toHaveBeenCalledWith("chat-1", {
@@ -5769,7 +5991,7 @@ describe("personal project chat workspace", () => {
     );
   });
 
-  it("places future messages in one silent region without repeating a same-day date", async () => {
+  it("marks future messages with one divider without repeating a same-day date", async () => {
     const now = new Date("2026-09-04T12:00:00").getTime();
     const dateNow = vi.spyOn(Date, "now").mockReturnValue(now);
     const chat = {
@@ -5813,14 +6035,17 @@ describe("personal project chat workspace", () => {
       );
 
       const futureBoundary = screen.getByRole("separator", {
-        name: "Future messages",
+        name: "Future message",
       });
       const laterToday = screen.getByText("Later today");
       expect(
         futureBoundary.compareDocumentPosition(laterToday) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
-      expect(screen.queryByText("Future messages")).toBeNull();
+      expect(futureBoundary).toHaveTextContent("Future message");
+      expect(
+        document.querySelectorAll(".message-footer .future-clock"),
+      ).toHaveLength(2);
       expect(document.querySelectorAll(".message-date-separator")).toHaveLength(
         2,
       );
@@ -5829,62 +6054,75 @@ describe("personal project chat workspace", () => {
     }
   });
 
-  it("removes the future region when its next message timestamp arrives", async () => {
-    vi.useFakeTimers();
-    const now = new Date("2026-09-04T12:00:00").getTime();
-    vi.setSystemTime(now);
-    const chat = {
-      id: "chat-1",
-      title: "Delivery",
-      accent: "ocean" as const,
-      createdAt: now,
-      updatedAt: now + 1_000,
-    };
-    const api = createApi({
-      listChats: vi.fn().mockResolvedValue([chat]),
-      getChat: vi.fn().mockResolvedValue({
-        ...chat,
-        notes: [
-          {
-            id: "note-future",
-            chatId: "chat-1",
-            body: "Arrives shortly",
-            createdAt: now + 1_000,
-          },
-        ],
-      }),
-    });
-
-    try {
-      render(<App api={api} />);
-      await act(async () => Promise.resolve());
-      fireEvent.click(screen.getByRole("button", { name: "Open Delivery" }));
-      await act(async () => Promise.resolve());
-      expect(
-        screen.getByRole("separator", { name: "Future messages" }),
-      ).toBeVisible();
-      const futureMessage = screen.getByText("Arrives shortly").closest("li")!;
-      fireEvent.click(
-        within(futureMessage).getByRole("button", { name: "Change labels" }),
-      );
-      const pin = within(futureMessage).getByRole("checkbox", {
-        name: "Pin",
+  it.each([1_000, 30 * 86_400_000])(
+    "removes the future divider only when its timestamp arrives after %i ms",
+    async (delay) => {
+      vi.useFakeTimers();
+      const now = new Date("2026-09-04T12:00:00").getTime();
+      vi.setSystemTime(now);
+      const chat = {
+        id: "chat-1",
+        title: "Delivery",
+        accent: "ocean" as const,
+        createdAt: now,
+        updatedAt: now + delay,
+      };
+      const api = createApi({
+        listChats: vi.fn().mockResolvedValue([chat]),
+        getChat: vi.fn().mockResolvedValue({
+          ...chat,
+          notes: [
+            {
+              id: "note-future",
+              chatId: "chat-1",
+              body: "Arrives shortly",
+              createdAt: now + delay,
+            },
+          ],
+        }),
       });
-      pin.focus();
-      expect(pin).toHaveFocus();
 
-      act(() => vi.advanceTimersByTime(1_001));
+      try {
+        render(<App api={api} />);
+        await act(async () => Promise.resolve());
+        fireEvent.click(screen.getByRole("button", { name: "Open Delivery" }));
+        await act(async () => Promise.resolve());
+        expect(
+          screen.getByRole("separator", { name: "Future message" }),
+        ).toBeVisible();
+        const futureMessage = screen
+          .getByText("Arrives shortly")
+          .closest("li")!;
+        fireEvent.click(
+          within(futureMessage).getByRole("button", { name: "Change labels" }),
+        );
+        const pin = within(futureMessage).getByRole("checkbox", {
+          name: "Pin",
+        });
+        pin.focus();
+        expect(pin).toHaveFocus();
 
-      expect(
-        screen.queryByRole("separator", { name: "Future messages" }),
-      ).toBeNull();
-      expect(screen.getByText("Arrives shortly")).toBeVisible();
-      expect(pin).toBeVisible();
-      expect(pin).toHaveFocus();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        const first = Math.min(2_147_483_647, delay - 1);
+        act(() => vi.advanceTimersByTime(first));
+        expect(
+          screen.getByRole("separator", { name: "Future message" }),
+        ).toBeVisible();
+        act(() => vi.advanceTimersByTime(delay - first + 1));
+        expect(
+          screen.queryByRole("img", { name: "Future message" }),
+        ).toBeNull();
+
+        expect(
+          screen.queryByRole("separator", { name: "Future message" }),
+        ).toBeNull();
+        expect(screen.getByText("Arrives shortly")).toBeVisible();
+        expect(pin).toBeVisible();
+        expect(pin).toHaveFocus();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("does not classify a newly added present-time message using a stale clock", async () => {
     vi.useFakeTimers();
@@ -5925,7 +6163,7 @@ describe("personal project chat workspace", () => {
         within(screen.getByRole("main")).getByText("Written now"),
       ).toBeVisible();
       expect(
-        screen.queryByRole("separator", { name: "Future messages" }),
+        screen.queryByRole("separator", { name: "Future message" }),
       ).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -6396,12 +6634,14 @@ describe("personal project chat workspace", () => {
 
   it("copies with icon feedback, edits message files from the composer, and deletes an existing message", async () => {
     const user = userEvent.setup();
+    const originalTimestamp = new Date("2026-03-12T11:15:24.765").getTime();
+    const revisedTimestamp = new Date("2026-03-12T12:00").getTime();
     const chat = {
       id: "chat-1",
       title: "Delivery",
       accent: "ocean" as const,
       createdAt: 100,
-      updatedAt: 2_000,
+      updatedAt: originalTimestamp,
     };
     const api = createApi({
       listChats: vi.fn().mockResolvedValue([chat]),
@@ -6412,7 +6652,7 @@ describe("personal project chat workspace", () => {
             id: "note-1",
             chatId: "chat-1",
             body: "Original **message**",
-            createdAt: 2_000,
+            createdAt: originalTimestamp,
             attachments: [
               {
                 id: "attachment-keep",
@@ -6420,7 +6660,7 @@ describe("personal project chat workspace", () => {
                 filename: "keep.pdf",
                 mediaType: "application/pdf",
                 byteSize: 4,
-                createdAt: 2_000,
+                createdAt: originalTimestamp,
               },
               {
                 id: "attachment-remove",
@@ -6428,7 +6668,7 @@ describe("personal project chat workspace", () => {
                 filename: "remove.pdf",
                 mediaType: "application/pdf",
                 byteSize: 6,
-                createdAt: 2_000,
+                createdAt: originalTimestamp,
               },
             ],
           },
@@ -6438,7 +6678,7 @@ describe("personal project chat workspace", () => {
         id: "note-1",
         chatId: "chat-1",
         body: "Revised **message**",
-        createdAt: 3_600_000,
+        createdAt: revisedTimestamp,
         attachments: [
           {
             id: "attachment-keep",
@@ -6446,7 +6686,7 @@ describe("personal project chat workspace", () => {
             filename: "keep.pdf",
             mediaType: "application/pdf",
             byteSize: 4,
-            createdAt: 2_000,
+            createdAt: originalTimestamp,
           },
           {
             id: "attachment-new",
@@ -6454,7 +6694,7 @@ describe("personal project chat workspace", () => {
             filename: "new.pdf",
             mediaType: "application/pdf",
             byteSize: 3,
-            createdAt: 3_600_000,
+            createdAt: revisedTimestamp,
           },
         ],
       }),
@@ -6480,7 +6720,7 @@ describe("personal project chat workspace", () => {
     await chooseMessageAction(user, "Edit message", noteItem);
     expect(screen.queryByRole("dialog", { name: "Edit message" })).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
-    expect(screen.queryByLabelText("Message timestamp")).toBeNull();
+    expect(screen.queryByLabelText("Message time")).toBeNull();
     const editFiles = screen.getByLabelText("Pending files");
     expect(within(editFiles).getByText("keep.pdf")).toBeVisible();
     expect(within(editFiles).getByText("remove.pdf")).toBeVisible();
@@ -6492,18 +6732,16 @@ describe("personal project chat workspace", () => {
     await user.clear(editComposer);
     await user.type(editComposer, "Revised **message**");
     await user.click(screen.getByRole("button", { name: "Choose timestamp" }));
-    await user.clear(screen.getByLabelText("Message timestamp"));
-    const revisedTimestamp = "1970-01-01T01:00";
-    await user.type(
-      screen.getByLabelText("Message timestamp"),
-      revisedTimestamp,
-    );
+    fireEvent.change(screen.getByLabelText("Message time"), {
+      target: { value: "12:00" },
+    });
+    await user.click(screen.getByRole("button", { name: "Apply" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(api.updateNote).toHaveBeenCalledWith("chat-1", "note-1", {
       body: "Revised **message**",
       expectedBody: "Original **message**",
-      createdAt: new Date(revisedTimestamp).getTime(),
+      createdAt: revisedTimestamp,
       keepAttachmentIds: ["attachment-keep"],
       files: [newFile],
     });
@@ -6560,14 +6798,16 @@ describe("personal project chat workspace", () => {
     ).toHaveFocus();
 
     await chooseMessageAction(user, "Edit message", noteItem);
-    expect(screen.queryByLabelText("Message timestamp")).toBeNull();
+    expect(screen.queryByLabelText("Message time")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Choose timestamp" }));
-    await user.clear(screen.getByLabelText("Message timestamp"));
-    await user.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    fireEvent.change(screen.getByLabelText("Message time"), {
+      target: { value: "" },
+    });
+    expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
       "Choose a valid timestamp.",
     );
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("textbox", { name: "Edit message" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
   });

@@ -291,13 +291,13 @@ test("searches locally with a compact field, restores reading positions and open
   await page
     .getByRole("button", { name: "Choose timestamp", exact: true })
     .click();
-  const timestamp = page.getByLabel("Message timestamp");
+  const timestamp = page.getByLabel("Message time", { exact: true });
   await timestamp.focus();
-  await expect(timestamp).toHaveCSS("outline-style", "none");
-  await expect(timestamp).toHaveCSS("border-top-width", "0px");
-  await page
-    .getByRole("button", { name: "Hide timestamp", exact: true })
-    .click();
+  await expect(timestamp).toBeFocused();
+  await timestamp.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Choose timestamp", exact: true }),
+  ).toBeFocused();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

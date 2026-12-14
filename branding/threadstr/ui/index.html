@@ -622,14 +622,37 @@
           <h2>Let the content lead.</h2>
           <p>
             Participants use neutral surfaces. Your own messages carry the
-            project accent. With Lagoon, one gradient runs through both of your
-            messages. Expand the second message to see the color follow its
-            height.
+            project accent. Expand the long message to see the gradient adjust.
+            The glow behind upcoming messages spans both entries. Turn off file
+            restrictions to preview the warning for itinerary.json. No file
+            opens in this demo.
           </p>
-          <label class="examples-preference"
-            ><strong>Always show message time</strong>
-            <input type="checkbox" id="cb-message-time" checked
-          /></label>
+          <div class="general-settings-panel">
+            <div class="general-preferences">
+              <label class="examples-preference"
+                ><strong>Always show message time</strong
+                ><input type="checkbox" id="cb-message-time" checked
+              /></label>
+            </div>
+            <p class="field-help">
+              The clock on a future message stays visible when times are hidden.
+            </p>
+            <div class="general-preferences">
+              <label class="examples-preference"
+                ><strong>Restrict opening by file type</strong
+                ><input
+                  type="checkbox"
+                  id="cb-file-types"
+                  checked
+                  aria-describedby="cb-file-help"
+              /></label>
+            </div>
+            <p class="field-help" id="cb-file-help">
+              Turn this off to open more file types after a warning each time.
+              Files can run code, including files from backups. Known
+              executables and scripts stay blocked.
+            </p>
+          </div>
           <button
             class="button button-quiet"
             id="cb-open-history"
@@ -639,7 +662,7 @@
           </button>
           <shared-message-gradient
             active
-            class="cb-conversation"
+            class="cb-conversation message-groups"
             data-accent="ocean-gradient"
           >
             <div
@@ -851,7 +874,14 @@
                     aria-controls="cb-long-message"
                     id="cb-expand"
                   >
-                    Show more <span aria-hidden="true">⌄</span>
+                    <span>Show more</span>
+                    <svg
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
                   </button>
                   <div class="message-footer">
                     <time class="message-time">09:43</time>
@@ -898,45 +928,150 @@
                 </article>
               </div>
             </div>
-            <div class="message-row message-row--own">
-              <div class="message-stack">
-                <article class="message-bubble">
-                  <div class="attachment-list" aria-label="Message attachments">
-                    <div class="attachment-card">
-                      <button
-                        type="button"
-                        class="picture-frame"
-                        id="cb-picture-open"
-                        aria-haspopup="dialog"
-                        aria-label="View earthrise-proof.jpg larger"
-                      >
-                        <img
-                          src="../picture-previews/earthrise-proof.jpg"
-                          alt=""
-                        />
-                        <span class="picture-expand" aria-hidden="true">
-                          <svg viewBox="0 0 24 24">
-                            <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />
-                          </svg>
-                        </span>
-                      </button>
-                      <span class="attachment-type" aria-hidden="true"
-                        >JPG</span
-                      >
-                      <span class="attachment-copy"
-                        ><strong>earthrise-proof.jpg</strong
-                        ><small>97 KB · Nov 17, 10:12 AM</small></span
+            <div class="message-groups">
+              <div
+                class="future-message-boundary"
+                role="separator"
+                aria-label="Future message"
+              >
+                <span class="future-message-boundary-surface"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v5l3 2" /></svg
+                  >Future message</span
+                >
+              </div>
+              <div class="message-row message-row--own">
+                <div class="message-stack">
+                  <article class="message-bubble">
+                    <div
+                      class="attachment-list"
+                      aria-label="Message attachments"
+                    >
+                      <div class="attachment-card">
+                        <button
+                          type="button"
+                          class="picture-frame"
+                          id="cb-picture-open"
+                          aria-haspopup="dialog"
+                          aria-label="View earthrise-proof.jpg larger"
+                        >
+                          <img
+                            src="../picture-previews/earthrise-proof.jpg"
+                            alt=""
+                          />
+                          <span class="picture-expand" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                              <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />
+                            </svg>
+                          </span>
+                        </button>
+                        <span class="attachment-type" aria-hidden="true"
+                          >JPG</span
+                        >
+                        <span class="attachment-copy"
+                          ><strong>earthrise-proof.jpg</strong
+                          ><small>97 KB · Nov 17, 10:12 AM</small></span
+                        >
+                      </div>
+                    </div>
+                    <div class="note-body">
+                      Keep the full lunar horizon in frame.
+                    </div>
+                    <div class="message-footer">
+                      <span class="message-moment"
+                        ><span
+                          class="future-clock"
+                          role="img"
+                          aria-label="Future message"
+                          ><svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 7v5l3 2" /></svg></span
+                        ><time class="message-time">10:16</time></span
                       >
                     </div>
-                  </div>
-                  <div class="note-body">
-                    Keep the full lunar horizon in frame.
-                  </div>
-                  <div class="message-footer">
-                    <time class="message-time">10:16</time>
-                  </div>
-                </article>
+                  </article>
+                </div>
               </div>
+              <div class="message-row message-row--own">
+                <div class="message-stack">
+                  <article class="message-bubble">
+                    <div
+                      class="attachment-list"
+                      aria-label="Message attachments"
+                    >
+                      <div class="attachment-card">
+                        <span class="attachment-type" aria-hidden="true"
+                          >JSON</span
+                        >
+                        <span class="attachment-copy"
+                          ><strong>itinerary.json</strong>
+                          <small
+                            id="cb-file-reason"
+                            class="attachment-status--warning"
+                            >⚠ Opening is blocked for this file type. Turn off
+                            this restriction in Settings → General.</small
+                          ></span
+                        >
+                        <span class="attachment-actions">
+                          <button
+                            type="button"
+                            class="button button-primary attachment-action"
+                            id="cb-open-file"
+                            aria-label="Open itinerary.json"
+                            aria-describedby="cb-file-reason"
+                            title="Open"
+                            disabled
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                              focusable="false"
+                            >
+                              <path d="M14 4h6v6" />
+                              <path d="m20 4-9 9" />
+                              <path
+                                d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"
+                              />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            class="button button-quiet attachment-action"
+                            id="cb-show-file"
+                            aria-label="Show itinerary.json in Folder"
+                            title="Show in Folder"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                              focusable="false"
+                            >
+                              <path
+                                d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"
+                              />
+                            </svg>
+                          </button>
+                        </span>
+                      </div>
+                    </div>
+                    <div class="note-body">Send the itinerary to Maya.</div>
+                    <div class="message-footer">
+                      <span class="message-moment"
+                        ><span
+                          class="future-clock"
+                          role="img"
+                          aria-label="Future message"
+                          ><svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 7v5l3 2" /></svg></span
+                        ><time class="message-time">10:30</time></span
+                      >
+                    </div>
+                  </article>
+                </div>
+              </div>
+              <span aria-hidden="true" class="future-message-glow"></span>
             </div>
             <dialog
               class="dialog-backdrop"
@@ -967,34 +1102,307 @@
                 file.</a
               >
             </p>
+            <dialog
+              class="dialog-backdrop"
+              id="cb-confirm-file"
+              aria-labelledby="cb-confirm-title"
+              aria-describedby="cb-confirm-description"
+            >
+              <form method="dialog" class="project-dialog attachment-confirm">
+                <h2 id="cb-confirm-title">Open this file?</h2>
+                <div id="cb-confirm-description">
+                  <strong><bdi>itinerary.json</bdi></strong>
+                  <p>
+                    Opening this file in its default app could run code on your
+                    computer. Only open it if you trust its source.
+                  </p>
+                </div>
+                <div class="dialog-actions">
+                  <button class="button button-quiet" value="cancel" autofocus>
+                    Cancel
+                  </button>
+                  <button class="button button-primary" value="confirm">
+                    Open anyway
+                  </button>
+                </div>
+              </form>
+            </dialog>
             <p id="cb-message-status" class="field-help" role="status"></p>
             <div class="cb-composer-stage">
               <div class="composer-wrap cb-composer-wrap">
                 <span class="draft-save-status">Draft saved</span>
                 <form class="composer" id="cb-composer">
-                  <div class="composer-timestamp-row">
-                    <label class="field-label" for="cb-timestamp"
-                      >Timestamp</label
-                    ><input
-                      class="text-input composer-timestamp-input"
-                      id="cb-timestamp"
-                      type="datetime-local"
-                      value="2026-12-16T09:45"
-                    />
-                  </div>
                   <div class="composer-content">
+                    <div
+                      id="cb-format"
+                      class="markdown-tools-strip"
+                      role="group"
+                      aria-label="Markdown assistance"
+                    >
+                      <span class="markdown-tools-label">Format</span>
+                      <div class="markdown-tools-scroll">
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Bold"
+                          data-syntax="**text**"
+                          data-shortcut="⌘B / Ctrl+B"
+                          id="cb-md-bold"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="M6 4h7.5a4 4 0 0 1 0 8H6m0 0h9a4 4 0 0 1 0 8H6V4"
+                              stroke-width="2.8"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Italic"
+                          data-syntax="*text*"
+                          data-shortcut="⌘I / Ctrl+I"
+                          id="cb-md-italic"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="M10 4h9M5 20h9M14.5 4l-5 16"
+                              stroke-width="2.2"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Link"
+                          data-syntax="[label](url)"
+                          data-shortcut="⌘K / Ctrl+K"
+                          id="cb-md-link"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 2 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0"
+                              transform="translate(1 1)"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Quote"
+                          data-syntax="&gt; cited text"
+                          data-shortcut="⌘⇧. / Ctrl+Shift+."
+                          id="cb-md-quote"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              fill="currentColor"
+                              stroke="none"
+                              d="M3 6h8v7c0 4-3 6.4-7 6.8l-.6-2.5C6 16.5 7 15.4 7 13.7H3zm11 0h8v7c0 4-3 6.4-7 6.8l-.6-2.5c2.6-.8 3.6-1.9 3.6-3.6h-4z"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Bulleted list"
+                          data-syntax="- item"
+                          data-shortcut="⌘⇧8 / Ctrl+Shift+8"
+                          id="cb-md-bulleted-list"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path d="M8 6h12" />
+                            <path d="M8 12h12" />
+                            <path d="M8 18h12" />
+                            <circle cx="4" cy="6" r="1" />
+                            <circle cx="4" cy="12" r="1" />
+                            <circle cx="4" cy="18" r="1" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Numbered list"
+                          data-syntax="1. item"
+                          data-shortcut="⌘⇧7 / Ctrl+Shift+7"
+                          id="cb-md-numbered-list"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="M10 6h11M10 12h11M10 18h11M3 5l1.6-1v5m-1.5 0H6M2.5 15a1.8 1.8 0 0 1 3.5.6c0 1-2 2.3-3.5 4.4h4"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Checklist"
+                          data-syntax="- [ ] item"
+                          data-shortcut="⌘⇧9 / Ctrl+Shift+9"
+                          id="cb-md-checklist"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="m2.5 6 2 2 3-4M11 6h10m-18.5 6 2 2 3-4M11 12h10M2.5 18l2 2 3-4M11 18h10"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Inline code"
+                          data-syntax="`code`"
+                          data-shortcut="⌘E / Ctrl+E"
+                          id="cb-inline"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path
+                              d="m2 4 2 3.5M19 4l2 3.5"
+                              stroke-width="2.4"
+                            />
+                            <path
+                              d="M14.5 9v8m0-4a3.8 4 0 1 0-7.6 0 3.8 4 0 0 0 7.6 0Z"
+                              stroke-width="2.1"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Code block"
+                          data-syntax="``` … ```"
+                          id="cb-block"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <rect x="2" y="4" width="20" height="16" rx="3" />
+                            <path d="m9 9-3 3 3 3m6-6 3 3-3 3" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          class="markdown-tool-button"
+                          aria-label="Table"
+                          data-syntax="| Header | Header |"
+                          id="cb-md-table"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <rect
+                              x="3"
+                              y="3.5"
+                              width="18"
+                              height="17"
+                              rx="2.5"
+                            />
+                            <path d="M3 9h18M3 15h18M9 9v11.5m6-11.5v11.5" />
+                          </svg>
+                        </button>
+                      </div>
+                      <span class="markdown-tool-hint" aria-hidden="true"
+                        ><strong>Bold</strong><code>**text**</code
+                        ><span>⌘B / Ctrl+B</span></span
+                      >
+                      <span class="markdown-tools-escape" aria-hidden="true"
+                        >Esc</span
+                      >
+                    </div>
                     <div class="composer-input-row">
                       <textarea
                         aria-label="Demo message"
                         placeholder="Write a note..."
                         id="cb-message"
                       ></textarea>
+                      <button
+                        type="button"
+                        class="composer-icon-button composer-expand"
+                        id="cb-composer-size"
+                        aria-expanded="false"
+                        aria-label="Expand composer"
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="m5 9 7-6 7 6M5 15l7 6 7-6" />
+                        </svg>
+                      </button>
                     </div>
                   </div>
                   <div class="composer-bar">
-                    <span class="composer-shortcut"
-                      >Preview only · no project data</span
-                    >
+                    <div class="composer-tools">
+                      <button
+                        class="composer-icon-button composer-markdown-button"
+                        type="button"
+                        id="cb-markdown"
+                        aria-label="Hide Markdown assistance"
+                        aria-controls="cb-format"
+                        aria-expanded="true"
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <rect x="1.5" y="5" width="21" height="14" rx="2" />
+                          <path
+                            d="M5 15v-6l3 3.4L11 9v6m6-6v6m-2.4-2.4 2.4 2.4 2.4-2.4"
+                          />
+                        </svg>
+                      </button>
+                      <div class="rail-tools composer-date" data-dates="false">
+                        <button
+                          type="button"
+                          class="composer-icon-button rail-calendar"
+                          aria-label="Choose timestamp"
+                          title="Choose timestamp"
+                          aria-haspopup="dialog"
+                          aria-expanded="false"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <rect x="3.5" y="5" width="17" height="16" rx="3" />
+                            <path
+                              d="M7.5 3v4m9-4v4m-13 3h17M8 14h.1m3.9 0h.1m3.9 0h.1M8 17.5h.1m3.9 0h.1"
+                            />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
                     <div class="composer-actions">
                       <button
                         class="send-button"
@@ -1021,10 +1429,11 @@
             <p class="field-help" role="status" id="cb-send-status"></p>
           </shared-message-gradient>
           <p class="cb-note">
-            The composer overlaps the last specimen slightly to expose the 32px
-            transparent-to-history fade. No black shadow strip. Show more fades
-            to its own bubble surface instead. Wide tables scroll inside their
-            bubble; focus the table region and use the arrow keys.
+            Select text and try the formatting tools. The chevrons switch
+            between compact and 12-line editing. Choose a timestamp to compare
+            its calendar with the
+            <a href="#workspace-search">Chats date filter</a>. Apply shows a
+            date and time. Clear returns to the calendar icon.
           </p>
         </section>
 
@@ -1228,6 +1637,53 @@
             subthread and uses the same branch icon.
           </p>
         </section>
+        <div class="rail-tools timestamp-popup">
+          <div
+            id="cb-calendar"
+            class="message-label-popover date-pop"
+            role="dialog"
+            popover="auto"
+          >
+            <div class="dates-pair">
+              <button type="button" aria-pressed="true">
+                <span>Date</span><strong></strong>
+              </button>
+              <button type="button" aria-pressed="false">
+                <span>To</span><strong></strong>
+              </button>
+              <label class="message-time-field"
+                ><span>Time</span
+                ><input type="time" aria-label="Message time" required
+              /></label>
+            </div>
+            <div class="month-bar">
+              <button
+                type="button"
+                class="project-search-toggle"
+                aria-label="Previous month"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m14 6-6 6 6 6" />
+                </svg>
+              </button>
+              <strong aria-live="polite"></strong>
+              <button
+                type="button"
+                class="project-search-toggle"
+                aria-label="Next month"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m10 6 6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+            <div class="days" role="group"></div>
+            <div class="date-actions">
+              <button type="button" class="button button-quiet">Cancel</button>
+              <button type="button" class="button button-primary">Apply</button>
+            </div>
+          </div>
+        </div>
         <section id="workspace-search" class="cb-section">
           <h2>Search and dates</h2>
           <p>

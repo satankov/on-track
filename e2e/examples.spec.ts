@@ -276,7 +276,7 @@ test("Amsterdam story renders rich content and future plans", async ({
     fullPage: true,
   });
   await itinerary.getByRole("button", { name: "Show less" }).click();
-  const boundary = page.getByRole("separator", { name: "Future messages" });
+  const boundary = page.getByRole("separator", { name: "Future message" });
   await boundary.scrollIntoViewIfNeeded();
   await expect(boundary).toBeVisible();
   await page.screenshot({

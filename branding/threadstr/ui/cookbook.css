@@ -474,6 +474,7 @@
   gap: 32px;
 }
 .cb-conversation {
+  display: block;
   padding: 24px;
   border-radius: 16px;
   background: var(--history);
@@ -678,6 +679,14 @@
   width: min(100%, 300px);
 }
 
-#cb-picture-viewer:not([open]) {
+#cb-picture-viewer:not([open]),
+#cb-confirm-file:not([open]),
+#workspace-search [hidden],
+#cb-calendar [hidden],
+#cb-calendar:not(:popover-open) {
   display: none;
+}
+
+#cb-calendar {
+  margin: 0;
 }

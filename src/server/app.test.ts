@@ -1577,10 +1577,97 @@ describe("local project-chat API", () => {
       responses.slice(0, 10).map((response) => response.statusCode),
     ).toEqual(Array(10).fill(404));
     expect(responses[10].statusCode).toBe(429);
+    // Exhausting the launch quota must never prevent re-enabling protection.
+    for (const restricted of [false, true]) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/preferences/attachment-opening",
+        headers,
+        payload: { restricted },
+      });
+      expect(response.statusCode).toBe(restricted ? 200 : 429);
+    }
     expect(responses[10].json()).toEqual({
       code: "native_action_rate_limited",
       message: "Native file actions are temporarily rate-limited.",
     });
+  });
+
+  it("guards opt-out and requires a scoped, current confirmation for each additional file type", async () => {
+    const headers = {
+      host: "localhost:4173",
+      origin: "http://localhost:4173",
+      "sec-fetch-site": "same-origin",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-dest": "empty",
+      "content-type": "application/json",
+    };
+    const post = (url: string, payload: object) =>
+      app.inject({ method: "POST", url, headers, payload });
+    const setting = "/api/preferences/attachment-opening";
+    expect(
+      (await app.inject({ method: "GET", url: setting, headers })).json(),
+    ).toEqual({ restricted: true });
+    await post("/api/chats", { title: "Files", accent: "amber" });
+    const form = new FormData();
+    form.append("files", new File(["{}"], "data.json"));
+    await app.inject({
+      method: "POST",
+      url: "/api/chats/id-1/notes",
+      headers: { host: headers.host, origin: headers.origin },
+      payload: form,
+    });
+    const base = "/api/chats/id-1/notes/id-2/attachments/id-3/";
+    const actions = async () =>
+      (
+        await app.inject({
+          method: "GET",
+          url: "/api/chats/id-1",
+          headers: { host: headers.host },
+        })
+      ).json().notes[0].attachments[0].actions;
+    expect(await actions()).toMatchObject({
+      open: "restricted",
+      reveal: "available",
+    });
+    for (const url of [setting, base + "open-confirmed"]) {
+      expect(
+        (
+          await app.inject({
+            method: "POST",
+            url,
+            headers: { ...headers, "sec-fetch-site": "cross-site" },
+            payload: { restricted: false },
+          })
+        ).statusCode,
+      ).toBe(403);
+      expect(
+        (await post(url, { restricted: false, path: "untrusted" })).statusCode,
+      ).toBe(400);
+    }
+    expect((await post(setting, { restricted: false })).json()).toEqual({
+      restricted: false,
+    });
+    const { open, revision } = await actions();
+    expect(open).toBe("confirm");
+    expect(revision).toMatch(/^[a-f0-9]{64}$/);
+    expect((await post(base + "open", {})).statusCode).toBe(409);
+    expect(
+      (await post(base + "open-confirmed", { revision: "0".repeat(64) }))
+        .statusCode,
+    ).toBe(409);
+    expect(nativeFileActions.open).not.toHaveBeenCalled();
+    expect((await post(base + "open-confirmed", { revision })).statusCode).toBe(
+      204,
+    );
+    expect(nativeFileActions.open).toHaveBeenCalledOnce();
+    expect((await post(setting, { restricted: true })).json()).toEqual({
+      restricted: true,
+    });
+    expect((await post(base + "open-confirmed", { revision })).statusCode).toBe(
+      409,
+    );
+    expect(nativeFileActions.open).toHaveBeenCalledOnce();
   });
 
   it("returns a recoverable conflict without launching blocked file types", async () => {

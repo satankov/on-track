@@ -79,3 +79,85 @@ test("browser export uses explicit POST and a navigation cannot download data", 
   expect(navigation?.headers()["content-disposition"]).toBeUndefined();
   expect(navigation?.headers()["content-type"]).not.toContain("backup+sqlite");
 });
+
+test("offers a protected local file exception with Cancel focused for each open", async ({
+  page,
+  request,
+  localApp,
+}, testInfo) => {
+  const chat = await (
+    await request.post(localApp.url + "/api/chats", {
+      data: { title: "File review", accent: "moss" },
+    })
+  ).json();
+  for (const name of ["review.json", "review.command"])
+    await request.post(localApp.url + "/api/chats/" + chat.id + "/notes", {
+      multipart: {
+        files: { name, mimeType: "text/plain", buffer: Buffer.from("{}") },
+      },
+    });
+  await page.goto(localApp.url);
+  await page
+    .getByRole("button", { name: "Open File review", exact: true })
+    .click();
+  const open = page.getByRole("button", { name: "Open review.json" });
+  const executable = page.getByRole("button", { name: "Open review.command" });
+  await expect(open).toBeDisabled();
+  await expect(open).toHaveAccessibleDescription(/Settings → General/);
+  await expect(executable).not.toHaveAccessibleDescription(/Settings/);
+  const settings = page.getByRole("button", { name: "Settings", exact: true });
+  const restrict = page.getByRole("checkbox", {
+    name: "Restrict opening by file type",
+  });
+  const back = page.getByRole("button", {
+    name: "Back to projects",
+    exact: true,
+  });
+  await settings.click();
+  await expect(restrict).toBeEnabled();
+  await expect(restrict).toBeChecked();
+  await restrict.click();
+  await expect(restrict).toBeEnabled();
+  await expect(restrict).not.toBeChecked();
+  await page.screenshot({ path: testInfo.outputPath("file-setting.png") });
+  await back.click();
+  await expect(open).toBeEnabled();
+  await expect(executable).toBeDisabled();
+  const offset = localApp.nativeActionReceipts().length;
+  const dialog = page.getByRole("dialog", { name: "Open this file?" });
+  await open.click();
+  await expect(dialog).toContainText("review.json");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(localApp.nativeActionReceipts()).toHaveLength(offset);
+  await open.click();
+  await dialog.getByRole("button", { name: "Open anyway" }).click();
+  await expect
+    .poll(() => localApp.nativeActionReceipts().length)
+    .toBe(offset + 1);
+  await open.click();
+  await expect(dialog).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto(localApp.url);
+  await other.getByRole("button", { name: "Settings", exact: true }).click();
+  const otherRestriction = other.getByRole("checkbox", {
+    name: "Restrict opening by file type",
+  });
+  await expect(otherRestriction).toBeEnabled();
+  await expect(otherRestriction).not.toBeChecked();
+  await otherRestriction.click();
+  await expect(otherRestriction).toBeChecked();
+  await other.close();
+  await page.bringToFront();
+  await expect(
+    page.locator('button[aria-label="Open review.json"]'),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Open anyway" }).click();
+  await expect(open).toBeDisabled();
+  await expect(page.getByRole("alert")).toContainText("permission changed");
+  expect(localApp.nativeActionReceipts()).toHaveLength(offset + 1);
+});

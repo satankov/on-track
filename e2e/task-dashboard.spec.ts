@@ -251,7 +251,7 @@ test("retains the project rail and opens a card at its exact source", async ({
       ),
     );
   const original = await frame();
-  const tools = page.locator(".rail-tools");
+  const tools = page.locator(".project-rail .rail-tools");
   await expect(tools).toHaveCSS("height", "38px");
   // Only the conversation rows move up when leaving the Chats search toolbar.
   const dashboardFrame = original.map((box, index) =>
@@ -785,6 +785,13 @@ test("groups compact Markdown tasks by project and subthread while preserving th
   );
   await page.getByRole("checkbox", { name: "Compact view" }).check();
   await grouped.check();
+  await expect(page.locator(".board-project-title").first()).toBeVisible();
+  expect(
+    await page
+      .locator(".board-project-title")
+      .first()
+      .evaluate((element) => getComputedStyle(element, "::before").content),
+  ).toBe("none");
   await expect(byOwner).toBeVisible();
   await expect(mainPath).toBeHidden();
   await expect(childPath).toHaveText(proofDesk.title);

@@ -6,7 +6,11 @@ import {
 } from "../../domain/labels.js";
 import type { ProjectLabelRow } from "../db/project-labels.js";
 import { TASK_STATUSES } from "../../domain/task-status.js";
-import { readPreferences, writePreferences } from "../db/preferences.js";
+import {
+  readPreferences,
+  writePreferences,
+  writeAttachmentRestriction,
+} from "../db/preferences.js";
 import {
   DEFAULT_PREFERENCES,
   type WorkspacePreferences,
@@ -82,6 +86,7 @@ const LEGACY_SCHEMA_MIGRATIONS: Readonly<
   16: { migrationAt: 1796986625698, migrationCount: 17 },
   17: { migrationAt: 1797026442905, migrationCount: 18 },
   18: { migrationAt: 1797029286538, migrationCount: 19 },
+  19: { migrationAt: 1797246358500, migrationCount: 20 },
   13: { migrationAt: 1794905488811, migrationCount: 14 },
   11: { migrationAt: 1793608243633, migrationCount: 12 },
   10: { migrationAt: 1793364000000, migrationCount: 11 },
@@ -298,6 +303,7 @@ export async function createSqliteBackupBundle(
         ...readPreferences(bundle),
         initialized: true,
       });
+      writeAttachmentRestriction(bundle, true);
     } else bundle.prepare("DELETE FROM workspace_preferences").run();
     pruneProjects(bundle, options.selection ?? "all");
     bundle.exec("VACUUM");
@@ -714,6 +720,8 @@ export function prepareSqliteBackupBundle(
         : (options.destinationPreferences ?? DEFAULT_PREFERENCES)),
       initialized: true,
     });
+    // Never carry a relaxation from a backup into the destination.
+    writeAttachmentRestriction(candidate, true);
     candidate.exec("VACUUM");
     candidate.close();
     candidate = undefined;

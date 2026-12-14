@@ -141,6 +141,13 @@
       "when": 1797246358500,
       "tag": "0019_neutral_project_accents",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797258795682,
+      "tag": "0020_attachment_opening",
+      "breakpoints": true
     }
   ]
 }

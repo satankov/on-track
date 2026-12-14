@@ -896,6 +896,21 @@ it.each(["all", "selected"])(
         },
       },
     });
+    const policy = "/api/preferences/attachment-opening";
+    const relaxed = await app.inject({
+      method: "POST",
+      url: policy,
+      headers: {
+        host: "localhost:4173",
+        origin: "http://localhost:4173",
+        "sec-fetch-site": "same-origin",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-dest": "empty",
+        "content-type": "application/json",
+      },
+      payload: { restricted: false },
+    });
+    expect(relaxed.json()).toEqual({ restricted: false });
     const merged = await app.inject({
       method: "POST",
       url: "/api/database/import",
@@ -906,6 +921,7 @@ it.each(["all", "selected"])(
       }),
     });
     expect(merged.statusCode, merged.body).toBe(200);
+    expect((await app.inject(policy)).json()).toEqual({ restricted: false });
     const projects = (await app.inject("/api/chats")).json();
     const copy = projects.find(
       (candidate: { id: string }) => candidate.id !== project.id,
@@ -940,6 +956,7 @@ it.each(["all", "selected"])(
       }),
     });
     expect(replaced.statusCode, replaced.body).toBe(200);
+    expect((await app.inject(policy)).json()).toEqual({ restricted: true });
     expect((await app.inject(url)).json().notes[0].labels).toEqual([custom.id]);
     const preferences = (
       await app.inject("/api/preferences?dashboard=2")

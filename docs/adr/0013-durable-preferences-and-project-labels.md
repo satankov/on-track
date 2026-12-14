@@ -86,3 +86,12 @@ Domain validation, SQLite migration and ownership tests, preference API/restart
 tests, full/selected backup and merge tests, queued-write/focus race tests, and
 desktop Chromium/mobile WebKit journeys cover these contracts. Plan 0031 records
 the final verification evidence.
+
+## Local attachment protection in schema 20
+
+The checked `restrict_attachment_types` column defaults to 1. The dedicated
+native-action guard owns writes. Ordinary preference updates preserve it and
+browser initialization cannot opt out. Full exports and database replacement
+always set it to 1. Selected exports omit the preference row. Merge keeps the
+local setting. This prevents imported preferences from relaxing the handling
+of files in the same backup. See [ADR-0006](0006-managed-mutable-attachments-and-native-file-actions.md).

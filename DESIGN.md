@@ -114,7 +114,7 @@ technical values. Use the approved SVG for the logo; preserve the existing
 | Participant name | 0.72rem / 11.52px | 800    | 1.2                        | `.message-sender`                       |
 | Timestamp        | 0.68rem / 10.88px | 700    | normal                     | `.message-time`                         |
 | Message label    | 0.65rem / 10.4px  | 700    | 1.2                        | `.message-label`                        |
-| Toolbar caption  | 0.6rem / 9.6px    | 800    | normal / 0.09em, uppercase | `.composer-timestamp-row .field-label`  |
+| Toolbar caption  | 0.6rem / 9.6px    | 800    | normal / 0.09em, uppercase | `.markdown-tools-label`                 |
 
 The small metadata/caption roles are existing compact UI exceptions, not sizes
 for new body text, instructions, or ordinary controls. Use the nearest role;
@@ -183,7 +183,7 @@ arrow, label popup, or settings group. Never nest a cosmetic card behind a group
 | ------------------------------- | -------------------------------------------------------------------------------- |
 | No border / no shadow           | Normal grouped settings, bubbles, composer, icon buttons, labels                 |
 | 1px `--line`                    | Composer toolbar separators and table cells                                      |
-| 1px `--line-strong`             | Existing compact sender/timestamp control boundaries                             |
+| 1px `--line-strong`             | Compact sender control boundaries                                                |
 | 1.5px `--muted`                 | Unchecked square checkbox; meaningful off-state affordance                       |
 | 2px `--focus`, offset 1px       | Keyboard focus for non-text controls                                             |
 | `0 12px 34px` shadow at 22%     | Floating message action and label popups                                         |
@@ -195,9 +195,15 @@ Overlay backdrops use `--overlay` at 54% with 3px blur, applied once to the nati
 `::backdrop`. The full-viewport dialog shell is transparent and resets native
 maximum dimensions so its content stays centered. Blur is an overlay
 exception, not a glass visual system for ordinary product surfaces.
-The future-message boundary keeps its subtle top line and full-width fade.
-It starts with the project marker color, passes through the message tint,
-and ends on the history background.
+Center **Future message** with a 15px clock between fine fading rules.
+Use the project accent for the rules, pill fill and ink. Mix the accent
+12% into paper and 35% into ink to preserve text contrast. Each future
+footer keeps a 13px clock visible even when times are hidden. Behind the
+future rows, fade the project accent in to 14% over the first 24px from
+the divider, through 8% of its tint at 65% of the region, then to clear
+at the end of the timeline. Feather both sides over 16% of the width.
+The glow spans all visible dates and follows message height changes.
+Hide the glow in forced colors and keep the divider and clocks visible.
 
 Keep the existing stacking relationships: normal content 0–2, composer 3,
 history arrows 4, global error 5, dialog backdrop 10, label popup 12 inside its
@@ -266,7 +272,7 @@ Keep the rail in place across Chats and Dashboard. Both workspaces join visible 
 
 Reveal the dashboard by extending `--rail` from left to right across the content area in 220ms. Reverse from the current position when switching back. Reduced motion switches immediately. Place Sort and View above the board in the 42px history-filter family. When a thread is selected, add **Clear selection** immediately after View. Use the selected blue fill and text for Clear selection. Sort and View keep their neutral surface with any saved preferences. Show the choices inside the menus. Sort reveals Default, Attention and Date on hover or keyboard focus. Its expanded track and selected segment share the borderless, fully rounded Tasks treatment. View uses the standard square checkboxes and indents **Split by subthread** under **Split rows by project**.
 
-Give the two active columns the available width. Fold Done to its glyph, name, complete count and disclosure. Its heading and folded surface accept status drops. Cards use flat message surfaces, a 0.84rem read-only Markdown excerpt, the status capsule and the existing Attention mark. Show the full source path on a flat board. In project rows show only a child name when present. Nested Main and subthread headings supply the entire path. The card's accessible source action always names the full conversation. All rows share one batch of 20 completions. [Desktop dashboard specimen](branding/threadstr/ui/index.html#task-dashboard)
+Use plain project headings with horizontal separators. Keep project colors on tasks and omit vertical accent marks. Give the two active columns the available width. Fold Done to its glyph, name, complete count and disclosure. Its heading and folded surface accept status drops. Cards use flat message surfaces, a 0.84rem read-only Markdown excerpt, the status capsule and the existing Attention mark. Show the full source path on a flat board. In project rows show only a child name when present. Nested Main and subthread headings supply the entire path. The card's accessible source action always names the full conversation. All rows share one batch of 20 completions. [Desktop dashboard specimen](branding/threadstr/ui/index.html#task-dashboard)
 
 ### Settings and Edit project
 
@@ -421,6 +427,9 @@ When Task status is enabled for the active conversation, the desktop Tasks row s
 - Own bubbles align right; participants align left with a sender label and
   neutral surface. Preserve readable Markdown, long-word wrapping, code/table
   scrolling, collapse/expand state, and complete copy/edit behavior.
+- On hover, **Show more** and **Show less** switch from `--message-muted` to
+  `--ink` and gain an underline with a 2px offset. Keep the background
+  transparent and preserve the pointer cursor and keyboard focus ring.
 - Render a single Enter as a line break in Markdown prose. Task list items use
   the same 22px square, 5px corners and checkmark as message selection.
   Each native checkbox has the task text as its accessible name. A click,
@@ -434,11 +443,16 @@ When Task status is enabled for the active conversation, the desktop Tasks row s
   Show “Draft saved” after the local write and file uploads finish. Unavailable
   files identify themselves inside the existing attachment chips. Place a
   retryable error directly above the composer.
-- Reuse the full-width composer input above its toolbar. Sender, Timestamp,
-  Format share compact 46px helper rows and left alignment. Timestamp is a
-  native datetime-local input, 34px tall, max 240px wide; no `margin-left:auto`.
-- The textarea uses 24px line height and grows to eight lines through existing
-  logic. Keep the outer height cap and reachable toolbar on short viewports.
+- Sender and Format share 46px helper rows. Give the 32px formatting
+  tools distinct 18px line icons and hints for Inline code and Code block.
+  The 36px timestamp command shares the rail calendar icon, popover, month
+  grid, action row and active pill. Use Date and Time above the single-day
+  grid and open the popover above the toolbar.
+- The full-width textarea uses 24px lines and grows to eight lines. A 36px
+  top-right control expands it to 12 lines and collapses it again. Its
+  16px vertical chevrons point outward to expand and inward to collapse.
+  Keep text and the scrollbar clear of this button. Keep the outer height
+  cap and reachable toolbar on short viewports.
   At mobile widths reserve 260px above/below the composer (300px with search)
   within its viewport height cap, accounting for the two-row filter area.
 - Label chips are borderless muted tonal pills; icon-only labels have transparent
@@ -451,6 +465,9 @@ When Task status is enabled for the active conversation, the desktop Tasks row s
 - Attachments use the same neutral inset across project accents, with compact metadata and named Open/Show in
   Folder actions. Missing/unavailable/error states remain readable. Never make
   a decorative card imply that a blocked native action is available.
+  Point to Settings → General only when the file-type checkbox can help.
+  Keep that checkbox in its own General group. The warning dialog shows the
+  complete filename, focuses Cancel first and offers Open anyway.
   Wrap explanations instead of ellipsizing them. The visible file-picker button
   is the composer's attachment Tab stop; its hidden file input is not a second one.
 - Show a saved picture above its file row, centered and uncropped in a frame

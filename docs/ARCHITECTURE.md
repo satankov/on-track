@@ -9,6 +9,8 @@ The desktop dashboard uses those same records. Schema 17 stores its sort and vie
 
 Schema 19 adds `chats.accent_neutral`. The default `none` preserves earlier values. Only plain Slate can carry Graphite, Mist or Linen. The API still accepts a single accent ID and subthreads read all three fields from their root. The sender palette retains its six original families. [Rounded workspace](plans/0043-rounded-workspace.md)
 
+Schema 20 adds `workspace_preferences.restrict_attachment_types`, a checked boolean that defaults to protected. Only the dedicated guarded setting can relax it. [Composer and file controls](plans/0045-desktop-composer-and-attachment-controls.md)
+
 Schema 12 adds a checked boolean to each conversation for manual Alert and a
 checked boolean to workspace preferences for timestamp visibility. Both use
 the existing database and format-1 backup lifecycle. Schema 13 adds a checked plain or gradient finish alongside the six stored
@@ -146,13 +148,18 @@ Uninstall retains ownership lock files on every platform. See [ADR-0012](adr/001
   validated at the API boundary and stored in SQLite; a same-origin, no-store
   `/api/preferences/bootstrap.js` applies it before React mounts to avoid a theme flash. The
   visible message timeline schedules its next future timestamp and renders one
-  silent accessible boundary without moving the message rows when time advances.
+  project-accented **Future message** divider and a clock on each future row.
+  CSS anchors the glow to the divider and the end of the visible message groups.
+  Capped timers recheck wall time and preserve row identity as the marker advances.
   Rendered Markdown bodies measure their natural height and expose an accessible
   per-message disclosure when they exceed the project's collapse threshold. A
   pure client helper applies Markdown transformations and returns explicit
   textarea selection offsets; the shared add/edit composer restores those
   offsets after its controlled draft updates. The shared composer grows to eight
-  content lines across its full width, above the add/edit toolbar. In short
+  content lines above the add/edit toolbar and expands to 12 lines on request.
+  The shared Calendar stages local timestamp changes separately from the sidebar range.
+  The draft's `timestampOpen` flag indicates an applied timestamp. Opening the picker
+  alone never persists an edit. In short
   viewports, composer content scrolls independently above the visible toolbar;
   opening a utility row brings it into that scroll area's view. Native browser
   file drops into the composer reuse the picker pending-file and multipart save
@@ -160,7 +167,7 @@ Uninstall retains ownership lock files on every platform. See [ADR-0012](adr/001
   a chat is active. A Markdown analysis helper reuses unified/remark-parse and GFM
   to derive readable keyword-search text and automatic Links filtering, using
   the renderer's URL policy without fetching destinations. Reading anchors live in the app
-  session. Dashboard sort and view, sidebar disclosures, Appearance, Show examples and Always show message time persist in
+  session. Dashboard sort and view, sidebar disclosures, Appearance, Show examples, attachment restrictions and Always show message time persist in
   the database singleton `workspace_preferences`. Partial writes are serialized;
   failed fields remain retryable, focus refreshes are ordered, and import pauses
   pending writes. Valid legacy browser values initialize an uninitialized database
@@ -379,10 +386,16 @@ after external edits and preserve missing, unreadable, or unsafe rows as
 recoverable DTO states. DTOs also expose server-derived Open/Show capability
 states. Scoped POST routes resolve IDs to canonical managed targets and dispatch
 eligible files through fixed, shell-free macOS, Windows, or Linux commands.
-Open requires both display and managed filename suffixes to be in a small
-document/media allowlist; executable POSIX files remain blocked. Unknown types,
-launchers, archives, and legacy/macro-enabled Office files retain Show in Folder
-only. Allowed suffixes do not guarantee safe contents or default applications.
+Ordinary Open requires matching document or media suffixes on the display
+and managed names. `GET /api/preferences/attachment-opening` reads the local
+policy. A guarded POST to that route accepts only `{restricted: boolean}`.
+When relaxed, an additional eligible format prompts for confirmation on every
+click. The scoped `open-confirmed` route accepts a file revision signed with a
+per-service key that rotates on policy writes. It checks the setting, file
+identity, metadata, names, mode and managed location again before dispatch.
+Recognized runnable formats, legacy or macro-enabled Office files, ambiguous
+names and executable POSIX files stay blocked. An unrecognized association
+can run code. The revision verifies freshness only.
 Folder reveal remains independent. Browser focus refreshes attachment metadata
 after a user returns from an external application. Saved JPEG and PNG pictures have
 a scoped, read-only image route bound to the owning conversation, note and file.
@@ -410,15 +423,17 @@ Settings exports all or selected projects to a versioned SQLite
 project label configuration and message assignments. Full exports include initialized
 workspace preferences; selected-project exports omit the preference row. Replacement
 adopts included preferences, otherwise retains destination preferences; merge always
-retains destination preferences. An online snapshot
+retains destination preferences. File-opening protection is a local exception.
+Full exports and replacement candidates force it on, even for a modified backup.
+An online snapshot
 temporarily gains reserved payload tables containing every readable
 managed file plus size, time, and SHA-256 metadata; strict canonical-schema,
 integrity, foreign-key, count, size, hash, and inventory checks run before the
 completed private file is streamed. Restore incrementally stages a bounded
 upload, rejects raw SQLite, schema-2, and other unsupported bundles, generates
 fresh managed paths, removes bundle payload tables, and compacts the current-
-schema candidate. Schema 3–18 bundles are checked against their trusted legacy descriptors
-before migration to schema 19 in staging. Projects from before schema 13 adopt the plain finish. Older conversations start with manual
+schema candidate. Schema 3–19 bundles are checked against their trusted legacy descriptors
+before migration to schema 20 in staging. Projects from before schema 13 adopt the plain finish. Older conversations start with manual
 Alert off. Older preference rows default to always displaying message time.
 It then uses the maintenance gate and
 restore journal to replace live state. Exact active-schema expectations come
@@ -493,9 +508,12 @@ ordinary user data. See [ADR-0009](adr/0009-application-owned-examples.md).
   origins, including same-site requests. Guards and maintenance admission do not
   depend on raw URL spelling; intended headerless local clients remain supported.
   Vite preserves the browser-facing Host when proxying API requests.
-- Native-file POST routes additionally require exact same-origin Origin and
-  Fetch Metadata headers, an empty JSON object, and a shared ten-action-per-minute
-  process limit. Requests and responses carry IDs only, never local paths.
+- Native file actions and attachment-policy writes require exact same-origin
+  Origin and Fetch Metadata headers. Ordinary Open and Show in Folder require
+  an empty JSON object. Confirmed Open accepts only a revision, and the
+  setting accepts only a boolean `restricted` field. All share a ten-action
+  limit per minute. Restoring protection bypasses only the rate limit.
+  The server resolves scoped IDs without exposing local paths.
 - Production responses set a same-origin content security policy, deny framing,
   suppress referrers, and disable MIME sniffing.
 - Input is schema-validated, SQL is parameterized through prepared
@@ -600,7 +618,8 @@ The mounted Chats and Dashboard panes retain independent selections, expanded br
   storage, fresh profiles, restart, and full-backup replacement.
 - Attach a local file to a message, edit message attachments, filter the project
   history to messages with attached files, and use separate eligible Open and
-  Show in Folder actions.
+  Show in Folder actions. Confirm an additional type, cancel another attempt
+  and restore protection from another tab while a confirmation is pending.
 - Set, change or clear a message task in Main and in a subthread. Combine
   statuses with ⌘/Ctrl-click, then disable Task status in Edit and verify the
   remaining filters, existing tasks and keyboard focus.
@@ -622,8 +641,9 @@ The mounted Chats and Dashboard panes retain independent selections, expanded br
 - `npm run test:coverage`: unit, component, API, and database suite with enforced
   80% behavior-bearing coverage thresholds.
 - `npm run test:migrations`: focused real-SQLite migration/integrity tests.
-- `npm run build` followed by `npx playwright test --project=desktop-chromium`
-  runs the local browser gate. It covers task status, subthreads, switching
+- After `npm run build`, run the [desktop Chromium command](plans/0045-desktop-composer-and-attachment-controls.md#verification)
+  with its exclusions for tests that switch to narrow layouts. It covers the
+  offline cookbook, task status, subthreads, switching
   workspaces, dashboard source navigation and status edits, keyboard focus,
   attachment actions through a test adapter and server restart.
 - `npx playwright test --config=branding/threadstr/task-status/playwright.config.ts --project=desktop-chromium`

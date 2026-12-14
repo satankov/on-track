@@ -1,3 +1,4 @@
+import { createHmac, randomBytes } from "node:crypto";
 import type { HistoryRequest } from "../domain/workspace-search.js";
 import {
   saveDraftSchema,
@@ -37,6 +38,7 @@ import {
   ManagedAttachmentTooLargeError,
   ManagedAttachmentUnavailableError,
   type ManagedAttachmentStore,
+  type ManagedAttachmentTarget,
 } from "./attachments/managed-attachment-store.js";
 import {
   MAX_PICTURE_PREVIEW_BYTES,
@@ -191,12 +193,19 @@ const updateNoteCommandSchema = z
   });
 
 export class ChatService {
+  private confirmationKey = randomBytes(32);
+
+  invalidateOpenConfirmations() {
+    this.confirmationKey = randomBytes(32);
+  }
+
   constructor(
     private readonly repository: SqliteChatRepository,
     private readonly idFactory: () => string = () => crypto.randomUUID(),
     private readonly clock: () => number = () => Date.now(),
     private readonly attachmentStore?: AttachmentStore,
     private readonly nativeFileActions?: NativeFileActions,
+    private readonly restrictOpening: () => boolean = () => true,
   ) {}
 
   listChats(): Chat[] {
@@ -583,10 +592,41 @@ export class ChatService {
     if (mediaType) return { content, mediaType };
   }
 
+  private opening(
+    attachment: StoredNoteAttachment,
+    target: ManagedAttachmentTarget,
+  ) {
+    const open = attachmentOpenPolicy(
+      {
+        displayFilename: attachment.filename,
+        managedFilename: target.managedFilename,
+        mode: target.mode,
+        platform: this.requireNativeFileActions().platform,
+      },
+      this.restrictOpening,
+    );
+    if (open !== "confirm") return { open };
+    // Bind the confirmation to this service lifetime, policy, attachment and file.
+    // Never expose the path or filesystem identity in the public representation.
+    const revision = createHmac("sha256", this.confirmationKey)
+      .update(
+        JSON.stringify([
+          attachment.noteId,
+          attachment.id,
+          attachment.filename,
+          attachment.storagePath,
+          target.revision,
+        ]),
+      )
+      .digest("hex");
+    return { open: "confirm" as const, revision };
+  }
+
   async openAttachment(
     chatId: string,
     noteId: string,
     attachmentId: string,
+    revision?: string,
   ): Promise<void> {
     const attachment = this.requireScopedAttachment(
       chatId,
@@ -598,13 +638,11 @@ export class ChatService {
       throw new AttachmentUnavailableError(refreshed.status);
     }
     const target = this.resolveAvailableTarget(attachment.storagePath);
+    const current = this.opening(attachment, target);
     if (
-      attachmentOpenPolicy({
-        displayFilename: attachment.filename,
-        managedFilename: target.managedFilename,
-        mode: target.mode,
-        platform: this.requireNativeFileActions().platform,
-      }) === "blocked"
+      revision === undefined
+        ? current.open !== "available"
+        : current.open !== "confirm" || revision !== current.revision
     ) {
       throw new AttachmentOpenBlockedError();
     }
@@ -641,11 +679,10 @@ export class ChatService {
       attachment.storagePath,
     );
     if (observation.status !== "available") {
-      return {
-        ...this.toPublicAttachment(attachment),
+      return this.toPublicAttachment({
+        ...attachment,
         status: observation.status,
-        actions: this.actionCapabilities(attachment, observation.status),
-      };
+      });
     }
     const { byteSize, modifiedAt } = observation;
     if (byteSize === undefined || modifiedAt === undefined) {
@@ -661,13 +698,12 @@ export class ChatService {
         modifiedAt,
       );
     }
-    return {
-      ...this.toPublicAttachment(attachment),
+    return this.toPublicAttachment({
+      ...attachment,
       byteSize,
       modifiedAt,
       status: "available",
-      actions: this.actionCapabilities(attachment, "available"),
-    };
+    });
   }
 
   private requireScopedAttachment(
@@ -703,15 +739,7 @@ export class ChatService {
     if (status !== "available") return { open: "unavailable", reveal };
     try {
       const target = this.resolveAvailableTarget(attachment.storagePath);
-      return {
-        open: attachmentOpenPolicy({
-          displayFilename: attachment.filename,
-          managedFilename: target.managedFilename,
-          mode: target.mode,
-          platform: actions.platform,
-        }),
-        reveal,
-      };
+      return { ...this.opening(attachment, target), reveal };
     } catch {
       return { open: "unavailable", reveal };
     }

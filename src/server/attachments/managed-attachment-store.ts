@@ -99,6 +99,7 @@ export interface ManagedAttachmentTarget {
   absolutePath: string;
   containingDirectory: string;
   managedFilename: string;
+  revision: string;
   mode: number;
 }
 
@@ -388,6 +389,14 @@ export class ManagedAttachmentStore {
       absolutePath: opened.canonicalPath,
       containingDirectory: realpathSync(opened.attachmentDirectory),
       managedFilename: opened.storagePath.split("/").at(-1)!,
+      revision: [
+        opened.identity.device,
+        opened.identity.inode,
+        opened.byteSize,
+        opened.modifiedAtPrecise,
+        opened.changedAt,
+        opened.mode,
+      ].join(":"),
       mode: opened.mode,
     };
   }

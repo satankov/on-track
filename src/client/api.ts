@@ -93,6 +93,16 @@ export interface ApiClient {
     revision: string,
     createdAt?: number,
   ): Promise<SentDraft>;
+  getAttachmentRestriction(): Promise<{ restricted: boolean }>;
+  setAttachmentRestriction(
+    restricted: boolean,
+  ): Promise<{ restricted: boolean }>;
+  openConfirmedAttachment(
+    chatId: string,
+    noteId: string,
+    attachmentId: string,
+    revision: string,
+  ): Promise<void>;
   getPreferences(): Promise<WorkspacePreferences>;
   initializePreferences(input: PreferenceInput): Promise<WorkspacePreferences>;
   updatePreferences(input: PreferenceInput): Promise<WorkspacePreferences>;
@@ -219,6 +229,18 @@ export const apiClient: ApiClient = {
       method: "POST",
       body: JSON.stringify({ revision, createdAt }),
     }),
+  getAttachmentRestriction: () =>
+    request("/api/preferences/attachment-opening", { cache: "no-store" }),
+  setAttachmentRestriction: (restricted) =>
+    request("/api/preferences/attachment-opening", {
+      method: "POST",
+      body: JSON.stringify({ restricted }),
+    }),
+  openConfirmedAttachment: (chatId, noteId, attachmentId, revision) =>
+    request<void>(
+      attachmentPath(chatId, noteId, attachmentId, "open-confirmed"),
+      { method: "POST", body: JSON.stringify({ revision }) },
+    ),
   getPreferences: () =>
     request("/api/preferences?dashboard=2", { cache: "no-store" }),
   initializePreferences: (input) =>
@@ -490,7 +512,7 @@ export function attachmentPath(
   chatId: string,
   noteId: string,
   attachmentId: string,
-  action: "open" | "reveal" | "preview",
+  action: "open" | "open-confirmed" | "reveal" | "preview",
 ): string {
   return `/api/chats/${encodeURIComponent(chatId)}/notes/${encodeURIComponent(noteId)}/attachments/${encodeURIComponent(attachmentId)}/${action}`;
 }

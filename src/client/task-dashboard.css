@@ -478,7 +478,6 @@
 }
 .board-project-title {
   display: flex;
-  gap: 7px;
   align-items: center;
   min-height: 38px;
   margin: 0;
@@ -487,14 +486,6 @@
   font-size: 0.84rem;
   font-weight: 650;
   overflow-wrap: anywhere;
-}
-.board-project-title::before {
-  content: "";
-  width: 3px;
-  height: 9px;
-  flex: none;
-  border-radius: 3px;
-  background: var(--accent);
 }
 .board-owner-title {
   margin: 0;

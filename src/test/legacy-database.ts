@@ -1,7 +1,25 @@
 import { readFileSync } from "node:fs";
 import type Database from "better-sqlite3";
 
+export function rewindToSchema19(database: Database.Database): void {
+  if (
+    database
+      .prepare("SELECT schema_version FROM app_metadata")
+      .pluck()
+      .get() !== 20
+  )
+    return;
+  database.transaction(() => {
+    database.exec(`
+      ALTER TABLE workspace_preferences DROP COLUMN restrict_attachment_types;
+      DELETE FROM __drizzle_migrations WHERE created_at > 1797246358500;
+      UPDATE app_metadata SET schema_version=19;
+    `);
+  })();
+}
+
 export function rewindToSchema18(database: Database.Database): void {
+  rewindToSchema19(database);
   const version = database
     .prepare("SELECT schema_version FROM app_metadata")
     .pluck()

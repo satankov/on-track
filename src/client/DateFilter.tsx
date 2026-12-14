@@ -1,4 +1,6 @@
+import { localValue, timestampMillis } from "./message-timestamp.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { KeyboardEvent, RefObject, ReactNode } from "react";
 import type { DateRange } from "../domain/workspace-search.js";
 import { XIcon } from "./XIcon.js";
@@ -63,13 +65,17 @@ function Calendar({
   applied,
   close,
   commit,
+  initialTime,
   opener,
 }: {
   applied?: Days;
   close: (focus: boolean) => void;
-  commit: (next: Days) => void;
+  commit: (next: Days, time: string) => void;
+  initialTime?: string;
   opener: RefObject<HTMLButtonElement | null>;
 }) {
+  const single = initialTime !== undefined;
+  const [time, setTime] = useState(initialTime ?? "");
   const [from, setFrom] = useState(applied?.[0]);
   const [to, setTo] = useState(applied?.[1]);
   const [edge, setEdge] = useState(applied ? "both" : "from");
@@ -88,16 +94,39 @@ function Calendar({
     from && edge === "to" && !to && over !== undefined && over >= from
       ? over
       : to;
-  const ready = !!(from && to && to >= from);
+  const invalidTime =
+    single &&
+    from !== undefined &&
+    timestampMillis(localValue(from, time)) === undefined;
+  const ready = !!(from && to && to >= from && !invalidTime);
   useLayoutEffect(() => {
-    if (focusGrid.current) {
-      const active = panel.current?.querySelector<HTMLButtonElement>(
-        '[data-day][tabindex="0"]',
-      );
-      active?.focus({ preventScroll: true });
-      active?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-      focusGrid.current = false;
+    if (!single) return;
+    function position() {
+      const anchor = opener.current?.getBoundingClientRect();
+      const popup = panel.current;
+      if (!anchor || !popup) return;
+      popup.style.left =
+        Math.max(
+          8,
+          Math.min(anchor.left, window.innerWidth - popup.offsetWidth - 8),
+        ) + "px";
+      popup.style.bottom = window.innerHeight - anchor.top + 8 + "px";
+      popup.style.maxHeight = Math.max(0, anchor.top - 16) + "px";
     }
+    position();
+    window.addEventListener("resize", position);
+    return () => window.removeEventListener("resize", position);
+  }, [single, opener]);
+  function focusDay() {
+    const active = panel.current?.querySelector<HTMLButtonElement>(
+      '[data-day][tabindex="0"]',
+    );
+    active?.focus({ preventScroll: true });
+    active?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    focusGrid.current = false;
+  }
+  useLayoutEffect(() => {
+    if (focusGrid.current) focusDay();
   });
   useEffect(() => {
     function away(e: Event) {
@@ -118,6 +147,11 @@ function Calendar({
   const select = (t: number) => {
     move(t);
     hover(undefined);
+    if (single) {
+      setFrom(t);
+      setTo(t);
+      return;
+    }
     if (edge === "editFrom" && to && t <= to) {
       setFrom(t);
       setEdge("both");
@@ -158,7 +192,7 @@ function Calendar({
     <div
       ref={panel}
       role="dialog"
-      aria-label="Filter by message date"
+      aria-label={single ? "Choose timestamp" : "Filter by message date"}
       className="message-label-popover date-pop"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -169,29 +203,58 @@ function Calendar({
       }}
     >
       <div className="dates-pair">
-        {(
-          [
-            ["From", from],
-            ["To", to],
-          ] as const
-        ).map(([name, t], i) => (
-          <button
-            key={name}
-            type="button"
-            disabled={!!i && !from}
-            aria-pressed={
-              i ? edge === "to" : edge === "from" || edge === "editFrom"
-            }
-            onClick={() => {
-              setEdge(i ? "to" : "editFrom");
-              move(t ?? from ?? cursor);
-              focusGrid.current = true;
-            }}
-          >
-            <span>{name}</span>
-            <strong>{t ? shortDate.format(t) : "Select date"}</strong>
-          </button>
-        ))}
+        {single && from !== undefined ? (
+          <>
+            <button
+              type="button"
+              aria-pressed="true"
+              onClick={() => {
+                if (cursor === from) focusDay();
+                else {
+                  move(from);
+                  focusGrid.current = true;
+                }
+              }}
+            >
+              <span>Date</span>
+              <strong>{shortDate.format(from)}</strong>
+            </button>
+            <label className="message-time-field">
+              <span>Time</span>
+              <input
+                type="time"
+                aria-label="Message time"
+                value={time}
+                aria-invalid={invalidTime}
+                onChange={(e) => setTime(e.target.value)}
+              />
+            </label>
+          </>
+        ) : (
+          (
+            [
+              ["From", from],
+              ["To", to],
+            ] as const
+          ).map(([name, t], i) => (
+            <button
+              key={name}
+              type="button"
+              disabled={!!i && !from}
+              aria-pressed={
+                i ? edge === "to" : edge === "from" || edge === "editFrom"
+              }
+              onClick={() => {
+                setEdge(i ? "to" : "editFrom");
+                move(t ?? from ?? cursor);
+                focusGrid.current = true;
+              }}
+            >
+              <span>{name}</span>
+              <strong>{t ? shortDate.format(t) : "Select date"}</strong>
+            </button>
+          ))
+        )}
       </div>
       <div className="month-bar">
         <button
@@ -268,12 +331,17 @@ function Calendar({
         })}
       </div>
       <p role="status" className="visually-hidden">
-        {ready
+        {from && to
           ? rangeText([from, to])
           : from
             ? "From " + longDate.format(from) + ". Choose an end date."
             : "Choose a start date."}
       </p>
+      {invalidTime && (
+        <span role="alert" className="field-error">
+          Choose a valid timestamp.
+        </span>
+      )}
       <div className="date-actions">
         <button
           type="button"
@@ -286,12 +354,40 @@ function Calendar({
           type="button"
           className="button button-primary"
           disabled={!ready}
-          onClick={() => ready && commit([from, to])}
+          onClick={() => ready && commit([from, to], time)}
         >
           Apply
         </button>
       </div>
     </div>
+  );
+}
+
+export function TimestampPicker({
+  value,
+  original,
+  onChange,
+  disabled,
+}: {
+  value: string;
+  original?: number;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}) {
+  const instant = timestampMillis(value);
+  return (
+    <DateControl
+      timestamp={{
+        original,
+        invalid: !!value && instant === undefined,
+        time: instant === undefined ? undefined : value.slice(11, 16),
+      }}
+      days={
+        instant === undefined ? undefined : [atNoon(instant), atNoon(instant)]
+      }
+      disabled={disabled}
+      onChange={(days, time) => onChange(days ? localValue(days[0], time) : "")}
+    />
   );
 }
 
@@ -306,7 +402,32 @@ export function DateFilter({
   disabled: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  return (
+    <DateControl
+      days={range ? [atNoon(range.from), atNoon(range.until - 1)] : undefined}
+      onChange={(days) => onChange(days && localDays(days))}
+      disabled={disabled}
+    >
+      {children}
+    </DateControl>
+  );
+}
+
+function DateControl({
+  days,
+  onChange,
+  disabled,
+  children,
+  timestamp,
+}: {
+  days?: Days;
+  timestamp?: { original?: number; time?: string; invalid: boolean };
+  onChange: (days: Days | undefined, time: string) => void;
+  disabled: boolean;
+  children?: ReactNode;
+}) {
+  const [openedAt, setOpenedAt] = useState<number>();
+  const open = openedAt !== undefined;
   const opener = useRef<HTMLButtonElement>(null);
   const restore = useRef(false);
   useLayoutEffect(() => {
@@ -314,17 +435,24 @@ export function DateFilter({
       opener.current?.focus();
       restore.current = false;
     }
-  }, [open, range]);
+  }, [open, days]);
   const close = (focus: boolean) => {
     restore.current = focus;
-    setOpen(false);
+    setOpenedAt(undefined);
   };
-  const days: Days | undefined = range
-    ? [atNoon(range.from), atNoon(range.until - 1)]
-    : undefined;
-  const label = days
-    ? "Change date filter, " + rangeText(days)
-    : "Filter by date";
+  const label = timestamp
+    ? timestamp.invalid
+      ? "Change invalid timestamp"
+      : days
+        ? "Change timestamp, " +
+          longDate.format(days[0]) +
+          " · " +
+          timestamp.time
+        : "Choose timestamp"
+    : days
+      ? "Change date filter, " + rangeText(days)
+      : "Filter by date";
+  const clear = timestamp ? "Clear timestamp" : "Clear date filter";
   const props = {
     ref: opener,
     type: "button" as const,
@@ -333,38 +461,77 @@ export function DateFilter({
     "aria-label": label,
     title: label,
     disabled,
-    onClick: () => setOpen(!open),
+    onClick: () => setOpenedAt(open ? undefined : Date.now()),
   };
+  const initial = timestamp?.original ?? openedAt;
+  const calendar = open && !disabled && (
+    <Calendar
+      applied={
+        days ??
+        (timestamp && initial !== undefined
+          ? [atNoon(initial), atNoon(initial)]
+          : undefined)
+      }
+      initialTime={
+        timestamp && initial !== undefined
+          ? (timestamp.time ?? d(initial).toTimeString().slice(0, 5))
+          : undefined
+      }
+      opener={opener}
+      close={close}
+      commit={(next, time) => {
+        close(true);
+        onChange(next, time);
+      }}
+    />
+  );
   return (
-    <div className="rail-tools" data-dates={!!days}>
-      <div className="search-tools">
-        {children}
-        {!days && (
-          <button {...props} className="new-project-button rail-calendar">
+    <div
+      className={timestamp ? "rail-tools composer-date" : "rail-tools"}
+      data-dates={!!days}
+    >
+      {timestamp ? (
+        !days &&
+        !timestamp.invalid && (
+          <button {...props} className="composer-icon-button rail-calendar">
             <CalendarIcon />
           </button>
-        )}
-      </div>
-      {days && (
+        )
+      ) : (
+        <div className="search-tools">
+          {children}
+          {!days && (
+            <button {...props} className="new-project-button rail-calendar">
+              <CalendarIcon />
+            </button>
+          )}
+        </div>
+      )}
+      {(days || timestamp?.invalid) && (
         <div className="board-toolbar selection">
           <div
             role="group"
-            aria-label="Active date filter"
+            aria-label={timestamp ? "Active timestamp" : "Active date filter"}
             className="history-filter-button board-tool board-clear-scope range-pill"
           >
             <button {...props} className="change-range">
               <CalendarIcon />
-              <span>{rangeText(days, true)}</span>
+              <span>
+                {days
+                  ? rangeText(days, true) +
+                    (timestamp ? " · " + timestamp.time : "")
+                  : "Invalid timestamp"}
+              </span>
             </button>
             <button
               type="button"
               className="drop-range"
-              aria-label="Clear date filter"
-              title="Clear date filter"
+              aria-label={clear}
+              title={clear}
               disabled={disabled}
               onClick={() => {
                 close(true);
-                onChange();
+                onChange(undefined, "");
               }}
             >
               <XIcon />
@@ -372,17 +539,12 @@ export function DateFilter({
           </div>
         </div>
       )}
-      {open && !disabled && (
-        <Calendar
-          applied={days}
-          opener={opener}
-          close={close}
-          commit={(next) => {
-            close(true);
-            onChange(localDays(next));
-          }}
-        />
-      )}
+      {calendar && timestamp
+        ? createPortal(
+            <div className="rail-tools timestamp-popup">{calendar}</div>,
+            document.body,
+          )
+        : calendar}
     </div>
   );
 }

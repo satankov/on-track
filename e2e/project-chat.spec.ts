@@ -1,3 +1,4 @@
+import { chooseTimestamp } from "./timestamp.js";
 import type { APIRequestContext } from "@playwright/test";
 import { readFileSync, realpathSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -262,27 +263,18 @@ test("creates, customizes, records, and reopens a private project thread", async
   }
   await page.getByLabel("Add a note").fill(note);
   await page.getByRole("button", { name: "Choose timestamp" }).click();
-  const timestampLayout = await page.evaluate(() => {
-    const row = document.querySelector(".composer-timestamp-row")!;
-    const label = row.querySelector("label")!;
-    const input = row.querySelector("input")!;
-    const rowBox = row.getBoundingClientRect();
-    const labelBox = label.getBoundingClientRect();
-    const inputBox = input.getBoundingClientRect();
-    return {
-      rowHeight: rowBox.height,
-      inputHeight: inputBox.height,
-      labelCenter: labelBox.top + labelBox.height / 2,
-      inputCenter: inputBox.top + inputBox.height / 2,
-    };
+  const calendar = page.getByRole("dialog", { name: "Choose timestamp" });
+  await expect(calendar).toBeInViewport({ ratio: 1 });
+  const cells = await calendar
+    .locator(".dates-pair > *")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().height),
+    );
+  expect(cells[0]).toBe(cells[1]);
+  await page.screenshot({
+    path: testInfo.outputPath("composer-timestamp.png"),
   });
-  expect(timestampLayout.rowHeight).toBeLessThanOrEqual(46);
-  expect(timestampLayout.inputHeight).toBeLessThanOrEqual(34);
-  expect(timestampLayout.labelCenter).toBeCloseTo(
-    timestampLayout.inputCenter,
-    0,
-  );
-  await page.getByLabel("Message timestamp").fill("2026-08-30T10:15");
+  await chooseTimestamp(page, "2026-08-30T10:15");
   await page.getByRole("button", { name: /Add note/ }).click();
   await expect(
     page
@@ -553,8 +545,17 @@ test("collapses long messages using the persisted project default", async ({
   );
   await expect(showMore).toHaveCSS("padding-left", "6px");
   await expect(showMore).toHaveCSS("border-radius", "999px");
-  await showMore.hover();
-  await expect(showMore).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const toggleColor = await showMore.evaluate(
+    (el) => getComputedStyle(el).color,
+  );
+  const checkToggleHover = async (toggle: typeof showMore) => {
+    await toggle.hover();
+    await expect(toggle).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(toggle).toHaveCSS("text-decoration-line", "underline");
+    await expect(toggle).toHaveCSS("text-underline-offset", "2px");
+    await expect(toggle).not.toHaveCSS("color", toggleColor);
+  };
+  await checkToggleHover(showMore);
   await expect(visibleLink).not.toHaveAttribute("tabindex", "-1");
   await expect(clippedLink).toHaveAttribute("tabindex", "-1");
   const collapsedHeight = await viewport.evaluate(
@@ -571,9 +572,14 @@ test("collapses long messages using the persisted project default", async ({
     fullPage: true,
   });
 
+  await visibleLink.focus();
+  await page.keyboard.press("Tab");
+  await expect(showMore).toBeFocused();
+  await expect(showMore).toHaveCSS("outline-style", "solid");
   await showMore.click();
   const showLess = page.getByRole("button", { name: "Show less" });
   await expect(showLess).toHaveAttribute("aria-expanded", "true");
+  await checkToggleHover(showLess);
   await expect(viewport).not.toHaveClass(/message-body-viewport--collapsed/);
   await expect(visibleLink).not.toHaveAttribute("tabindex", "-1");
   await expect(clippedLink).not.toHaveAttribute("tabindex", "-1");
@@ -876,6 +882,18 @@ test("uses compact desktop chrome and an auto-growing composer", async ({
     (element) => element.getBoundingClientRect().height,
   );
   expect(cappedHeight).toBe(216);
+  const expand = page.getByRole("button", { name: "Expand composer" });
+  await expand.click();
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveCSS("height", "312px");
+  await expect(composer).toHaveCSS("overflow-y", "hidden");
+  await composer.fill(
+    Array.from({ length: 13 }, (_, i) => String(i)).join("\n"),
+  );
+  await expect(composer).toHaveCSS("overflow-y", "auto");
+  await page.getByRole("button", { name: "Collapse composer" }).click();
+  await expect(composer).toHaveCSS("height", "216px");
+  await expect(composer).toHaveValue(/11\n12$/);
 
   await composer.fill("");
   const clearedHeight = await composer.evaluate(
@@ -1203,7 +1221,7 @@ test("formats Markdown selections in a compact, responsive composer strip", asyn
   await toggle.click();
 
   const tools = page.getByRole("group", { name: "Markdown assistance" });
-  await expect(tools.getByRole("button")).toHaveCount(9);
+  await expect(tools.getByRole("button")).toHaveCount(10);
   expect(
     await tools.evaluate((element) => element.getBoundingClientRect().height),
   ).toBeLessThanOrEqual(46);
@@ -1232,6 +1250,14 @@ test("formats Markdown selections in a compact, responsive composer strip", asyn
     await expect(composer).toHaveValue("1. one\n2. two");
   }
 
+  await composer.fill("");
+  await tools.getByRole("button", { name: /Inline code/ }).click();
+  await page.keyboard.type("status");
+  await expect(composer).toHaveValue("`status`");
+  await composer.fill("const status = 1");
+  await composer.selectText();
+  await tools.getByRole("button", { name: "Code block" }).click();
+  await expect(composer).toHaveValue("```\nconst status = 1\n```");
   await composer.fill("Quoted evidence");
   await composer.selectText();
   await tools.getByRole("button", { name: /Quote/ }).click();
@@ -1294,7 +1320,156 @@ test("formats Markdown selections in a compact, responsive composer strip", asyn
   }
 });
 
-test("shows future messages in a silent full-width fade", async ({
+test("keeps the expanded editor, calendar and future clocks usable across desktop themes", async ({
+  page,
+  request,
+  localApp,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium");
+  const project = await createProject(request, localApp.url, {
+    title: "Field notes",
+    accent: "moss-gradient",
+  });
+  const now = Date.now();
+  await addNote(
+    request,
+    localApp.url,
+    project.id,
+    "The new route is ready. Meet at the north entrance.",
+    now - 3600000,
+  );
+  await addNote(
+    request,
+    localApp.url,
+    project.id,
+    "Check the weather before we leave.",
+    now + 3600000,
+  );
+  await request.patch(localApp.url + "/api/preferences", {
+    data: { alwaysShowMessageTime: false },
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(localApp.url);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Open Field notes").click();
+  const composer = page.getByLabel("Add a note", { exact: true });
+  const clock = page.getByRole("img", { name: "Future message" });
+  const time = page.locator(".message-row").last().locator("time");
+  await expect(clock).toBeVisible();
+  await expect(time).toHaveCSS("opacity", "0");
+  await clock.hover();
+  await expect(time).toHaveCSS("opacity", "1");
+  await composer.fill(
+    "## Weekend walk\n\nPack for a full day on the trail.\n\n- [ ] Water and lunch\n- [ ] Printed map\n- [ ] Train tickets",
+  );
+  await button("Show Markdown assistance").click();
+  await expect(button("Expand composer")).toHaveCSS("width", "36px");
+  await expect(button("Expand composer").locator("svg")).toHaveCSS(
+    "width",
+    "16px",
+  );
+  await button("Expand composer").click();
+  await expect(button("Collapse composer").locator("svg")).toHaveCSS(
+    "height",
+    "16px",
+  );
+  await expect(composer).toHaveCSS("height", "312px");
+  await expect(button("Collapse composer")).toBeInViewport({ ratio: 1 });
+  await page.mouse.move(5, 5);
+  for (const theme of ["light", "neutral", "dark"]) {
+    await page.evaluate(
+      (theme) => (document.documentElement.dataset.theme = theme),
+      theme,
+    );
+    await expect(
+      page.getByRole("separator", { name: "Future message" }),
+    ).toBeInViewport();
+    await page.screenshot({
+      path: testInfo.outputPath("writing-" + theme + ".png"),
+    });
+  }
+  await page.setViewportSize({ width: 1024, height: 540 });
+  await expect(button("Collapse composer")).toBeInViewport({ ratio: 1 });
+  await expect(button("Add note")).toBeInViewport({ ratio: 1 });
+  await button("Choose timestamp").click();
+  const picker = page.getByRole("dialog", { name: "Choose timestamp" });
+  await expect(picker).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await picker.getByLabel("Message time", { exact: true }).fill("09:45");
+  await picker.getByRole("button", { name: "Apply" }).click();
+  await expect(
+    page.getByRole("group", { name: "Active timestamp" }),
+  ).toContainText("09:45");
+  await expect(button("Filter by date")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await button("Clear timestamp").click();
+  await expect(button("Choose timestamp")).toBeFocused();
+  await expect(composer).toHaveValue(/Train tickets$/);
+  await button("Collapse composer").click();
+});
+
+test("extends the future glow across days and resizes it with the visible notes", async ({
+  page,
+  request,
+  localApp,
+}, testInfo) => {
+  const now = new Date(2031, 5, 3, 12).getTime();
+  await page.clock.setFixedTime(now);
+  const project = await createProject(request, localApp.url, {
+    title: "Coastal trail",
+    accent: "iris-gradient",
+  });
+  for (const [hours, body] of [
+    [-1, "We have the trail map."],
+    [1, "Pick up the rental bikes."],
+    [3, "Meet at the lighthouse."],
+    [24, "Check the ferry timetable at https://example.com/ferry"],
+    [
+      48,
+      Array.from({ length: 20 }, (_, i) => `Day ${i + 1} · Route notes`).join(
+        "\n",
+      ),
+    ],
+  ] as const) {
+    await addNote(
+      request,
+      localApp.url,
+      project.id,
+      body,
+      now + hours * 3_600_000,
+    );
+  }
+  await page.goto(localApp.url);
+  await page.getByRole("button", { name: "Open Coastal trail" }).click();
+  const divider = page.getByRole("separator", { name: "Future message" });
+  const glow = page.locator(".future-message-glow");
+  const rows = page.locator(".message-row");
+  const checkGlow = async () => {
+    await expect(glow).toHaveCSS("background-image", /linear-gradient/);
+    const start = (await divider.boundingBox())!;
+    const finish = (await rows.last().boundingBox())!;
+    const area = (await glow.boundingBox())!;
+    expect(area.y).toBeGreaterThanOrEqual(start.y);
+    expect(area.y).toBeLessThanOrEqual(start.y + start.height);
+    expect(area.y + area.height).toBeCloseTo(finish.y + finish.height, 0);
+    return area.height;
+  };
+  await expect(rows).toHaveCount(5);
+  const initial = await checkGlow();
+  expect(initial).toBeGreaterThan(320);
+  await page.screenshot({ path: testInfo.outputPath("future-glow.png") });
+  await page.getByRole("button", { name: "Show more" }).click();
+  expect(await checkGlow()).toBeGreaterThan(initial);
+  await page.getByRole("button", { name: "Links 1", exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  expect(await checkGlow()).toBeLessThan(initial);
+});
+
+test("uses the project accent for the Future message divider and clock", async ({
   page,
   request,
   localApp,
@@ -1302,7 +1477,7 @@ test("shows future messages in a silent full-width fade", async ({
   const now = Date.now();
   const project = await createProject(request, localApp.url, {
     title: `Future boundary ${testInfo.project.name}`,
-    accent: "ocean",
+    accent: "coral",
   });
   await addNote(
     request,
@@ -1327,7 +1502,7 @@ test("shows future messages in a silent full-width fade", async ({
   await projectButton.click();
 
   const futureBoundary = page.getByRole("separator", {
-    name: "Future messages",
+    name: "Future message",
   });
   await expect(futureBoundary).toBeAttached();
   await expect(
@@ -1336,32 +1511,29 @@ test("shows future messages in a silent full-width fade", async ({
   await expect(
     page.locator(".message-list").getByText("Already happened"),
   ).toBeVisible();
-  await expect(page.getByText("Future messages")).toHaveCount(0);
-
-  const geometry = await page.evaluate(() => {
-    const history = document.querySelector(".history")!;
-    const future = document.querySelector(".future-message-boundary-surface")!;
-    const historyBox = history.getBoundingClientRect();
-    const futureBox = future.getBoundingClientRect();
-    const style = getComputedStyle(future);
+  await expect(futureBoundary).toHaveText("Future message");
+  const clock = page.getByRole("img", { name: "Future message" });
+  await expect(clock).toHaveCount(1);
+  await expect(clock).toBeVisible();
+  const geometry = await futureBoundary.evaluate((marker) => {
+    const rows = document.querySelectorAll(".message-row");
+    const box = marker.getBoundingClientRect();
+    const badge = marker.firstElementChild!;
+    const style = getComputedStyle(badge);
     return {
-      historyLeft: historyBox.left,
-      historyRight: historyBox.right,
-      futureLeft: futureBox.left,
-      futureRight: futureBox.right,
-      borderRadius: style.borderRadius,
-      borderTopStyle: style.borderTopStyle,
-      backgroundImage: style.backgroundImage,
-      historyOverflowX: getComputedStyle(history).overflowX,
+      fits:
+        rows[0].getBoundingClientRect().bottom <= box.top &&
+        rows[1].getBoundingClientRect().top >= box.bottom,
+      accent: style.getPropertyValue("--accent").trim(),
+      coral: style.getPropertyValue("--coral").trim(),
+      ink: style.color,
+      border: style.borderTopStyle,
     };
   });
-  expect(geometry.futureLeft).toBeLessThanOrEqual(geometry.historyLeft);
-  expect(geometry.futureRight).toBeGreaterThanOrEqual(geometry.historyRight);
-  expect(geometry.borderRadius).toBe("0px");
-  expect(geometry.borderTopStyle).toBe("solid");
-  expect(geometry.backgroundImage).toContain("linear-gradient");
-  expect(geometry.historyOverflowX).toBe("hidden");
-
+  expect(geometry.fits).toBe(true);
+  expect(geometry.accent).toBeTruthy();
+  expect(geometry.accent).toBe(geometry.coral);
+  await expect(clock).toHaveCSS("color", geometry.ink);
   const shortFeedScroll = await page.locator(".history").evaluate((history) => {
     const element = history as HTMLElement;
     element.style.height = "300px";
@@ -1407,6 +1579,7 @@ test("shows future messages in a silent full-width fade", async ({
   await pastMessage.getByRole("button", { name: "Change labels" }).click();
 
   await page.emulateMedia({ forcedColors: "active" });
+  await expect(page.locator(".future-message-glow")).toBeHidden();
   const forcedColorsBoundary = await page
     .locator(".future-message-boundary-surface")
     .evaluate((element) => {
@@ -1566,9 +1739,9 @@ test("manages markdown messages and database backups from the UI", async ({
   await page
     .getByRole("textbox", { name: "Edit message" })
     .fill("Revised **decision**");
-  await expect(page.getByLabel("Message timestamp")).toBeHidden();
+  await expect(page.getByLabel("Message time", { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Choose timestamp" }).click();
-  await page.getByLabel("Message timestamp").fill("2026-08-29T09:00");
+  await chooseTimestamp(page, "2026-08-29T09:00");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(
     page.locator(".message-body strong", { hasText: "decision" }),
@@ -2939,6 +3112,7 @@ test("keeps expanded edit controls reachable at 200 percent reflow", async ({
   await page
     .getByRole("button", { name: "Choose timestamp", exact: true })
     .click();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
   await page
     .getByRole("button", { name: "Show Markdown assistance", exact: true })
     .click();
@@ -3002,11 +3176,6 @@ test("keeps expanded edit controls reachable at 200 percent reflow", async ({
     page.getByRole("textbox", { name: "Sender name" }),
   ).toBeInViewport({ ratio: 1 });
   for (const utility of [
-    {
-      hide: "Hide timestamp",
-      show: "Choose timestamp",
-      selector: ".composer-timestamp-row",
-    },
     {
       hide: "Hide Markdown assistance",
       show: "Show Markdown assistance",

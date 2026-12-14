@@ -6,6 +6,7 @@ import {
   rewindToSchema16,
   rewindToSchema17,
   rewindToSchema18,
+  rewindToSchema19,
 } from "../../test/legacy-database.js";
 import {
   createV010Database,
@@ -14,7 +15,12 @@ import {
   V010_MIGRATION_MARKER,
 } from "../../test/released-v010.js";
 import { DEFAULT_PREFERENCES } from "../../domain/preferences.js";
-import { readPreferences, updatePreferences } from "./preferences.js";
+import {
+  readAttachmentRestriction,
+  writeAttachmentRestriction,
+  readPreferences,
+  updatePreferences,
+} from "./preferences.js";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -48,6 +54,36 @@ describe("SQLite project-chat persistence", () => {
   afterEach(() => {
     database.close();
     rmSync(directory, { recursive: true, force: true });
+  });
+
+  it("protects existing attachments on upgrade and preserves only an explicit opt-out across restarts", () => {
+    rewindToSchema19(database);
+    database.exec(
+      "CREATE TRIGGER halt_20 BEFORE UPDATE ON app_metadata WHEN NEW.schema_version=20 BEGIN SELECT RAISE(ABORT,'Interrupted'); END",
+    );
+    expect(() => applyBundledMigrations(database)).toThrow();
+    expect(
+      database.prepare("SELECT schema_version FROM app_metadata").pluck().get(),
+    ).toBe(19);
+    expect(() =>
+      database.prepare(
+        "SELECT restrict_attachment_types FROM workspace_preferences",
+      ),
+    ).toThrow();
+    database.exec("DROP TRIGGER halt_20");
+    applyBundledMigrations(database);
+    expect(readAttachmentRestriction(database)).toBe(true);
+    expect(() =>
+      database.exec(
+        "UPDATE workspace_preferences SET restrict_attachment_types=2",
+      ),
+    ).toThrow();
+    writeAttachmentRestriction(database, false);
+    updatePreferences(database, { theme: "dark" });
+    database.close();
+    database = openDatabase(join(directory, "on-track.sqlite"));
+    expect(readAttachmentRestriction(database)).toBe(false);
+    expect(readPreferences(database).theme).toBe("dark");
   });
 
   it("migrates existing hues and inherits neutral accents through edits and restarts", () => {

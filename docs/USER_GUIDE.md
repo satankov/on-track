@@ -64,7 +64,9 @@ keeping any custom data path unchanged. On PowerShell, use `npm.cmd` in place of
   turning a label off preserves existing message assignments. **Back** and **Save changes** stay at the top while the fields scroll. Choose **Save changes** to apply these settings.
 - Add multiline Markdown notes with a compact, selection-aware formatting strip
   for bold, italic, links, quotes, lists, checklists, code, and GFM tables. The
-  add/edit input grows to eight lines before scrolling internally.
+  editor grows to eight lines. Click **Expand composer** in the top-right
+  corner to write in a 12-line field. Click again to collapse it. Short windows
+  leave room for the toolbar.
 - Attribute a message to a participant from the compact Sender row. Participant
   messages use neutral bubbles on the left with a stable colored sender name and
   retain the same labels, filters, files, and message actions as your own notes.
@@ -80,16 +82,24 @@ keeping any custom data path unchanged. On PowerShell, use `npm.cmd` in place of
 - Message times appear in the bottom-right corner of each bubble. Uncheck
   **Settings → General → Always show message time** to show a time when you
   hover over its row, focus the message with the keyboard, or tap it.
-- Schedule future-dated messages and see where the history crosses into the
-  future through a silent full-width fade that clears as timestamps arrive.
+- Use **Choose timestamp** beside the paperclip, select a local date and time,
+  then choose **Apply**. The × restores the original time when editing or uses
+  the send time for a new message. The sidebar date filter stays independent.
+- **Future message** marks the first future entry in the project accent.
+  A soft glow extends from the divider through the last future message.
+  A clock appears beside each future time and disappears when that time arrives.
 - Scan compact project and subthread titles with today's or earlier Attention
   status in the sidebar. Rows do not display message previews.
 - Attach local files to notes, filter messages with files, open eligible files
   through the operating system's default association, and show them in their
-  managed folder. Open supports a limited set of common document, text, raster
-  image, audio, and video formats. Other files, including archives, launchers,
-  and legacy or macro-enabled Office formats, remain accessible through Show in
-  Folder. An allowed format does not guarantee safe file contents.
+  managed folder. By default **Open** supports common document, text, raster
+  image, audio, and video formats.
+- For more file types such as JSON or LOG, turn off **Settings → General →
+  Restrict opening by file type**. Check the filename and source before choosing
+  **Open anyway** each time. Files can run code, including files from backups.
+  Known executables, installers, scripts, launchers and macro-enabled Office
+  files still require **Show in Folder**. Recheck the setting to restore protection.
+  Replacing the database always turns protection on. Merging keeps your local choice.
 - Eligible JPEG and PNG attachments appear in the conversation. Select a
   preview to view the full picture.
 - Filter messages containing Markdown/GFM links with the automatic Links filter
@@ -138,7 +148,7 @@ accent. Labels and message-display settings are copied at creation and then
 edited independently; pin and archive state also belong to each conversation.
 Each conversation automatically saves one outgoing draft on this computer.
 Wait for **Draft saved** before closing the page, especially after attaching files.
-Reopening restores the text, files in order, sender, and timestamp pickers.
+Reopening restores the text, files in order, sender and any applied timestamp.
 You can edit a sent message and return to your outgoing draft with Save or Cancel.
 A successful send clears the submitted draft. Backups include the drafts and
 attached files in the selected conversations. Message edits and reading positions
@@ -172,8 +182,9 @@ to mark it done or click it again to reopen it. Keyboard users can Tab to the
 box and press Space. Editable copies of Examples also support this action.
 
 Use the `M↓` control beside Attach and Timestamp to reveal the compact Markdown
-strip. Select existing text before choosing an action to format that selection;
-with no selection, the editor inserts an editable placeholder. Quote inserts a
+strip. Select text to format it or click **Inline code** to type between a pair
+of backticks. **Code block** puts fences on separate lines, even for one line.
+Cmd/Ctrl+E uses a block for multiline selections. Quote inserts a
 Markdown blockquote (`> text`), and Table inserts a two-column GFM table
 skeleton. The same strip is available while adding or editing a message.
 
@@ -235,8 +246,8 @@ Explicit project selections allow up to 10,000 projects and 1 MiB of options.
 A merge can grow the workspace beyond one bundle's limits; use selective export
 for smaller project sets.
 
-The workspace uses schema 19 and backup format 1. It accepts current
-backups and migrates validated schema 3–18 bundles during import. Restoring a
+The workspace uses schema 20 and backup format 1. It accepts current
+backups and migrates validated schema 3–19 bundles during import. Restoring a
 v0.0.3/schema-2 bundle is unsupported. Supported older databases migrate during
 startup. Returning to v0.2.2 requires a pre-upgrade backup.
 Export a backup before upgrading. You can isolate evaluation data
@@ -264,10 +275,11 @@ these files can read their contents. Keep independent backups and keep
 confidential, NDA-bound, or irreplaceable information out of the workspace.
 
 Browsers using the same local database share workspace preferences. Replacing
-the database from a full backup restores any saved preferences it contains.
-Selected-project backups and backups from schemas 3–7 omit these settings,
-so replacement keeps your current preferences. Merging projects also keeps your
-current preferences. Custom label definitions and assignments travel with their projects.
+the database always enables file-opening restrictions. For other preferences,
+replacement restores the settings in a full backup or keeps your current
+settings if the backup omits them. Selected-project backups and backups from
+schemas 3–7 omit preferences. Merging keeps all local settings. Custom label
+definitions and assignments travel with their projects.
 
 ## Further reading
 

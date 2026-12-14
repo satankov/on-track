@@ -307,6 +307,9 @@ export const workspacePreferences = sqliteTable(
     alwaysShowMessageTime: integer("always_show_message_time")
       .notNull()
       .default(1),
+    restrictAttachmentTypes: integer("restrict_attachment_types")
+      .notNull()
+      .default(1),
     dashboardSort: text("dashboard_sort").notNull().default("default"),
     dashboardReversed: integer("dashboard_reversed").notNull().default(0),
     dashboardCompact: integer("dashboard_compact").notNull().default(0),
@@ -320,6 +323,10 @@ export const workspacePreferences = sqliteTable(
     initialized: integer("initialized").notNull().default(0),
   },
   (table) => [
+    check(
+      "workspace_preferences_restrict_attachment_types",
+      sql`${table.restrictAttachmentTypes} IN (0,1)`,
+    ),
     check(
       "workspace_preferences_dashboard_sort",
       sql`${table.dashboardSort} IN ('default','attention','date')`,

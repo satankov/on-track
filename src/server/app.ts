@@ -16,6 +16,10 @@ import {
   LabelConfigurationConflictError,
   InvalidLabelConfigurationError,
 } from "./db/project-labels.js";
+import {
+  readAttachmentRestriction,
+  writeAttachmentRestriction,
+} from "./db/preferences.js";
 import { registerPreferenceRoutes } from "./preferences-routes.js";
 import { createHomeService, type HomeService } from "./home/service.js";
 import { registerHomeRoutes } from "./home/routes.js";
@@ -136,6 +140,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       options.clock,
       attachmentStore,
       nativeFileActions,
+      () => readAttachmentRestriction(database),
     );
   }
 
@@ -667,8 +672,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         contentType !== "application/json" ||
         typeof request.body !== "object" ||
         request.body === null ||
-        Array.isArray(request.body) ||
-        Object.keys(request.body).length !== 0
+        Array.isArray(request.body)
       ) {
         return reply.code(400).send({
           code: "invalid_input",
@@ -677,13 +681,60 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       }
     }
 
+    const setting = "/api/preferences/attachment-opening";
+    const protection = z.strictObject({ restricted: z.boolean() });
     const nativeRateLimit = nativeApp.rateLimit({
+      // Re-enabling protection is always available, including after many launches.
+      allowList: (request) =>
+        request.routeOptions.url === setting &&
+        protection.safeParse(request.body).data?.restricted === true,
       max: 10,
       timeWindow: NATIVE_ACTION_RATE_LIMIT_WINDOW_MS,
     });
-    const routeOptions = {
+    const guarded = {
+      bodyLimit: 2048,
       preHandler: [nativeRequestPreHandler, nativeRateLimit],
     };
+    const routeOptions = {
+      ...guarded,
+      preHandler: [
+        nativeRequestPreHandler,
+        async (request: FastifyRequest) => {
+          z.strictObject({}).parse(request.body);
+        },
+        nativeRateLimit,
+      ],
+    };
+    nativeApp.get(setting, async (_request, reply) => {
+      const restricted = await maintenanceGate.runRead(() =>
+        readAttachmentRestriction(database),
+      );
+      return reply.header("Cache-Control", "no-store").send({ restricted });
+    });
+    nativeApp.post(setting, guarded, async (request, reply) => {
+      const { restricted } = protection.parse(request.body);
+      await maintenanceGate.runMutation(() => {
+        writeAttachmentRestriction(database, restricted);
+        service.invalidateOpenConfirmations();
+      });
+      return reply.header("Cache-Control", "no-store").send({ restricted });
+    });
+    nativeApp.post<{
+      Params: { id: string; noteId: string; attachmentId: string };
+    }>(
+      "/api/chats/:id/notes/:noteId/attachments/:attachmentId/open-confirmed",
+      guarded,
+      async (request, reply) => {
+        const { revision } = z
+          .strictObject({ revision: z.string().regex(/^[a-f0-9]{64}$/) })
+          .parse(request.body);
+        const { id, noteId, attachmentId } = request.params;
+        await maintenanceGate.runMutation(() =>
+          service.openAttachment(id, noteId, attachmentId, revision),
+        );
+        return reply.code(204).send();
+      },
+    );
 
     nativeApp.post<{
       Params: { id: string; noteId: string; attachmentId: string };

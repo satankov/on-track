@@ -99,6 +99,74 @@ describe("attachment open policy", () => {
     ).toBe("blocked");
   });
 
+  it.each(["data.json", "app.LOG", "archive.zip", "sample.unknown"])(
+    "requires a fresh confirmation for %s only after opt-out",
+    (filename) => {
+      const input = {
+        displayFilename: filename,
+        managedFilename: filename,
+        mode: 0o600,
+        platform: "linux" as const,
+      };
+      expect(attachmentOpenPolicy(input)).toBe("restricted");
+      expect(attachmentOpenPolicy(input, () => false)).toBe("confirm");
+    },
+  );
+  it.each([
+    "a.exe",
+    "b.command",
+    "c.cmd",
+    "x.sh",
+    "d.app",
+    "shortcut.lnk",
+    "e.docm",
+    "f.py",
+    "g.desktop",
+    "x.html",
+    "x.svg",
+    "a.",
+    "no-extension",
+    "bad.\u202eexe",
+    "x.msi",
+    "test.PS1",
+    "x.reg",
+    "vb.vbs",
+    "x.bat",
+    "x.jar",
+    "a.url",
+    "x.dmg",
+    "a.json ",
+  ])("never relaxes %s", (filename) => {
+    expect(
+      attachmentOpenPolicy(
+        {
+          displayFilename: filename,
+          managedFilename: filename,
+          mode: 0o600,
+          platform: "linux",
+        },
+        () => false,
+      ),
+    ).toBe("blocked");
+  });
+  it("does not relax executable mode or conflicting names", () => {
+    const input = {
+      displayFilename: "data.json",
+      managedFilename: "data.json",
+      mode: 0o600,
+      platform: "linux" as const,
+    };
+    expect(attachmentOpenPolicy({ ...input, mode: 0o700 }, () => false)).toBe(
+      "blocked",
+    );
+    expect(
+      attachmentOpenPolicy(
+        { ...input, managedFilename: "data.log" },
+        () => false,
+      ),
+    ).toBe("blocked");
+  });
+
   it.each([0o700, 0o610, 0o601])("blocks POSIX executable mode %s", (mode) => {
     expect(
       attachmentOpenPolicy({

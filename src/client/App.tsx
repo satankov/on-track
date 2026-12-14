@@ -1,3 +1,5 @@
+import { TimestampPicker } from "./DateFilter.js";
+import { timestampMillis } from "./message-timestamp.js";
 import { WorkspaceSearch, type LookupProps } from "./WorkspaceSearch.js";
 import type { DateRange, HistoryRequest } from "../domain/workspace-search.js";
 import { XIcon } from "./XIcon.js";
@@ -209,18 +211,6 @@ function sortNotes(notes: Note[]): Note[] {
   );
 }
 
-function toDateTimeLocalValue(timestamp: number): string {
-  const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function fromDateTimeLocalValue(value: string): number {
-  const timestamp = new Date(value).getTime();
-  if (!Number.isFinite(timestamp)) throw new Error("Choose a valid timestamp.");
-  return timestamp;
-}
-
 function chatActivityFromNotes(chat: ChatDetail, notes: Note[]): number {
   return notes.reduce(
     (newest, note) => Math.max(newest, note.createdAt),
@@ -320,7 +310,14 @@ function hasAttachments(note: Note): boolean {
   return (note.attachments?.length ?? 0) > 0;
 }
 
-function resizeComposerTextarea(textarea: HTMLTextAreaElement): void {
+function resizeComposerTextarea(
+  textarea: HTMLTextAreaElement,
+  expanded: boolean,
+): void {
+  const scrollTop = textarea.scrollTop;
+  const caretAtEnd =
+    textarea.selectionStart === textarea.value.length &&
+    document.activeElement === textarea;
   textarea.style.height = "0px";
   const scrollHeight = textarea.scrollHeight;
   const style = getComputedStyle(textarea);
@@ -328,10 +325,24 @@ function resizeComposerTextarea(textarea: HTMLTextAreaElement): void {
   const padding =
     (Number.parseFloat(style.paddingTop) || 0) +
     (Number.parseFloat(style.paddingBottom) || 0);
-  const maxHeight = lineHeight * 8 + (padding || 24);
-  textarea.style.maxHeight = `${maxHeight}px`;
-  textarea.style.height = `${Math.max(48, Math.min(scrollHeight, maxHeight))}px`;
+  const target = lineHeight * (expanded ? 12 : 8) + (padding || 24);
+  const maxHeight = expanded
+    ? Math.max(
+        48,
+        Math.min(
+          target,
+          window.innerHeight * 0.6 - 48,
+          window.innerHeight - 268,
+        ),
+      )
+    : target;
+  const height = expanded
+    ? maxHeight
+    : Math.max(48, Math.min(scrollHeight, maxHeight));
+  textarea.style.maxHeight = height + "px";
+  textarea.style.height = height + "px";
   textarea.style.overflowY = scrollHeight > maxHeight ? "auto" : "hidden";
+  textarea.scrollTop = caretAtEnd ? scrollHeight : scrollTop;
 }
 
 function formatFileSize(byteSize: number): string {
@@ -448,7 +459,8 @@ function useTimelineNow(notes: Note[]): number {
       MAX_TIMELINE_TIMEOUT_MS,
     );
     const timeout = window.setTimeout(() => {
-      setRenderedAt(Math.max(Date.now(), nextFutureTimestamp));
+      // A capped timer can wake several weeks before the message is due.
+      setRenderedAt(Date.now());
     }, delay);
     return () => window.clearTimeout(timeout);
   }, [nextFutureTimestamp, renderedAt]);
@@ -1779,26 +1791,68 @@ function SenderIcon() {
   );
 }
 
-function MarkdownToolGlyph({ action }: { action: MarkdownAction }) {
-  const labels: Record<MarkdownAction, string> = {
-    bold: "B",
-    italic: "I",
-    link: "↗",
-    quote: "❞",
-    "bulleted-list": "•≡",
-    "numbered-list": "1≡",
-    checklist: "☐",
-    code: "</>",
-    table: "▦",
-  };
-
+const composerGlyphs = {
+  bold: (
+    <path
+      d="M6 4h7.5a4 4 0 0 1 0 8H6m0 0h9a4 4 0 0 1 0 8H6V4"
+      strokeWidth="2.8"
+    />
+  ),
+  italic: <path d="M10 4h9M5 20h9M14.5 4l-5 16" strokeWidth="2.2" />,
+  quote: (
+    <path
+      fill="currentColor"
+      stroke="none"
+      d="M3 6h8v7c0 4-3 6.4-7 6.8l-.6-2.5C6 16.5 7 15.4 7 13.7H3zm11 0h8v7c0 4-3 6.4-7 6.8l-.6-2.5c2.6-.8 3.6-1.9 3.6-3.6h-4z"
+    />
+  ),
+  "numbered-list": (
+    <path d="M10 6h11M10 12h11M10 18h11M3 5l1.6-1v5m-1.5 0H6M2.5 15a1.8 1.8 0 0 1 3.5.6c0 1-2 2.3-3.5 4.4h4" />
+  ),
+  checklist: (
+    <path d="m2.5 6 2 2 3-4M11 6h10m-18.5 6 2 2 3-4M11 12h10M2.5 18l2 2 3-4M11 18h10" />
+  ),
+  code: (
+    <>
+      <path d="m2 4 2 3.5M19 4l2 3.5" strokeWidth="2.4" />
+      <path
+        d="M14.5 9v8m0-4a3.8 4 0 1 0-7.6 0 3.8 4 0 0 0 7.6 0Z"
+        strokeWidth="2.1"
+      />
+    </>
+  ),
+  "code-block": (
+    <>
+      <rect x="2" y="4" width="20" height="16" rx="3" />
+      <path d="m9 9-3 3 3 3m6-6 3 3-3 3" />
+    </>
+  ),
+  table: (
+    <>
+      <rect x="3" y="3.5" width="18" height="17" rx="2.5" />
+      <path d="M3 9h18M3 15h18M9 9v11.5m6-11.5v11.5" />
+    </>
+  ),
+  bigger: <path d="m5 9 7-6 7 6M5 15l7 6 7-6" />,
+  smaller: <path d="m5 3 7 5.5L19 3M5 21l7-5.5 7 5.5" />,
+  markdown: (
+    <>
+      <rect x="1.5" y="5" width="21" height="14" rx="2" />
+      <path d="M5 15v-6l3 3.4L11 9v6m6-6v6m-2.4-2.4 2.4 2.4 2.4-2.4" />
+    </>
+  ),
+};
+function ComposerGlyph({
+  action,
+}: {
+  action: MarkdownAction | "bigger" | "smaller" | "markdown";
+}) {
+  if (action === "link") return <LinkIcon />;
+  if (action === "bulleted-list") return <ListIcon />;
   return (
-    <span
-      className={`markdown-tool-glyph markdown-tool-glyph--${action}`}
-      aria-hidden="true"
-    >
-      {labels[action]}
-    </span>
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {composerGlyphs[action]}
+    </svg>
   );
 }
 
@@ -2317,6 +2371,65 @@ function CollapsibleMessageBody({
   );
 }
 
+function ConfirmAttachmentOpen({
+  filename,
+  cancel,
+  confirm,
+}: {
+  filename: string;
+  cancel: () => void;
+  confirm: () => void;
+}) {
+  const dialog = useModalDialog();
+  const title = useId();
+  const description = useId();
+  return (
+    <dialog
+      ref={dialog}
+      open
+      className="dialog-backdrop"
+      aria-labelledby={title}
+      aria-describedby={description}
+      onCancel={(event) => {
+        event.preventDefault();
+        cancel();
+      }}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) cancel();
+      }}
+    >
+      <section className="project-dialog attachment-confirm">
+        <h2 id={title}>Open this file?</h2>
+        <div id={description}>
+          <strong>
+            <bdi>{filename}</bdi>
+          </strong>
+          <p>
+            Opening this file in its default app could run code on your
+            computer. Only open it if you trust its source.
+          </p>
+        </div>
+        <div className="dialog-actions">
+          <button
+            type="button"
+            className="button button-quiet"
+            onClick={cancel}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={confirm}
+          >
+            Open anyway
+          </button>
+        </div>
+      </section>
+    </dialog>
+  );
+}
+
 function AttachmentList({
   pictureLoads,
   note,
@@ -2335,6 +2448,10 @@ function AttachmentList({
   const explainReadOnly = useContext(ExampleReadOnlyContext);
   // A restored backup can reuse every ID, size and timestamp from an earlier visit.
   const previewVisit = useId();
+  const [confirmation, setConfirmation] = useState<{
+    id: string;
+    revision: string;
+  }>();
   const [busyAction, setBusyAction] = useState<string>();
   const [actionError, setActionError] = useState<string>();
   if (!note.attachments?.length) return null;
@@ -2380,19 +2497,25 @@ function AttachmentList({
         const openCapability =
           attachment.actions?.open ??
           (status === "available" ? "available" : "unavailable");
+        const confirmationRevision =
+          openCapability === "confirm"
+            ? attachment.actions?.revision
+            : undefined;
         const revealCapability =
           attachment.actions?.reveal ??
           (status === "available" ? "available" : "unavailable");
         const reasonId = `attachment-${attachment.id}-status`;
         const reason = explainReadOnly
           ? "Create a copy to open or modify this file."
-          : openCapability === "blocked"
-            ? "Opening is blocked for this file type."
-            : openCapability === "unsupported"
-              ? "Native file actions are not supported on this system."
-              : status !== "available"
-                ? `File is ${status}.`
-                : undefined;
+          : openCapability === "restricted"
+            ? "Opening is blocked for this file type. Turn off this restriction in Settings → General."
+            : openCapability === "blocked"
+              ? "Opening is blocked for this file type."
+              : openCapability === "unsupported"
+                ? "Native file actions are not supported on this system."
+                : status !== "available"
+                  ? `File is ${status}.`
+                  : undefined;
         const openBusy = busyAction === `${attachment.id}:open`;
         const revealBusy = busyAction === `${attachment.id}:reveal`;
         const modifiedAt = attachment.modifiedAt ?? attachment.createdAt;
@@ -2462,9 +2585,17 @@ function AttachmentList({
                 aria-disabled={Boolean(explainReadOnly) || undefined}
                 disabled={
                   !explainReadOnly &&
-                  (openCapability !== "available" || Boolean(busyAction))
+                  ((openCapability !== "available" && !confirmationRevision) ||
+                    Boolean(busyAction))
                 }
-                onClick={() => void runAction(attachment.id, "open")}
+                onClick={() => {
+                  if (!explainReadOnly && confirmationRevision)
+                    setConfirmation({
+                      id: attachment.id,
+                      revision: confirmationRevision,
+                    });
+                  else void runAction(attachment.id, "open");
+                }}
               >
                 {openBusy ? (
                   <span
@@ -2477,6 +2608,22 @@ function AttachmentList({
                   <OpenFileIcon />
                 )}
               </button>
+              {confirmation?.id === attachment.id && (
+                <ConfirmAttachmentOpen
+                  filename={attachment.filename}
+                  cancel={() => setConfirmation(undefined)}
+                  confirm={() => {
+                    setConfirmation(undefined);
+                    if (confirmation.revision !== confirmationRevision) {
+                      setActionError(
+                        "The file or its opening permission changed. Check it before trying again.",
+                      );
+                      return;
+                    }
+                    void runAction(attachment.id, "open");
+                  }}
+                />
+              )}
               <button
                 type="button"
                 className="button button-quiet attachment-action"
@@ -2525,11 +2672,21 @@ function compareTimelinePosition(a: TimelinePosition, b: TimelinePosition) {
   return a.createdAt - b.createdAt || (aKey < bKey ? -1 : aKey > bKey ? 1 : 0);
 }
 
+function FutureMarker() {
+  return (
+    <span className="future-message-boundary-surface">
+      <ClockIcon />
+      Future message
+    </span>
+  );
+}
+
 function MessageGroups({
   gradient,
   notes,
   searchTerms,
   futureStartId,
+  timelineNow,
   enabledLabels,
   collapseLongMessages,
   copiedNoteId,
@@ -2567,6 +2724,7 @@ function MessageGroups({
   notes: Note[];
   searchTerms: string[];
   futureStartId?: string;
+  timelineNow: number;
   enabledLabels: ConfigurableLabel[];
   collapseLongMessages: boolean;
   copiedNoteId?: string;
@@ -2651,24 +2809,16 @@ function MessageGroups({
           <section className="message-day" key={group.key}>
             {futureStartsGroup && (
               <div
-                className="future-message-boundary future-message-boundary--day"
+                className="future-message-boundary"
                 role="separator"
-                aria-label="Future messages"
+                aria-label="Future message"
               >
-                <span
-                  className="future-message-boundary-surface"
-                  aria-hidden="true"
-                />
+                <FutureMarker />
               </div>
             )}
             <div className="message-date-separator">{group.label}</div>
-            <ol
-              className="message-list"
-              style={{
-                gridTemplateRows: `repeat(${group.notes.length}, auto)`,
-              }}
-            >
-              {group.notes.map((note, noteIndex) => {
+            <ol className="message-list">
+              {group.notes.map((note) => {
                 if ("continuation" in note)
                   return (
                     <li
@@ -2677,7 +2827,6 @@ function MessageGroups({
                       data-note-id={note.id}
                       data-created-at={note.createdAt}
                       tabIndex={-1}
-                      style={{ gridRow: noteIndex + 1, gridColumn: "1 / -1" }}
                     >
                       Continued in{" "}
                       <button
@@ -2704,15 +2853,9 @@ function MessageGroups({
                         key="future-boundary"
                         className="future-message-boundary"
                         role="separator"
-                        aria-label="Future messages"
-                        style={{
-                          gridRow: `${noteIndex + 1} / ${group.notes.length + 1}`,
-                        }}
+                        aria-label="Future message"
                       >
-                        <span
-                          className="future-message-boundary-surface"
-                          aria-hidden="true"
-                        />
+                        <FutureMarker />
                       </li>
                     )}
                     <li
@@ -2724,7 +2867,6 @@ function MessageGroups({
                         selected ? selected.has(note.id) : undefined
                       }
                       className={`message-row ${participant ? "message-row--participant" : "message-row--own"}`}
-                      style={{ gridRow: noteIndex + 1 }}
                     >
                       {selected && (
                         <label className="message-selection-check">
@@ -2790,12 +2932,25 @@ function MessageGroups({
                                 selected ? undefined : onStatusChange
                               }
                             />
-                            <time
-                              className="message-time"
-                              dateTime={new Date(note.createdAt).toISOString()}
-                            >
-                              {formatMessageTime(note.createdAt)}
-                            </time>
+                            <span className="message-moment">
+                              {note.createdAt > timelineNow && (
+                                <span
+                                  className="future-clock"
+                                  role="img"
+                                  aria-label="Future message"
+                                >
+                                  <ClockIcon />
+                                </span>
+                              )}
+                              <time
+                                className="message-time"
+                                dateTime={new Date(
+                                  note.createdAt,
+                                ).toISOString()}
+                              >
+                                {formatMessageTime(note.createdAt)}
+                              </time>
+                            </span>
                           </footer>
                         </article>
                         {!selected && (
@@ -2855,6 +3010,9 @@ function MessageGroups({
           </section>
         );
       })}
+      {futureStartId && (
+        <span aria-hidden="true" className="future-message-glow" />
+      )}
     </SharedMessageGradient>
   );
 }
@@ -2895,7 +3053,6 @@ function ChatWorkspace({
   historyFilter,
   saving,
   senderOpen,
-  timestampOpen,
   onBack,
   onCancelEditNote,
   onCustomize,
@@ -2914,7 +3071,6 @@ function ChatWorkspace({
   onSetTaskStatus,
   onSubmit,
   onSenderOpenChange,
-  onToggleTimestamp,
   copiedNoteId,
   navigationDisabled,
 }: {
@@ -2957,7 +3113,6 @@ function ChatWorkspace({
   historyFilter: HistoryFilter;
   saving: boolean;
   senderOpen: boolean;
-  timestampOpen: boolean;
   onBack: () => void;
   onCancelEditNote: () => void;
   onCustomize: () => void;
@@ -2980,7 +3135,6 @@ function ChatWorkspace({
   onSetTaskStatus?: (note: Note, status: TaskStatus | null) => Promise<void>;
   onSubmit: () => void;
   onSenderOpenChange: (open: boolean) => void;
-  onToggleTimestamp: () => void;
   copiedNoteId?: string;
   navigationDisabled: boolean;
 }) {
@@ -3151,11 +3305,25 @@ function ChatWorkspace({
   const lastMarkdownSelection = useRef<
     { start: number; end: number } | undefined
   >(undefined);
+  const [expandedFor, setExpandedFor] = useState<{
+    editingId?: string;
+    attempt?: number;
+  }>();
+  const expanded = Boolean(expandedFor);
+  const expandLabel = expanded ? "Collapse composer" : "Expand composer";
+  if (
+    expandedFor &&
+    (expandedFor.editingId !== editingNote?.id ||
+      (sendFeedback?.savedNoteId &&
+        sendFeedback.attempt !== expandedFor.attempt))
+  ) {
+    setExpandedFor(undefined);
+  }
   const [markdownOpen, setMarkdownOpen] = useState(false);
   const [activeMarkdownAction, setActiveMarkdownAction] =
     useState<MarkdownAction>("bold");
   const [markdownError, setMarkdownError] = useState("");
-  const previousUtilityRows = useRef([false, false, false]);
+  const previousUtilityRows = useRef([false, false]);
   const analyzeNotes = useMemo(() => createSearchDocumentBuilder(), []);
   const searchNotes = useMemo(
     () =>
@@ -3288,7 +3456,7 @@ function ChatWorkspace({
   const currentSender = draftSender.trim() || "You";
 
   useLayoutEffect(() => {
-    const openRows = [senderOpen, timestampOpen, markdownOpen];
+    const openRows = [senderOpen, markdownOpen];
     const openedIndex = openRows.findIndex(
       (open, index) => open && !previousUtilityRows.current[index],
     );
@@ -3296,11 +3464,7 @@ function ChatWorkspace({
     if (openedIndex < 0) return;
     const content = composerRef.current?.querySelector(".composer-content");
     const row = content?.querySelector(
-      [
-        ".composer-sender-row",
-        ".composer-timestamp-row",
-        ".markdown-tools-strip",
-      ][openedIndex],
+      [".composer-sender-row", ".markdown-tools-strip"][openedIndex],
     );
     if (!content || !row) return;
     const viewport = content.getBoundingClientRect();
@@ -3308,12 +3472,12 @@ function ChatWorkspace({
     if (bounds.top < viewport.top || bounds.bottom > viewport.bottom) {
       content.scrollTop += bounds.top - viewport.top;
     }
-  }, [senderOpen, timestampOpen, markdownOpen]);
+  }, [senderOpen, markdownOpen]);
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
-    resizeComposerTextarea(textarea);
+    resizeComposerTextarea(textarea, expanded);
     const selection = pendingMarkdownSelection.current;
     if (selection) {
       pendingMarkdownSelection.current = undefined;
@@ -3321,12 +3485,12 @@ function ChatWorkspace({
       textarea.setSelectionRange(selection.start, selection.end);
       lastMarkdownSelection.current = selection;
     }
-  }, [draft]);
+  }, [draft, expanded]);
 
   useEffect(() => {
     const resize = () => {
       const textarea = textareaRef.current;
-      if (textarea) resizeComposerTextarea(textarea);
+      if (textarea) resizeComposerTextarea(textarea, expanded);
     };
     const textarea = textareaRef.current;
     let observedWidth = textarea?.clientWidth ?? 0;
@@ -3336,7 +3500,7 @@ function ChatWorkspace({
             const nextWidth = entries[0]?.contentRect.width ?? 0;
             if (nextWidth === observedWidth) return;
             observedWidth = nextWidth;
-            resizeComposerTextarea(textarea);
+            resizeComposerTextarea(textarea, expanded);
           })
         : undefined;
     if (textarea) observer?.observe(textarea);
@@ -3347,7 +3511,7 @@ function ChatWorkspace({
       window.removeEventListener("resize", resize);
       window.visualViewport?.removeEventListener("resize", resize);
     };
-  }, []);
+  }, [expanded]);
 
   function applyMarkdownFormatting(action: MarkdownAction) {
     const textarea = textareaRef.current;
@@ -3996,6 +4160,7 @@ function ChatWorkspace({
               searchTerms={searchQuery.terms}
               notes={visibleNotes}
               futureStartId={futureStartId}
+              timelineNow={timelineNow}
               enabledLabels={enabledLabels}
               collapseLongMessages={detail.collapseLongMessages ?? true}
               copiedNoteId={copiedNoteId}
@@ -4227,23 +4392,6 @@ function ChatWorkspace({
                     />
                   </div>
                 )}
-                {timestampOpen && (
-                  <div className="composer-timestamp-row">
-                    <label className="field-label" htmlFor="composer-timestamp">
-                      Timestamp
-                    </label>
-                    <input
-                      id="composer-timestamp"
-                      className="text-input composer-timestamp-input"
-                      type="datetime-local"
-                      aria-label="Message timestamp"
-                      value={draftTimestamp}
-                      onChange={(event) =>
-                        onDraftTimestampChange(event.target.value)
-                      }
-                    />
-                  </div>
-                )}
                 {markdownOpen && (
                   <div
                     id={markdownToolsId}
@@ -4272,7 +4420,7 @@ function ChatWorkspace({
                           }
                           onClick={() => applyMarkdownFormatting(tool.action)}
                         >
-                          <MarkdownToolGlyph action={tool.action} />
+                          <ComposerGlyph action={tool.action} />
                         </button>
                       ))}
                     </div>
@@ -4307,6 +4455,29 @@ function ChatWorkspace({
                     onBlur={rememberMarkdownSelection}
                     onKeyDown={handleKeyDown}
                   />
+                  {!explainReadOnly && (
+                    <button
+                      type="button"
+                      className="composer-icon-button composer-expand"
+                      aria-label={expandLabel}
+                      title={expandLabel}
+                      aria-expanded={expanded}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        setExpandedFor(
+                          expanded
+                            ? undefined
+                            : {
+                                editingId: editingNote?.id,
+                                attempt: sendFeedback?.attempt,
+                              },
+                        );
+                        textareaRef.current?.focus({ preventScroll: true });
+                      }}
+                    >
+                      <ComposerGlyph action={expanded ? "smaller" : "bigger"} />
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="composer-bar">
@@ -4343,9 +4514,7 @@ function ChatWorkspace({
                         : "Show Markdown assistance"
                     }
                   >
-                    <span className="markdown-mark" aria-hidden="true">
-                      M↓
-                    </span>
+                    <ComposerGlyph action="markdown" />
                   </button>
                   {!draftLocked && (
                     <input
@@ -4371,20 +4540,13 @@ function ChatWorkspace({
                   >
                     <PaperclipIcon />
                   </button>
-                  <button
-                    className="composer-icon-button"
-                    type="button"
-                    onClick={onToggleTimestamp}
-                    aria-label={
-                      timestampOpen ? "Hide timestamp" : "Choose timestamp"
-                    }
-                    aria-expanded={timestampOpen}
-                    title={
-                      timestampOpen ? "Hide timestamp" : "Choose timestamp"
-                    }
-                  >
-                    <ClockIcon />
-                  </button>
+                  <TimestampPicker
+                    key={editingNote?.id ?? detail.id}
+                    value={draftTimestamp}
+                    original={editingNote?.createdAt}
+                    onChange={onDraftTimestampChange}
+                    disabled={Boolean(explainReadOnly) || draftLocked || saving}
+                  />
                 </div>
                 <div className="composer-actions">
                   <span className="composer-shortcut">
@@ -4546,7 +4708,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
         sender: string;
         timestamp: string;
         senderOpen: boolean;
-        timestampOpen: boolean;
         files: File[];
         filter: HistoryFilter;
         editing?: Note;
@@ -4632,7 +4793,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>([]);
   const [draftTimestamp, setDraftTimestamp] = useState("");
   const [composerSenderOpen, setComposerSenderOpen] = useState(false);
-  const [composerTimestampOpen, setComposerTimestampOpen] = useState(false);
   const [error, setError] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   const [sendFeedback, setSendFeedback] = useState<SendFeedback>();
@@ -4783,7 +4943,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       sender: draftSender,
       timestamp: draftTimestamp,
       senderOpen: composerSenderOpen,
-      timestampOpen: composerTimestampOpen,
       files: pendingFiles,
       filter: historyFilter,
       editing: editingNote,
@@ -4796,7 +4955,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     draftSender,
     draftTimestamp,
     composerSenderOpen,
-    composerTimestampOpen,
     pendingFiles,
     historyFilter,
     editingNote,
@@ -4923,7 +5081,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       setEditingNote(undefined);
       setEditingAttachmentIds([]);
       setDraftTimestamp("");
-      setComposerTimestampOpen(false);
       resetSenderComposer();
       focusMobileBackButton();
     } catch (caught) {
@@ -5069,7 +5226,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       sender: draftSender,
       timestamp: draftTimestamp,
       senderOpen: composerSenderOpen,
-      timestampOpen: composerTimestampOpen,
       files: pendingFiles,
       filter: historyFilter,
       editing: editingNote,
@@ -5082,7 +5238,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     setDraftSender(saved?.sender ?? "");
     setDraftTimestamp(saved?.timestamp ?? "");
     setComposerSenderOpen(saved?.senderOpen ?? false);
-    setComposerTimestampOpen(saved?.timestampOpen ?? false);
     setPendingFiles(saved?.files ?? []);
     setHistoryFilter(reconcileHistoryFilters(saved?.filter ?? [], chat));
     setEditingNote(saved?.editing);
@@ -5305,7 +5460,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     setPendingFiles([]);
     setHistoryFilter([]);
     setDraftTimestamp("");
-    setComposerTimestampOpen(false);
     setEditingNote(undefined);
     setEditingAttachmentIds([]);
   }
@@ -5545,7 +5699,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       setPendingFiles([]);
       setHistoryFilter([]);
       setDraftTimestamp("");
-      setComposerTimestampOpen(false);
       setError("");
       setEditingNote(undefined);
       setEditingAttachmentIds([]);
@@ -5571,20 +5724,19 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     setSavingNote(true);
     setError("");
     try {
-      const timestamp =
-        (editing || outgoing.view.timestampOpen) && timestampValue
-          ? fromDateTimeLocalValue(timestampValue)
-          : undefined;
+      const applied =
+        timestampValue && (editing || outgoing.view.timestampOpen);
+      const timestamp = applied ? timestampMillis(timestampValue) : undefined;
+      if (applied && timestamp === undefined)
+        throw new Error("Choose a valid timestamp.");
       if (editing) {
-        if (timestamp === undefined)
-          throw new Error("Choose a valid timestamp.");
         const attempt = ++sendAttempt.current;
         setSendFeedback({ projectId, attempt });
         const sender = submittedSender || null;
         await updateNote(editing, {
           body: submittedDraft,
           ...(sender === (editing.sender ?? null) ? {} : { sender }),
-          createdAt: timestamp,
+          createdAt: timestamp ?? editing.createdAt,
           keepAttachmentIds: editingAttachmentIds,
           files: submittedFiles,
         });
@@ -5635,7 +5787,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
           current === submittedFiles ? [] : current,
         );
         setDraftTimestamp("");
-        setComposerTimestampOpen(false);
       }
     } catch (caught) {
       if (activeId.current === projectId) {
@@ -5659,8 +5810,7 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     setDraftSender(note.sender ?? "");
     setComposerSenderOpen(Boolean(note.sender));
     setPendingFiles([]);
-    setDraftTimestamp(toDateTimeLocalValue(note.createdAt));
-    setComposerTimestampOpen(false);
+    setDraftTimestamp("");
     setError("");
     requestAnimationFrame(() => {
       document
@@ -5676,7 +5826,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     resetSenderComposer();
     setPendingFiles([]);
     setDraftTimestamp("");
-    setComposerTimestampOpen(false);
     setError("");
   }
 
@@ -5705,7 +5854,18 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       (item) => item.id === attachmentId,
     );
     if (!attachment) return;
-    if (action === "open") {
+    if (
+      action === "open" &&
+      attachment.actions?.open === "confirm" &&
+      attachment.actions.revision
+    ) {
+      await api.openConfirmedAttachment(
+        active.id,
+        note.id,
+        attachmentId,
+        attachment.actions.revision,
+      );
+    } else if (action === "open") {
       await api.openAttachment(active.id, note.id, attachmentId);
     } else {
       await api.revealAttachment(active.id, note.id, attachmentId);
@@ -6116,7 +6276,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
         resetSenderComposer();
         setPendingFiles([]);
         setHistoryFilter([]);
-        setComposerTimestampOpen(false);
         setDraft("");
         setEditingNote(undefined);
         setEditingAttachmentIds([]);
@@ -6172,7 +6331,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
     setPendingFiles([]);
     setHistoryFilter([]);
     setDraftTimestamp("");
-    setComposerTimestampOpen(false);
     if (exampleSlug) {
       requestAnimationFrame(() => {
         const row = [
@@ -6338,6 +6496,11 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
           {mode === "settings" ? (
             settingsSection === "general" ? (
               <GeneralSettingsWorkspace
+                api={api}
+                onPolicyChange={() => {
+                  window.dispatchEvent(new Event(WORKSPACE_REFRESH));
+                  dashboard.invalidate();
+                }}
                 showExamples={showExamples}
                 alwaysShowMessageTime={alwaysShowMessageTime}
                 onMessageTimeChange={(alwaysShowMessageTime) =>
@@ -6410,7 +6573,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
                 historyFilter={historyFilter}
                 saving={false}
                 senderOpen={false}
-                timestampOpen={false}
                 onBack={backToProjects}
                 onCustomize={() => {}}
                 onCopyNote={copyNote}
@@ -6428,7 +6590,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
                 onSetNoteLabel={async () => {}}
                 onSubmit={() => {}}
                 onSenderOpenChange={() => {}}
-                onToggleTimestamp={() => {}}
                 copiedNoteId={copiedNoteId}
                 navigationDisabled={copyingExample}
               />
@@ -6479,7 +6640,11 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
               draft={editingNote ? draft : outgoing.view.body}
               draftSender={editingNote ? draftSender : outgoing.view.sender}
               draftTimestamp={
-                editingNote ? draftTimestamp : outgoing.view.timestamp
+                editingNote
+                  ? draftTimestamp
+                  : outgoing.view.timestampOpen
+                    ? outgoing.view.timestamp
+                    : ""
               }
               draftLocked={!editingNote && !outgoing.view.ready}
               uploadFailed={
@@ -6495,11 +6660,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
               saving={savingNote}
               senderOpen={
                 editingNote ? composerSenderOpen : outgoing.view.senderOpen
-              }
-              timestampOpen={
-                editingNote
-                  ? composerTimestampOpen
-                  : outgoing.view.timestampOpen
               }
               onBack={backToProjects}
               onCustomize={() => setEditingProjectId(active.id)}
@@ -6521,7 +6681,11 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
               onDraftTimestampChange={
                 editingNote
                   ? setDraftTimestamp
-                  : (timestamp) => outgoing.session?.edit({ timestamp })
+                  : (timestamp) =>
+                      outgoing.session?.edit({
+                        timestamp,
+                        timestampOpen: Boolean(timestamp),
+                      })
               }
               onFilesSelected={editingNote ? addPendingFiles : attachToDraft}
               onHistoryFilterChange={setHistoryFilter}
@@ -6544,25 +6708,6 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
                   ? setComposerSenderOpen
                   : (senderOpen) => outgoing.session?.edit({ senderOpen })
               }
-              onToggleTimestamp={() => {
-                if (!editingNote) {
-                  const timestampOpen = !outgoing.view.timestampOpen;
-                  outgoing.session?.edit({
-                    timestampOpen,
-                    timestamp:
-                      outgoing.view.timestamp ||
-                      (timestampOpen ? toDateTimeLocalValue(Date.now()) : ""),
-                  });
-                  return;
-                }
-                setComposerTimestampOpen((current) => {
-                  const next = !current;
-                  if (next && !draftTimestamp) {
-                    setDraftTimestamp(toDateTimeLocalValue(Date.now()));
-                  }
-                  return next;
-                });
-              }}
               copiedNoteId={copiedNoteId}
               navigationDisabled={savingNote}
             />

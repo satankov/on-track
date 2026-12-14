@@ -625,9 +625,6 @@ button.rail-section-label {
 }
 
 [data-accent] {
-  --future-start-weight: 8%;
-  --future-middle-weight: 4%;
-  --future-middle-position: 52%;
   --accent-tint: var(--accent);
   --message-tint-weight: var(--plain-message-strength);
   --swatch-fill: var(--accent-action);
@@ -635,9 +632,6 @@ button.rail-section-label {
   --swatch-gradient: none;
 }
 [data-accent$="-gradient"] {
-  --future-start-weight: 10%;
-  --future-middle-weight: 9%;
-  --future-middle-position: 48%;
   --message-tint-weight: var(--message-accent-strength);
   --swatch-fill: var(--accent);
   --swatch-ink: var(--swatch-check);
@@ -1453,52 +1447,116 @@ shared-message-gradient {
   display: block;
 }
 .message-groups {
+  position: relative;
+  isolation: isolate;
+  anchor-scope: --future-divider;
   width: 100%;
   max-width: var(--chat-column-width);
   margin: 0 auto;
   display: grid;
   gap: 18px;
+  --future-ink: color-mix(in srgb, var(--accent) 35%, var(--ink));
+  --future-paper: color-mix(in srgb, var(--accent) 12%, var(--paper));
 }
 .future-message-boundary {
-  position: relative;
-  z-index: 0;
-  min-height: 0;
-  grid-column: 1;
-  align-self: stretch;
-  pointer-events: none;
+  anchor-name: --future-divider;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 6px;
+  color: var(--future-ink);
 }
-.future-message-boundary--day {
-  grid-row: 1 / 3;
+.future-message-boundary::before,
+.future-message-boundary::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--accent) 65%, transparent)
+  );
+}
+.future-message-boundary::after {
+  transform: scaleX(-1);
+}
+/* Start at the divider's in-flow position and end at the bottom of all days. */
+.future-message-glow {
+  position: absolute;
+  inset-inline: calc(-1 * var(--history-inline-padding, 0px));
+  top: anchor(--future-divider top);
+  bottom: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--accent) 14%, transparent) 24px,
+    color-mix(in srgb, var(--accent-tint) 8%, transparent) 65%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 16% 84%,
+    transparent
+  );
+}
+.future-message-boundary-surface,
+.message-moment:has(.future-clock) {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--pill);
+  color: var(--future-ink);
+  background: var(--future-paper);
 }
 .future-message-boundary-surface {
-  position: absolute;
-  z-index: -1;
-  inset-block: 0;
-  right: -100vw;
-  left: -100vw;
-  pointer-events: none;
-  border-block-start: 1px solid
-    color-mix(in srgb, var(--accent) 30%, var(--line));
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent) var(--future-start-weight), var(--history))
-      0%,
-    color-mix(
-        in srgb,
-        var(--accent-tint) var(--future-middle-weight),
-        var(--history)
-      )
-      var(--future-middle-position),
-    var(--history) 100%
-  );
-  background-repeat: no-repeat;
-  background-size: 100% min(320px, 100%);
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.future-message-boundary svg,
+.future-clock svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.future-clock svg {
+  width: 13px;
+  height: 13px;
+}
+.message-moment {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+}
+.message-moment:has(.future-clock) {
+  display: inline-grid;
+  grid-template-columns: 13px auto;
+  padding: 2px 6px;
+  gap: 4px;
+  background: var(--time-surface, var(--future-paper));
+}
+.future-clock {
+  z-index: 1;
+  grid-area: 1 / 1 / 2 / var(--clock-end, 2);
+  justify-self: end;
+}
+.future-clock + .message-time {
+  grid-area: 1 / 2;
+  color: inherit;
 }
 .message-day {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-rows: auto auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .message-day:focus-within,
@@ -1508,7 +1566,6 @@ shared-message-gradient {
 .message-date-separator {
   position: relative;
   z-index: 1;
-  grid-row: 1;
   grid-column: 1;
   width: max-content;
   max-width: 100%;
@@ -1523,7 +1580,7 @@ shared-message-gradient {
 }
 .message-list {
   display: grid;
-  grid-row: 2;
+  grid-template-columns: minmax(0, 1fr);
   grid-column: 1;
   gap: 8px;
   margin: 0;
@@ -1876,7 +1933,6 @@ shared-message-gradient {
 }
 .message-collapse-toggle:hover {
   color: var(--ink);
-  background: var(--hover);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -2069,21 +2125,26 @@ shared-message-gradient {
   color: var(--message-muted);
   font-size: 0.68rem;
   font-weight: 700;
+  opacity: var(--time-opacity, 1);
 }
-[data-message-time="on-interaction"] .message-row .message-time {
-  opacity: 0;
+[data-message-time="on-interaction"] .message-row {
+  --time-opacity: 0;
+  --time-surface: transparent;
+  --clock-end: 3;
 }
 [data-message-time="on-interaction"]
-  :is(.message-row:focus-visible, .message-stack:has(:focus-visible))
-  .message-time,
+  :is(.message-row:focus-visible, .message-stack:has(:focus-visible)),
 [data-message-time="on-interaction"][data-touch-interaction]
-  .message-row:focus-within
-  .message-time {
-  opacity: 1;
+  .message-row:focus-within {
+  --time-opacity: 1;
+  --time-surface: var(--future-paper);
+  --clock-end: 2;
 }
 @media (hover: hover) {
-  [data-message-time="on-interaction"] .message-row:hover .message-time {
-    opacity: 1;
+  [data-message-time="on-interaction"] .message-row:hover {
+    --time-opacity: 1;
+    --time-surface: var(--future-paper);
+    --clock-end: 2;
   }
 }
 .settings-workspace {
@@ -2412,7 +2473,18 @@ shared-message-gradient {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.composer-expand {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+}
+.composer-expand svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.25;
+}
 .composer-input-row {
+  position: relative;
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2533,7 +2605,7 @@ shared-message-gradient {
   min-height: 48px;
   max-height: 216px;
   resize: none;
-  padding: 12px 15px;
+  padding: 12px 50px 12px 15px;
   border: 0;
   outline: 0;
   background: transparent;
@@ -2570,6 +2642,7 @@ shared-message-gradient {
 }
 .composer-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-left: 2px;
@@ -2684,37 +2757,6 @@ kbd {
   font-size: 0.72rem;
   font-weight: 650;
 }
-.composer-timestamp-row {
-  min-width: 0;
-  height: 46px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 9px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--accent) 3%, var(--field));
-}
-.composer-timestamp-row .field-label {
-  flex: 0 0 auto;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.6rem;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.text-input.composer-timestamp-input {
-  width: min(240px, 100%);
-  min-width: 0;
-  height: 34px;
-  margin-left: 0;
-  padding: 0 9px;
-  border-radius: var(--small-corner);
-  background: var(--control);
-  font-size: 0.72rem;
-  font-weight: 650;
-}
 .markdown-tools-strip {
   min-width: 0;
   height: 46px;
@@ -2765,30 +2807,14 @@ kbd {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
-.markdown-tool-glyph {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: -0.08em;
-  line-height: 1;
-}
-.markdown-tool-glyph--bold {
-  font-family: inherit;
-  font-size: 0.86rem;
-  font-weight: 850;
-}
-.markdown-tool-glyph--italic {
-  font-family: inherit;
-  font-size: 0.86rem;
-  font-style: italic;
-  font-weight: 700;
-}
-.markdown-tool-glyph--quote,
-.markdown-tool-glyph--checklist,
-.markdown-tool-glyph--table {
-  font-family: inherit;
-  font-size: 0.9rem;
-  letter-spacing: 0;
+.markdown-tool-button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .markdown-tool-hint {
   min-width: 0;
@@ -2835,11 +2861,24 @@ kbd {
   background: transparent;
   cursor: pointer;
 }
-.markdown-mark {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: -0.08em;
+@container (max-width: 850px) {
+  .markdown-tool-hint > span {
+    display: none;
+  }
+}
+@container (max-width: 750px) {
+  .markdown-tools-escape,
+  .markdown-tool-hint code {
+    display: none;
+  }
+  .composer-bar:has(.range-pill) .composer-shortcut {
+    display: none;
+  }
+}
+@container (max-width: 650px) {
+  .markdown-tools-label {
+    display: none;
+  }
 }
 .composer-icon-button:hover {
   color: var(--ink);
@@ -3401,9 +3440,6 @@ kbd {
     flex: 1 1 auto;
     gap: 4px;
   }
-  .composer-timestamp-row {
-    padding-inline: 7px;
-  }
   .settings-rail {
     height: auto;
     min-height: 0;
@@ -3566,7 +3602,10 @@ kbd {
 
   .future-message-boundary-surface {
     background: Canvas;
-    border-block-start-color: CanvasText;
+    border-color: CanvasText;
+  }
+  .future-message-glow {
+    display: none;
   }
 
   .message-body-viewport--collapsed {
@@ -3824,6 +3863,12 @@ kbd {
 .general-preferences {
   background: var(--paper);
   border-radius: var(--group-radius);
+}
+.general-settings-panel .field-help + .general-preferences {
+  margin-top: 24px;
+}
+.attachment-confirm {
+  overflow-wrap: anywhere;
 }
 .general-settings-panel .examples-preference {
   min-height: 50px;

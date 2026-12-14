@@ -22,6 +22,7 @@ export function readPreferences(
       throw new Error("Invalid workspace preferences");
     return row[key] === 1;
   };
+  if (schemaVersion >= 20) boolean("restrict_attachment_types");
   return preferencesSchema.parse({
     theme: row.theme,
     showExamples: boolean("show_examples"),
@@ -103,4 +104,30 @@ export function updatePreferences(
     writePreferences(database, next);
     return next;
   })();
+}
+
+// This setting is deliberately excluded from browser bootstrap and legacy preference writes.
+export function readAttachmentRestriction(
+  database: Database.Database,
+): boolean {
+  return (
+    database
+      .prepare(
+        "SELECT restrict_attachment_types FROM workspace_preferences WHERE id=1",
+      )
+      .pluck()
+      .get() !== 0
+  );
+}
+
+export function writeAttachmentRestriction(
+  database: Database.Database,
+  restricted: boolean,
+): void {
+  database
+    .prepare(
+      `INSERT INTO workspace_preferences (id, restrict_attachment_types) VALUES (1, ?)
+    ON CONFLICT(id) DO UPDATE SET restrict_attachment_types=excluded.restrict_attachment_types`,
+    )
+    .run(Number(restricted));
 }

@@ -87,7 +87,14 @@ export interface NoteAttachment {
   createdAt: number;
   status: "available" | "missing" | "unreadable" | "unsafe";
   actions?: {
-    open: "available" | "blocked" | "unavailable" | "unsupported";
+    open:
+      | "available"
+      | "blocked"
+      | "restricted"
+      | "confirm"
+      | "unavailable"
+      | "unsupported";
+    revision?: string;
     reveal: "available" | "unavailable" | "unsupported";
   };
 }

@@ -147,7 +147,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
 }
-.dates-pair button {
+.dates-pair button,
+.message-time-field {
   min-width: 0;
   padding: 8px;
   display: grid;
@@ -164,7 +165,8 @@
   cursor: default;
   color: var(--muted);
 }
-.dates-pair button span {
+.dates-pair button span,
+.message-time-field span {
   font-size: 0.75rem;
   color: var(--muted);
 }
@@ -461,4 +463,45 @@
 .search-progress {
   display: block;
   font-variant-numeric: tabular-nums;
+}
+
+.rail-tools.composer-date {
+  margin: 0;
+  z-index: auto;
+}
+.rail-tools.timestamp-popup {
+  position: fixed;
+  z-index: 9;
+  margin: 0;
+  min-height: 0;
+}
+.timestamp-popup .date-pop {
+  position: fixed;
+  top: auto;
+  width: min(
+    calc(100vw - 32px),
+    max(14.5rem, clamp(234px, calc(22vw - 26px), 274px))
+  );
+}
+.message-time-field {
+  cursor: text;
+}
+.message-time-field input {
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.message-time-field input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.message-time-field input::-webkit-datetime-edit,
+.message-time-field input::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
 }

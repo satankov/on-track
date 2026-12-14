@@ -8,6 +8,7 @@ import {
   rewindToSchema16,
   rewindToSchema17,
   rewindToSchema18,
+  rewindToSchema19,
 } from "../../test/legacy-database.js";
 import { insertProjectLabel, seedProjectLabels } from "../db/project-labels.js";
 import { readPreferences, writePreferences } from "../db/preferences.js";
@@ -144,7 +145,41 @@ describe("SQLite backup bundle", () => {
     },
   );
 
-  it.each([11, 12, 13, 14, 15, 16, 17, 18])(
+  it("cannot export or restore a relaxed attachment opening policy", async () => {
+    const bundlePath = join(directory, "policy.on-track-backup");
+    const read = (database: Database.Database) =>
+      database
+        .prepare("SELECT restrict_attachment_types FROM workspace_preferences")
+        .pluck()
+        .get();
+    sourceDatabase.exec(
+      "UPDATE workspace_preferences SET restrict_attachment_types=0",
+    );
+    await createSqliteBackupBundle({
+      sourceDatabase,
+      destinationPath: bundlePath,
+      attachmentStore: new ManagedAttachmentStore(directory),
+    });
+    expect(read(sourceDatabase)).toBe(0);
+    mutateBundle(bundlePath, (bundle) => {
+      expect(read(bundle)).toBe(1);
+      bundle.exec(
+        "UPDATE workspace_preferences SET restrict_attachment_types=0",
+      );
+    });
+    const prepared = prepareSqliteBackupBundle({
+      bundlePath,
+      workspace: createRestoreWorkspace(directory, "policy"),
+    });
+    const candidate = new Database(prepared.candidateDatabasePath);
+    try {
+      expect(read(candidate)).toBe(1);
+    } finally {
+      candidate.close();
+    }
+  });
+
+  it.each([11, 12, 13, 14, 15, 16, 17, 18, 19])(
     "restores schema %i projects with the original plain accent and note attachment",
     async (version) => {
       sourceDatabase.exec(
@@ -168,7 +203,8 @@ describe("SQLite backup bundle", () => {
         attachmentStore: store,
       });
       mutateBundle(bundlePath, (legacy) => {
-        if (version === 18) rewindToSchema18(legacy);
+        if (version === 19) rewindToSchema19(legacy);
+        else if (version === 18) rewindToSchema18(legacy);
         else if (version === 17) rewindToSchema17(legacy);
         else if (version === 16) rewindToSchema16(legacy);
         else if (version === 15) rewindToSchema15(legacy);
@@ -769,6 +805,7 @@ describe("SQLite backup bundle", () => {
   it.each([
     "UPDATE workspace_preferences SET theme='invalid'",
     "UPDATE workspace_preferences SET initialized=2",
+    "UPDATE workspace_preferences SET restrict_attachment_types=2",
     "UPDATE workspace_preferences SET always_show_message_time=2",
     "UPDATE workspace_preferences SET dashboard_sort='invalid'",
     "UPDATE workspace_preferences SET dashboard_grouped=2",

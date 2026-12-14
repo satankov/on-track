@@ -58,7 +58,8 @@ test("keeps text entry borderless and primary actions visible in every theme", a
   }
   for (const selector of [
     ".rail-header .new-project-button",
-    ".rail-calendar",
+    ".project-rail .rail-calendar",
+    ".composer .rail-calendar",
     ".settings-icon-button",
     ".edit-project-button",
     ".new-subthread-button",

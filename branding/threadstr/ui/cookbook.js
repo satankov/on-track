@@ -194,7 +194,9 @@ document.querySelector("#cb-expand").addEventListener("click", (event) => {
   const button = event.currentTarget;
   const expanded = button.getAttribute("aria-expanded") !== "true";
   button.setAttribute("aria-expanded", String(expanded));
-  button.textContent = expanded ? "Show less ⌃" : "Show more ⌄";
+  button.querySelector("span").textContent = expanded
+    ? "Show less"
+    : "Show more";
   document
     .querySelector("#cb-long-message")
     .classList.toggle("message-body-viewport--collapsed", !expanded);
@@ -202,9 +204,94 @@ document.querySelector("#cb-expand").addEventListener("click", (event) => {
 const composer = document.querySelector("#cb-composer");
 const message = document.querySelector("#cb-message");
 const send = document.querySelector("#cb-send");
-message.addEventListener("input", () => {
+const composerSize = document.querySelector("#cb-composer-size");
+function fitMessage() {
+  const enlarged = composerSize.getAttribute("aria-expanded") === "true";
+  message.style.height = "0px";
+  const height = enlarged
+    ? 312
+    : Math.min(216, Math.max(48, message.scrollHeight));
+  message.style.maxHeight = height + "px";
+  message.style.height = height + "px";
   send.disabled = !message.value.trim();
+}
+composerSize.addEventListener("click", () => {
+  const expanded = composerSize.getAttribute("aria-expanded") !== "true";
+  composerSize.setAttribute("aria-expanded", String(expanded));
+  composerSize.setAttribute(
+    "aria-label",
+    expanded ? "Collapse composer" : "Expand composer",
+  );
+  composerSize
+    .querySelector("path")
+    .setAttribute(
+      "d",
+      expanded
+        ? "m5 3 7 5.5L19 3M5 21l7-5.5 7 5.5"
+        : "m5 9 7-6 7 6M5 15l7 6 7-6",
+    );
+  fitMessage();
+  message.focus();
 });
+message.addEventListener("input", fitMessage);
+const format = document.querySelector("#cb-format");
+const toggleFormat = document.querySelector("#cb-markdown");
+toggleFormat.addEventListener("click", () => {
+  format.hidden = !format.hidden;
+  toggleFormat.setAttribute("aria-expanded", String(!format.hidden));
+  toggleFormat.setAttribute(
+    "aria-label",
+    format.hidden ? "Show Markdown assistance" : "Hide Markdown assistance",
+  );
+});
+composer.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || format.hidden) return;
+  toggleFormat.click();
+  message.focus();
+});
+for (const tool of format.querySelectorAll("button")) {
+  const label = tool.getAttribute("aria-label");
+  const { syntax, shortcut } = tool.dataset;
+  tool.title = [label, syntax, shortcut].filter(Boolean).join(" · ");
+  const hint = () => {
+    format.querySelector("strong").textContent = label;
+    format.querySelector("code").textContent = syntax;
+    format.querySelector(".markdown-tool-hint span").textContent =
+      shortcut ?? "";
+  };
+  tool.addEventListener("mouseenter", hint);
+  tool.addEventListener("focus", hint);
+  tool.addEventListener("click", () => {
+    const start = message.selectionStart;
+    const selected = message.value.slice(start, message.selectionEnd);
+    const line = start && message.value[start - 1] !== "\n" ? "\n" : "";
+    const samples = {
+      "cb-md-bold": ["**", "**"],
+      "cb-md-italic": ["*", "*"],
+      "cb-md-link": ["[", "](url)", "label"],
+      "cb-md-quote": [line + "> ", ""],
+      "cb-md-bulleted-list": [line + "- ", ""],
+      "cb-md-numbered-list": [line + "1. ", ""],
+      "cb-md-checklist": [line + "- [ ] ", ""],
+      "cb-inline": ["`", "`"],
+      "cb-block": [line + "```\n", "\n```\n"],
+      "cb-md-table": [
+        line + "| ",
+        " | Header |\n| --- | --- |\n| Cell | Cell |\n",
+        "Header",
+      ],
+    };
+    const [before, after, placeholder = ""] = samples[tool.id];
+    const content = selected || placeholder;
+    message.setRangeText(before + content + after);
+    message.setSelectionRange(
+      start + before.length,
+      start + before.length + content.length,
+    );
+    fitMessage();
+    message.focus();
+  });
+}
 composer.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!message.value.trim()) return;
@@ -631,6 +718,293 @@ document.getElementById("cb-open-history").addEventListener("click", () => {
     900,
   );
 });
+
+// The calendar changes only the sample's label. It never saves a draft or searches projects.
+function setupDatesPreview() {
+  const panel = document.querySelector("#cb-calendar");
+  const grid = panel.querySelector(".days");
+  const [first, last] = panel.querySelectorAll(".dates-pair button");
+  const time = panel.querySelector("input");
+  const [previous, next] = panel.querySelectorAll(".month-bar button");
+  const [cancel, apply] = panel.querySelectorAll(".date-actions button");
+  const rail = document.querySelector("#workspace-search");
+  const empty = rail.querySelector(".rail-calendar");
+  const pill = rail.querySelector(".selection");
+  const date = (
+    value,
+    options = { month: "short", day: "numeric", year: "numeric" },
+  ) => new Date(value).toLocaleDateString("en-US", options);
+  const today = new Date().setHours(12, 0, 0, 0);
+
+  function open(trigger, single, saved, commit) {
+    const controller = new window.AbortController();
+    const options = { signal: controller.signal };
+    let from = saved?.from ?? (single ? today : undefined);
+    let to = saved?.to;
+    let cursor = from ?? today;
+    let editingEnd = false;
+    panel.setAttribute(
+      "aria-label",
+      single ? "Choose timestamp" : "Filter by message date",
+    );
+    first.querySelector("span").textContent = single ? "Date" : "From";
+    last.hidden = single;
+    time.parentElement.hidden = !single;
+    time.value = saved?.time ?? new Date().toTimeString().slice(0, 5);
+    const valid = () => {
+      apply.disabled = single ? !time.validity.valid : !to;
+    };
+    function place() {
+      const box = trigger.getBoundingClientRect();
+      panel.style.top = single ? "auto" : box.bottom + 7 + "px";
+      panel.style.bottom = single
+        ? window.innerHeight - box.top + 8 + "px"
+        : "auto";
+      panel.style.maxHeight =
+        Math.max(0, (single ? box.top : window.innerHeight - box.bottom) - 16) +
+        "px";
+      const left = single
+        ? box.left
+        : trigger.closest(".rail-tools").getBoundingClientRect().left;
+      panel.style.left =
+        Math.max(8, Math.min(left, window.innerWidth - panel.offsetWidth - 8)) +
+        "px";
+    }
+    function draw(focus) {
+      const current = new Date(cursor);
+      const day = (n) =>
+        new Date(current.getFullYear(), current.getMonth(), n, 12).getTime();
+      const offset = (new Date(day(1)).getDay() + 6) % 7;
+      const month = date(cursor, { month: "long", year: "numeric" });
+      panel.querySelector(".month-bar strong").textContent = month;
+      grid.setAttribute("aria-label", month);
+      first.querySelector("strong").textContent = from
+        ? date(from)
+        : "Select date";
+      last.querySelector("strong").textContent = to ? date(to) : "Select date";
+      first.setAttribute("aria-pressed", String(!editingEnd));
+      last.disabled = !from;
+      last.setAttribute("aria-pressed", String(editingEnd));
+      grid.replaceChildren();
+      for (const label of ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]) {
+        const weekday = document.createElement("span");
+        weekday.className = "weekday";
+        weekday.textContent = label;
+        weekday.setAttribute("aria-hidden", "true");
+        grid.append(weekday);
+      }
+      const count = new Date(
+        current.getFullYear(),
+        current.getMonth() + 1,
+        0,
+      ).getDate();
+      for (
+        let i = 1 - offset;
+        i <= Math.ceil((count + offset) / 7) * 7 - offset;
+        i++
+      ) {
+        const value = day(i);
+        const cell = document.createElement("div");
+        cell.className = "day";
+        const selected = value >= from && value <= (to ?? from);
+        cell.toggleAttribute("data-fill", selected);
+        cell.toggleAttribute("data-start", value === from);
+        cell.toggleAttribute("data-end", value === (to ?? from));
+        const button = document.createElement("button");
+        button.textContent = new Date(value).getDate();
+        button.tabIndex = value === cursor ? 0 : -1;
+        button.setAttribute(
+          "aria-label",
+          date(value, { month: "long", day: "numeric", year: "numeric" }),
+        );
+        button.setAttribute("aria-pressed", String(selected));
+        if (value === today) button.setAttribute("aria-current", "date");
+        button.toggleAttribute("data-away", i < 1 || i > count);
+        button.toggleAttribute("data-endpoint", value === from || value === to);
+        button.onclick = () => {
+          cursor = value;
+          if (!single && editingEnd && value >= from) {
+            to = value;
+            editingEnd = false;
+          } else {
+            from = value;
+            to = undefined;
+            editingEnd = !single;
+          }
+          draw(true);
+        };
+        cell.append(button);
+        grid.append(cell);
+      }
+      valid();
+      if (focus)
+        grid.querySelector('[tabindex="0"]').focus({ preventScroll: true });
+    }
+    function move(amount, months, focus) {
+      const nextDay = new Date(cursor);
+      if (months) {
+        const limit = new Date(
+          nextDay.getFullYear(),
+          nextDay.getMonth() + amount + 1,
+          0,
+        ).getDate();
+        nextDay.setMonth(
+          nextDay.getMonth() + amount,
+          Math.min(limit, nextDay.getDate()),
+        );
+      } else nextDay.setDate(nextDay.getDate() + amount);
+      cursor = nextDay.getTime();
+      draw(focus);
+    }
+    grid.onkeydown = (event) => {
+      const step = {
+        ArrowUp: -7,
+        ArrowDown: 7,
+        ArrowLeft: -1,
+        ArrowRight: 1,
+        PageUp: -1,
+        PageDown: 1,
+      }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      move(step, event.key.startsWith("Page"), true);
+    };
+    previous.onclick = () => move(-1, true, false);
+    next.onclick = () => move(1, true, false);
+    first.onclick = () => {
+      editingEnd = false;
+      cursor = from ?? today;
+      draw(true);
+    };
+    last.onclick = () => {
+      editingEnd = true;
+      cursor = to ?? from;
+      draw(true);
+    };
+    time.oninput = valid;
+    cancel.onclick = () => {
+      panel.hidePopover();
+      trigger.focus();
+    };
+    apply.onclick = () => {
+      panel.hidePopover();
+      commit({ from, to, time: time.value });
+    };
+    trigger.setAttribute("aria-expanded", "true");
+    panel.addEventListener(
+      "beforetoggle",
+      (event) => {
+        if (event.newState === "closed") {
+          trigger.setAttribute("aria-expanded", "false");
+          controller.abort();
+        }
+      },
+      options,
+    );
+    window.addEventListener("resize", place, options);
+    window.addEventListener("scroll", place, options);
+    if (single && trigger.getBoundingClientRect().top < 450)
+      trigger.scrollIntoView({ block: "end", behavior: "instant" });
+    panel.showPopover({ source: trigger });
+    draw(true);
+    place();
+  }
+
+  for (const host of document.querySelectorAll(
+    "#workspace-search .rail-tools, #cb-composer .composer-date",
+  )) {
+    const single = host.classList.contains("composer-date");
+    let saved = host.querySelector(".selection")
+      ? {
+          from: new Date(2026, 11, 7, 12).getTime(),
+          to: new Date(2026, 11, 11, 12).getTime(),
+        }
+      : undefined;
+    const slot = host.querySelector(".search-tools") ?? host;
+    if (!slot.querySelector(".rail-calendar"))
+      slot.append(empty.cloneNode(true));
+    if (!host.querySelector(".selection")) host.append(pill.cloneNode(true));
+    const icon = host.querySelector(".rail-calendar");
+    const active = host.querySelector(".selection");
+    const change = active.querySelector(".change-range");
+    const clear = active.querySelector(".drop-range");
+    if (single) {
+      active
+        .querySelector('[role="group"]')
+        .setAttribute("aria-label", "Active timestamp");
+      clear.setAttribute("aria-label", "Clear timestamp");
+    }
+    function render(value, focus = true) {
+      saved = value;
+      host.dataset.dates = String(!!value);
+      active.hidden = !value;
+      icon.hidden = !!value;
+      if (value) {
+        const short = { month: "short", day: "numeric" };
+        if (new Date(value.from).getFullYear() !== new Date().getFullYear())
+          short.year = "numeric";
+        const label = single
+          ? date(value.from, short) + " · " + value.time
+          : new Intl.DateTimeFormat("en-US", short).formatRange(
+              value.from,
+              value.to,
+            );
+        change.querySelector("span").textContent = label;
+        change.setAttribute(
+          "aria-label",
+          (single ? "Change timestamp, " : "Change date filter, ") + label,
+        );
+      }
+      if (focus) (value ? change : icon).focus();
+    }
+    for (const trigger of [icon, change]) {
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.setAttribute("aria-haspopup", "dialog");
+      trigger.popoverTargetElement = panel;
+      trigger.onclick = (event) => {
+        event.preventDefault();
+        if (trigger.getAttribute("aria-expanded") === "true")
+          panel.hidePopover();
+        else open(trigger, single, saved, render);
+      };
+    }
+    clear.onclick = () => render();
+    render(saved, false);
+  }
+}
+setupDatesPreview();
+
+function setupFileOpeningPreview() {
+  const setting = document.querySelector("#cb-file-types");
+  const open = document.querySelector("#cb-open-file");
+  const reason = document.querySelector("#cb-file-reason");
+  const blocked = reason.textContent;
+  const confirm = document.querySelector("#cb-confirm-file");
+  const feedback = document.querySelector("#cb-message-status");
+  function refresh() {
+    open.disabled = setting.checked;
+    reason.classList.toggle("attachment-status--warning", setting.checked);
+    reason.textContent = setting.checked ? blocked : "4 KB · Nov 17, 10:30 AM";
+    feedback.textContent = "";
+  }
+  setting.addEventListener("change", refresh);
+  refresh();
+  open.addEventListener("click", () => {
+    confirm.returnValue = "";
+    confirm.showModal();
+  });
+  confirm.addEventListener("close", () => {
+    feedback.textContent =
+      confirm.returnValue === "confirm"
+        ? "Preview complete. No file opened."
+        : "";
+  });
+  document.querySelector("#cb-show-file").addEventListener("click", () => {
+    feedback.textContent =
+      "Preview only. The app would show the file in its folder.";
+  });
+}
+setupFileOpeningPreview();
 
 const pictureViewer = document.querySelector("#cb-picture-viewer");
 function setupDashboardSpecimen() {
