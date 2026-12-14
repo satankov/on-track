@@ -69,6 +69,8 @@ import type { StagedUpload } from "./database-transfer/staged-upload.js";
 import {
   MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_ATTACHMENT_BYTES,
+  editMetadataSchema,
+  type EditMetadata,
 } from "../domain/validation.js";
 
 interface BuildAppOptions {
@@ -169,6 +171,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     .object({
       body: z.string().max(10_000),
       expectedBody: z.string().max(10_000),
+      expectedMetadata: editMetadataSchema.optional(),
     })
     .strict();
 
@@ -185,6 +188,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   }): Promise<{
     body?: string;
     expectedBody?: string;
+    expectedMetadata?: EditMetadata;
     sender?: string | null;
     createdAt?: number;
     keepAttachmentIds?: string[];
@@ -198,6 +202,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   }> {
     let body: string | undefined;
     let expectedBody: string | undefined;
+    let expectedMetadata: EditMetadata | undefined;
     let sender: string | null | undefined;
     let senderSeen = false;
     let createdAt: number | undefined;
@@ -228,6 +233,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
           const change = conditionalBody.parse(JSON.parse(part.value));
           body = change.body;
           expectedBody = change.expectedBody;
+          expectedMetadata = change.expectedMetadata;
         }
         if (part.fieldname === "sender") {
           if (senderSeen || typeof part.value !== "string") {
@@ -260,6 +266,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     return {
       body,
       expectedBody,
+      expectedMetadata,
       sender,
       createdAt,
       keepAttachmentIds,

@@ -519,8 +519,15 @@ describe("browser API client", () => {
     vi.stubGlobal("fetch", fetchMock);
     const file = new File(["new"], "new.pdf", { type: "application/pdf" });
 
+    const expectedMetadata = {
+      createdAt: 200,
+      sender: null,
+      attachmentIds: ["attachment/keep", "attachment/remove"],
+    };
     await apiClient.updateNote("project/one", "note/two", {
       body: "Updated",
+      expectedBody: "Original",
+      expectedMetadata,
       createdAt: 300,
       keepAttachmentIds: ["attachment/keep"],
       files: [file],
@@ -536,6 +543,11 @@ describe("browser API client", () => {
     expect(fetchMock.mock.calls[0][1].headers).toBeUndefined();
     const form = fetchMock.mock.calls[0][1].body as FormData;
     expect(form.get("replaceAttachments")).toBe("true");
+    expect(JSON.parse(String(form.get("bodyChange")))).toEqual({
+      body: "Updated",
+      expectedBody: "Original",
+      expectedMetadata,
+    });
     expect(form.getAll("keepAttachmentIds")).toEqual(["attachment/keep"]);
   });
 

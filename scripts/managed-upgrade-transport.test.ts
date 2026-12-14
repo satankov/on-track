@@ -16,7 +16,13 @@ test("serves exact fixed publisher identities with authentic digest and bytes", 
       sha256: createHash("sha256").update(source).digest("hex"),
     },
   };
-  const fixture = publisherFixture(manifest, source);
+  const runtime = {
+    url: "https://nodejs.org/download/release/v24.24.0/node-v24.24.0-linux-x64.tar.gz",
+    bytes: Buffer.from("verified candidate runtime"),
+  };
+  const fixture = publisherFixture(manifest, source, runtime);
+  expect(fixture(runtime.url)).toEqual(runtime.bytes);
+  expect(fixture(runtime.url + "?other")).toBeUndefined();
   const metadata = JSON.parse(
     fixture(
       "https://api.github.com/repos/satankov/on-track/releases/tags/v99.0.0",

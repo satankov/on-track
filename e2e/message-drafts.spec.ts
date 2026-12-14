@@ -72,3 +72,55 @@ test("reopens an unsent message and its files after restart, then sends it once"
   await expect(composer).toHaveValue("");
   await expect(page.locator(".pending-attachment")).toHaveCount(0);
 });
+
+test("keeps a file added in another window while an older edit is open", async ({
+  page,
+  request,
+  localApp,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "desktop-chromium",
+    "Desktop edit conflict",
+  );
+  const chats = localApp.url + "/api/chats";
+  const project = await request.post(chats, {
+    data: { title: "Proof review", accent: "ocean" },
+  });
+  const notes = chats + "/" + (await project.json()).id + "/notes";
+  const note = await (
+    await request.post(notes, { multipart: { body: "First proof" } })
+  ).json();
+  await page.goto(localApp.url);
+  await page
+    .getByRole("button", { name: "Open Proof review", exact: true })
+    .click();
+  const row = page.locator(".message-row").filter({ hasText: "First proof" });
+  await row.hover();
+  await row.getByRole("button", { name: "More message actions" }).click();
+  await row.getByRole("menuitem", { name: "Edit message" }).click();
+  const editor = page.getByRole("textbox", { name: "Edit message" });
+  await editor.fill("My unsaved changes");
+  const concurrent = await request.patch(notes + "/" + note.id, {
+    multipart: {
+      body: note.body,
+      files: {
+        name: "proof.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("new"),
+      },
+    },
+  });
+  expect(concurrent.ok()).toBe(true);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByText(/This message changed in another window/),
+  ).toBeVisible();
+  await expect(editor).toHaveValue("My unsaved changes");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(row).toContainText("proof.txt");
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Open Proof review", exact: true })
+    .click();
+  await expect(row).toContainText("proof.txt");
+});

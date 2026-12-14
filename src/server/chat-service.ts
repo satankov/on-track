@@ -23,6 +23,7 @@ import {
   MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_ATTACHMENT_BYTES,
   batchNotesSchema,
+  editMetadataSchema,
   createChatInputSchema,
   createSubthreadInputSchema,
   updateChatInputSchema,
@@ -140,6 +141,7 @@ const updateNoteCommandSchema = z
   .object({
     body: noteBodySchema.optional(),
     expectedBody: z.string().max(10_000).optional(),
+    expectedMetadata: editMetadataSchema.optional(),
     sender: senderSchema.nullable().optional(),
     createdAt: noteTimestampSchema.optional(),
     keepAttachmentIds: z
@@ -450,6 +452,7 @@ export class ChatService {
       result = this.repository.updateNote(chatId, noteId, {
         body: values.body,
         expectedBody: values.expectedBody,
+        expectedMetadata: values.expectedMetadata,
         sender: values.sender,
         createdAt: values.createdAt,
         now,

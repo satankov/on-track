@@ -1,6 +1,10 @@
 import Database from "better-sqlite3";
 import { analyzeMarkdown } from "../domain/markdown-analysis.js";
-import { normalize, parseSearchQuery } from "../domain/search-query.js";
+import {
+  normalize,
+  parseSearchQuery,
+  searchExcerpt,
+} from "../domain/search-query.js";
 import {
   indexable,
   type MessageSearch,
@@ -29,14 +33,6 @@ function readable(body: string) {
 
 function excerpt(row: SearchRecord, terms: string[]): SearchHit {
   const { id, chatId, createdAt, sender, body } = row;
-  const text = normalize(body);
-  const position = Math.max(
-    0,
-    Math.min(
-      ...terms.map((term) => text.indexOf(term)).filter((at) => at >= 0),
-    ),
-  );
-  const start = Number.isFinite(position) ? Math.max(0, position - 52) : 0;
   const filename = (JSON.parse(row.files) as string[]).find((name) =>
     terms.some((term) => normalize(name).includes(term)),
   );
@@ -46,10 +42,7 @@ function excerpt(row: SearchRecord, terms: string[]): SearchHit {
     createdAt,
     sender,
     filename,
-    excerpt:
-      (start ? "…" : "") +
-      body.slice(start, start + 168) +
-      (body.length > start + 168 ? "…" : ""),
+    excerpt: searchExcerpt(body, terms, 168, 52),
   };
 }
 

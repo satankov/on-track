@@ -130,8 +130,7 @@ independent signing identity. Installer/build code executes with user privileges
 dependency review and native prebuild checks remain release requirements. No
 project content is uploaded. Per-platform [installation guides](install/README.md)
 cover adoption, offline local commands, and manual fallback. Published installer
-URLs require actual release assets. v0.0.7 offers experimental installation;
-validated OS support remains contingent on the deferred platform evidence.
+URLs require actual release assets. Managed installation remains experimental pending clean-machine checks.
 
 ## Components and dependency direction
 
@@ -141,7 +140,7 @@ only recorded app artifacts and explicitly selected data. A validated private
 removal record supports retry; unknown files and staging remain. Windows defers
 runtime removal to an external PowerShell helper with a completion receipt.
 Uninstall retains ownership lock files on every platform. See [ADR-0012](adr/0012-managed-uninstall.md) and
-[uninstall guidance](install/README.md#uninstall-next-release). No schema changes.
+[uninstall guidance](install/README.md#uninstall). No schema changes.
 
 - `src/client`: React workspace, styles, and typed API client. It never imports
   server or database modules. A closed Light/Neutral/Dark theme preference is
@@ -236,10 +235,8 @@ Only exact launcher command display may reveal a trusted installation path;
 commands remain inert text and are never sent to GitHub. See
 [ADR-0011](adr/0011-explicit-home-release-checks.md).
 
-The help block reserves “Report a bug — coming soon”; there is no reporting API
-or receiver. Fixed guide/source links are bundled with the UI. Community/social
-links are omitted until actual destinations are provided. The same utility block
-appears below project sections on mobile without replacing navigation or Settings.
+Home links to the guides and source. “Report a bug — coming soon” is a
+placeholder. There is no in-app reporting service.
 
 ## Data design and location
 
@@ -408,8 +405,14 @@ over 2 megapixels in memory for display. Distant rows release image sources.
 The viewer uses the same protected source at original resolution. Other
 attachment bytes remain accessible through their existing native and backup workflows.
 
-All browser note creation and editing uses the same bounded multipart contract,
-whether or not files are attached. The client keeps project summaries and the
+The browser saves outgoing drafts as bounded multipart requests. Sending uses
+a JSON draft revision and optional timestamp. Full message edits send bounded
+multipart data with the original text, timestamp, sender and attachment IDs in
+the conditional body field. SQLite checks these values in the update transaction
+before replacing any files. A stale edit returns HTTP 409. The composer keeps
+its unsaved changes. Checklist toggles compare and update the text alone.
+
+The client keeps project summaries and the
 active project detail in one canonical server-state value so mutations update
 both views atomically without duplicated synchronization branches. Project pin, archive and Alert mutations target an explicit conversation ID
 and update only their own state, with archiving also clearing the pin. The client excludes conflicting project mutations and invalidates
@@ -519,12 +522,13 @@ ordinary user data. See [ADR-0009](adr/0009-application-owned-examples.md).
 - Input is schema-validated, SQL is parameterized through prepared
   statements/query tooling, and user notes render through a Markdown component
   with raw HTML skipped.
-- Multipart file uploads are capped at 100 MB per file and ten files per
+- Multipart note uploads are capped at 100 MiB per file and ten files per
   message. Filenames and media types are treated as untrusted metadata, not
   filesystem paths or execution instructions.
 - Database export and import routes are rate-limited before transfer work runs.
 - Error responses avoid internal paths and stack details.
-- The database is plaintext. Filesystem permissions and loopback binding reduce
+- The database, attachments, drafts, search index and backups are plaintext.
+  Filesystem permissions and loopback binding reduce
   exposure but do not protect a copied database, exported backup, or an unlocked
   user account.
 
@@ -641,14 +645,14 @@ The mounted Chats and Dashboard panes retain independent selections, expanded br
 - `npm run test:coverage`: unit, component, API, and database suite with enforced
   80% behavior-bearing coverage thresholds.
 - `npm run test:migrations`: focused real-SQLite migration/integrity tests.
-- After `npm run build`, run the [desktop Chromium command](plans/0045-desktop-composer-and-attachment-controls.md#verification)
+- After `npm run build`, run the [desktop Chromium command](../CONTRIBUTING.md#desktop-verification)
   with its exclusions for tests that switch to narrow layouts. It covers the
   offline cookbook, task status, subthreads, switching
   workspaces, dashboard source navigation and status edits, keyboard focus,
   attachment actions through a test adapter and server restart.
 - `npx playwright test --config=branding/threadstr/task-status/playwright.config.ts --project=desktop-chromium`
   checks the approved design specimen, including its embedded cookbook view.
-- `npm run security:check`: production dependency audit.
+- `npm run security:check` audits runtime and development dependencies and fails on high or critical findings.
 - `npm run release:check`: version, license, required-file, tag, and tracked-data
   contract.
 - `npm run verify` is the CI/release aggregate. Its unfiltered E2E step runs

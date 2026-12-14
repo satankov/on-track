@@ -70,10 +70,10 @@ try {
  $archive = Join-Path $stage 'node.zip'
  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
  Write-Output 'Preparing the private Node runtime...'
- Receive-Asset 'https://nodejs.org/download/release/v24.14.0/node-v24.14.0-win-x64.zip' $archive 40000000
- if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLower() -ne '313fa40c0d7b18575821de8cb17483031fe07d95de5994f6f435f3b345f85c66') { throw 'Node checksum verification failed.' }
+ Receive-Asset 'https://nodejs.org/download/release/v24.24.0/node-v24.24.0-win-x64.zip' $archive 40000000
+ if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLower() -ne '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc') { throw 'Node checksum verification failed.' }
  Expand-Archive -LiteralPath $archive -DestinationPath $stage
- $nodeDir = Join-Path $stage 'node-v24.14.0-win-x64'
+ $nodeDir = Join-Path $stage 'node-v24.24.0-win-x64'
  $bootstrap = Join-Path $stage 'managed-bootstrap.mjs'
  Receive-Asset "https://github.com/satankov/on-track/releases/download/$Release/managed-bootstrap.mjs" $bootstrap 1000000
  if ((Get-FileHash -LiteralPath $bootstrap -Algorithm SHA256).Hash.ToLower() -ne $BootstrapHash) { throw 'Bootstrap checksum verification failed.' }

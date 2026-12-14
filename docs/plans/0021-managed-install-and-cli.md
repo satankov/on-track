@@ -699,10 +699,10 @@ CI, prepared lifecycle/recovery fixtures, source contracts, or runtime hash chec
 The first managed-compatible version is `0.0.7`. Existing v0.0.6 workspaces need
 a manual upgrade to that protocol-aware version before adoption.
 
-Package and lockfile metadata and the changelog are prepared for v0.0.7.
-The [publication runbook](../releases/v0.0.7.md) covers commit/PR, compatibility
-variable, merge, tag, and generated asset publication. These remote steps have
-not been executed as part of preparation.
+Package and lockfile metadata and the changelog were prepared for v0.0.7.
+The [public release procedure](../RELEASING.md) covers the compatibility
+variable, review, merge, tag and generated asset publication. These remote
+steps were separate from preparation.
 
 ## Required tracker follow-up
 

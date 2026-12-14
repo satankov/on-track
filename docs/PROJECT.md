@@ -15,7 +15,7 @@ recovery parts of that promise.
 
 ## Current phase
 
-The local v0.3.0 release branch adds message task status, the Tasks filter,
+[v0.3.0](plans/0046-v0.3.0-release-preparation.md) adds message task status, the Tasks filter,
 a desktop dashboard across active projects, and search and date filtering in Chats.
 Each project and subthread controls new task assignments in Edit. A dashboard
 card opens its original message and edits its current status. The
@@ -25,7 +25,7 @@ sidebar calendar for timestamps. A project-colored **Future message** divider,
 a glow across the upcoming messages and individual clocks mark future entries.
 [Message status](plans/0041-v0.3.0-message-task-status.md) · [Desktop dashboard](plans/0042-desktop-task-dashboard.md) · [Rounded controls, tree selection and project colors](plans/0043-rounded-workspace.md) · [Search and dates](plans/0044-global-search-and-dates.md)
 
-threadstr runs locally under Apache License 2.0. Its database, attachments and
+threadstr runs locally under Apache License 2.0. Its database, attachments, temporary search index and
 backups are unencrypted. Managed installations provide the `thr` CLI and the
 `ontrack` compatibility alias. The managed compatibility floor is `0.0.7`.
 [Compatibility](compatibility.md)
@@ -42,111 +42,7 @@ and local verification. Exercise pointer and keyboard workflows at desktop
 widths and enlarged text. The remaining installation and recovery validation
 is tracked under [current risks](#current-risks).
 
-## v0.0.1 outcome
-
-- The core project-chat workflow works at representative desktop and mobile
-  browser widths and is keyboard accessible.
-- Notes and project customization persist in a local SQLite database outside the
-  source checkout.
-- The runtime binds only to loopback and has no account, telemetry, cloud, or
-  outbound runtime dependency.
-- A fresh user can install/build/start with `npm run quickstart`, stop with
-  `Ctrl+C`, and later restart with `npm start`.
-- Build, type, lint, format, test, coverage, migration, browser E2E, release, and
-  dependency-security gates are reproducible locally and passed on the published
-  release commit across the configured GitHub Actions workflows.
-
-## v0.0.2 outcome
-
-- Settings opens as a workspace mode and supports local SQLite database export
-  and import.
-- Messages render Markdown, display as grouped chat bubbles, and support copy,
-  edit, timestamp adjustment, and deletion.
-- The main composer can send backfilled messages with a selected timestamp and
-  reuses the same timestamp pattern while editing existing messages.
-- Projects can be edited and deleted from the workspace without modal dialogs.
-- Plaintext warnings remain accurate: exports and the active database are local
-  readable SQLite files, and import replaces local data rather than merging.
-- Database transfer endpoints are rate-limited as defense in depth around local
-  filesystem and database work.
-
-## v0.0.3 outcome
-
-- Attachment bytes live in repository-owned sidecars while SQLite retains stable
-  identity and metadata without content BLOBs.
-- External edits preserve attachment identity and refresh size/modified metadata;
-  missing, unreadable, and unsafe files remain recoverable records.
-- Settings exports and restores one validated `.on-track-backup` containing the
-  database and every readable attachment, with bounded staging and startup
-  recovery for interrupted replacement.
-- Eligible managed files can be opened with their operating-system association
-  or shown in their folder through scoped, shell-free native actions. Executable
-  and launcher-like files are blocked from Open.
-- Desktop Chromium and mobile WebKit E2E use a fake adapter to prove native action
-  requests, external edits, stable identity, focus refresh, and restart without
-  launching desktop applications.
-
-## v0.0.4 outcome
-
-- The main workspace uses a flatter desktop-first hierarchy, compact auto-growing
-  composer, and vertical history filters without losing mobile regression
-  coverage.
-- Light, Neutral, and Dark themes are accessible, apply before React renders,
-  and remain browser-local rather than entering project data or backups.
-- Messages support several durable built-in labels, and each project controls
-  which optional labels appear in its composer and history filters.
-- Node.js 22 is supported from 22.16.0 on macOS and Linux; Windows requires
-  Node.js 24. Startup enforces that platform-specific policy, and CI exercises
-  each supported runtime/operating-system pair.
-- Note writes and client project-state updates have one canonical path; backup
-  schema validation is derived from checked-in migrations; the unused attachment
-  download route and obsolete schema-2 backup restore path are removed.
-
-## v0.0.5 outcome
-
-- Chronological history gained an accessible future boundary that advances
-  or disappears at delivery time without remounting message controls.
-- The current project-rail slice adds persistent project pins, current-time
-  message previews, and today/earlier Attention status without changing message
-  activity ordering.
-- Pinned controls stay visually quiet at rest on hover-capable layouts, and long
-  Markdown messages can be expanded or collapsed using a project-level default
-  that persists through restart and backup restore.
-
-## v0.0.6 outcome
-
-- The shared add/edit composer provides an optional compact Markdown strip with
-  selection-aware formatting, GFM table insertion, and familiar textarea-scoped
-  shortcuts without changing stored note or backup formats. Timestamp and
-  Markdown rows share one compact visual system at desktop and mobile widths.
-- The same composer can attribute messages to a free-form participant name.
-  Those messages use one neutral left-aligned bubble, stable sender-name color,
-  and all existing message labels, filters, files, and actions. Schema 6 and the
-  versioned backup contract preserve this optional attribution.
-- Home navigation, per-project session reading positions, and independently
-  collapsible Pinned and Projects sections improve movement through the private
-  notebook without adding persistent navigation data.
-- The add/edit composer grows to eight lines, sidebar previews present inert
-  plain text extracted from Markdown, and Links filters messages using the same
-  parsed Markdown/GFM URL policy as rendering.
-
-## v0.0.7 outcome
-
-- [Archive](plans/0018-project-archive.md) adds a third sidebar section and
-  versioned archive state in database/backup schema 7.
-- [Selective backups and import](plans/0019-selective-backups-and-project-import.md)
-  support project selection, validated previews, independent-copy merges, and
-  selected replacement using the existing guarded storage boundaries.
-- [Composer and filter fixes](plans/0020-composer-drop-and-filter-scroll.md)
-  add visible file-drop targets, restore All reading positions after filtering,
-  position other filters near current work, and give add/edit drafts full width
-  above a toolbar that remains reachable in short viewports.
-- [Managed installation and CLI](plans/0021-managed-install-and-cli.md) is the
-  active delivery slice: private Node, Git-free source installation, background
-  lifecycle commands, and version-specific updates with database recovery.
-  [Separate OS guides](install/README.md) retain full manual instructions.
-  Installer assets are published; installation defects and remaining platform
-  evidence are recorded in that plan and the OS guides.
+Earlier milestones and migration history are in the [changelog](../CHANGELOG.md).
 
 ## Current capabilities
 
@@ -185,11 +81,10 @@ is tracked under [current risks](#current-risks).
   conversations and messages to the same local dates. Global message search
   prepares a temporary index on demand.
 
-- Current source adds contextual beginning/end history controls, a short accent
-  response when sending or saving an edited note, and managed uninstall with separate opt-in data
-  deletion. See [plan 0027](plans/0027-history-controls-send-feedback-and-uninstall.md)
-  and [uninstall guidance](install/README.md#uninstall-next-release). Keyboard
-  shortcuts, database schema, and backup format are unchanged.
+- Beginning and end controls navigate long histories. Sending or editing
+  a message gives brief visual feedback. Managed uninstall preserves projects
+  by default. See [plan 0027](plans/0027-history-controls-send-feedback-and-uninstall.md)
+  and the [uninstall guide](install/README.md#uninstall).
 
 - Home preserves project-first navigation and adds explicit GitHub release checks,
   compatible managed/manual update instructions, and curated guide/source links.
@@ -292,29 +187,17 @@ hosting, analytics, and telemetry.
 
 ## Roadmap and tracker
 
-The public repository and release are:
+[Repository](https://github.com/satankov/on-track) ·
+[Latest published release](https://github.com/satankov/on-track/releases/latest) ·
+[Release history](../CHANGELOG.md) · [Issues](https://github.com/satankov/on-track/issues)
 
-- [GitHub repository](https://github.com/satankov/on-track)
-- [v0.0.1 release](https://github.com/satankov/on-track/releases/tag/v0.0.1)
-- [v0.0.2 release tag](https://github.com/satankov/on-track/releases/tag/v0.0.2)
-- [v0.0.3 release tag](https://github.com/satankov/on-track/releases/tag/v0.0.3)
-- [v0.0.4 release tag](https://github.com/satankov/on-track/releases/tag/v0.0.4)
-- [v0.0.5 release tag](https://github.com/satankov/on-track/releases/tag/v0.0.5)
-- [v0.0.6 release](https://github.com/satankov/on-track/releases/tag/v0.0.6)
-- [Issues](https://github.com/satankov/on-track/issues)
-
-GitHub is the backlog and ownership tracker. The current security audit response
-and dependency remediation are recorded in [plan 0025](plans/0025-security-audit-response.md).
+GitHub tracks the backlog and ownership. The [v0.3.0 release plan](plans/0046-v0.3.0-release-preparation.md)
+records dependency and security checks.
 Native-action smoke tests are tracked in
 [issue #32](https://github.com/satankov/on-track/issues/32), filesystem drag/drop
 validation in [issue #33](https://github.com/satankov/on-track/issues/33), and
 managed installation/upgrade validation in
 [issue #34](https://github.com/satankov/on-track/issues/34).
-[Issue #61](https://github.com/satankov/on-track/issues/61) is closed: v0.1.0
-introduced the mobile focus fix and regression test, and the v0.1.1 release
-workflow passed the attachment-safety browser test on Linux Node 22.16.0 and 24.
-[Issue #72](https://github.com/satankov/on-track/issues/72) is closed with the
-patched Zod pin and bounded-validation coverage published in v0.1.1.
 Native uninstall validation is tracked in
 [issue #62](https://github.com/satankov/on-track/issues/62); history/composer
 assistive-technology validation is tracked in
@@ -347,10 +230,8 @@ live in `docs/adr/`; significant work lives in `docs/plans/`.
   must be stopped and upgraded manually before explicit adoption.
 - Dependency advisories require ongoing review and compatible updates. A clean
   audit is a point-in-time check, not a guarantee that every dependency is safe.
-  Plan 0025 records the Zod, static-serving and Vitest patches, plus the deferred
-  multipart advisory: its affected `saveRequestFiles()` API is unused, while
-  application uploads use `request.parts()` and owned staging. Reassess that
-  exposure before adopting another multipart API.
+  The audit includes development dependencies because source installations
+  build locally. Uploads use bounded multipart streams and owned staging.
 - Restoring a v0.0.3/schema-2 backup bundle has been unsupported since v0.0.4.
   Live v0.0.3 databases still migrate at startup. The original compatibility
   decision is recorded in [plan 0012](plans/0012-node-22-and-complexity-simplification.md).
@@ -364,7 +245,7 @@ live in `docs/adr/`; significant work lives in `docs/plans/`.
 - Browser file-drop regressions pass, but actual Finder-origin dragging and
   cancellation remain manually unverified; this is separate from native Open.
 - Managed uninstall has passed on disposable macOS arm64 installations under
-  Node 22 and the pinned Node 24.14.0 runtime, including the two-process
+  Node 22 and Node 24.24.0, including the two-process
   dispatcher, default retention, and explicit deletion. The v0.2.0 native CI
   runs also passed the uninstall smoke on Windows and Linux. Remaining native
   recovery and cleanup checks are tracked in [issue #62](https://github.com/satankov/on-track/issues/62).

@@ -5927,6 +5927,15 @@ export function App({ api = apiClient }: { api?: ApiClient }) {
       updated = await api.updateNote(projectId, noteToUpdate.id, {
         ...input,
         expectedBody: noteToUpdate.body,
+        ...(input.keepAttachmentIds !== undefined && {
+          expectedMetadata: {
+            createdAt: noteToUpdate.createdAt,
+            sender: noteToUpdate.sender ?? null,
+            attachmentIds: (noteToUpdate.attachments ?? []).map(
+              (file) => file.id,
+            ),
+          },
+        }),
       });
     } catch (caught) {
       if (caught instanceof NoteBodyConflictError) {

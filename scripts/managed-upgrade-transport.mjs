@@ -5,7 +5,7 @@ import { createServer as httpsServer } from "node:https";
 
 // Test-only publisher transport; production URLs, parsers, checksums and update
 // code stay unchanged. No request can pass through to an external destination.
-export function publisherFixture(manifest, source) {
+export function publisherFixture(manifest, source, runtime) {
   const manifestBytes = Buffer.from(JSON.stringify(manifest));
   const base = `https://github.com/satankov/on-track/releases/download/v${manifest.version}`;
   const asset = (name, bytes) => ({
@@ -36,6 +36,7 @@ export function publisherFixture(manifest, source) {
       Buffer.from(JSON.stringify([metadata])),
     ],
   ]);
+  if (runtime) routes.set(runtime.url, runtime.bytes);
   return (url) => routes.get(url);
 }
 
@@ -67,7 +68,11 @@ export async function startPublisherProxy({ key, cert, lookup }) {
     socket.once("close", () => sockets.delete(socket));
   });
   proxy.on("connect", (request, socket, head) => {
-    if (!["api.github.com:443", "github.com:443"].includes(request.url)) {
+    if (
+      !["api.github.com:443", "github.com:443", "nodejs.org:443"].includes(
+        request.url,
+      )
+    ) {
       socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
       return;
     }

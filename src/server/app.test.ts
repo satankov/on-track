@@ -266,6 +266,81 @@ describe("local project-chat API", () => {
     ).toBe(200);
   });
 
+  it.each(["file", "time", "sender"])(
+    "preserves a concurrent %s change when saving an older edit",
+    async (field) => {
+      await app.inject({
+        method: "POST",
+        url: "/api/chats",
+        payload: { title: "Edits", accent: "ocean" },
+      });
+      const original = { body: "Original", createdAt: 42, sender: "Jo" };
+      const url = "/api/chats/id-1/notes";
+      const note = (
+        await app.inject({ method: "POST", url, payload: noteForm(original) })
+      ).json();
+      const patch = (form: FormData) =>
+        app.inject({
+          method: "PATCH",
+          url: url + "/" + note.id,
+          payload: form,
+        });
+      const other = noteForm({
+        ...original,
+        createdAt: field === "time" ? 43 : 42,
+        sender: field === "sender" ? "Mo" : "Jo",
+      });
+      if (field === "file")
+        other.append("files", new File(["keep"], "new.txt"));
+      const saved = await patch(other);
+      expect(saved.statusCode).toBe(200);
+      const current = saved.json();
+      const edit = (expectedMetadata: unknown) => {
+        const form = noteForm({
+          createdAt: 42,
+          sender: "Jo",
+          replaceAttachments: true,
+        });
+        form.set(
+          "bodyChange",
+          JSON.stringify({
+            body: "Edited",
+            expectedBody: "Original",
+            expectedMetadata,
+          }),
+        );
+        return patch(form);
+      };
+      const snapshot = { createdAt: 42, sender: "Jo", attachmentIds: [] };
+      expect((await edit(snapshot)).statusCode).toBe(409);
+      const refreshed = (await app.inject({ url: "/api/chats/id-1" })).json()
+        .notes[0];
+      expect(refreshed).toMatchObject({
+        body: "Original",
+        createdAt: current.createdAt,
+        sender: current.sender,
+        attachments: current.attachments,
+      });
+      if (field === "file")
+        expect(refreshed.attachments[0].status).toBe("available");
+      expect(
+        (await edit({ ...snapshot, attachmentIds: Array(11).fill("id") }))
+          .statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await edit({
+            createdAt: current.createdAt,
+            sender: current.sender,
+            attachmentIds: current.attachments.map(
+              (file: { id: string }) => file.id,
+            ),
+          })
+        ).statusCode,
+      ).toBe(200);
+    },
+  );
+
   it("copies, moves and deletes whole message selections across conversations", async () => {
     const create = async (title: string) =>
       (

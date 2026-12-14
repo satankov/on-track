@@ -120,9 +120,19 @@ export const createNoteInputSchema = z.object({
     .optional(),
 });
 
+export const editMetadataSchema = z.strictObject({
+  sender: senderSchema.nullable(),
+  createdAt: z.int().nonnegative(),
+  attachmentIds: z
+    .array(z.string().min(1).max(256))
+    .max(MAX_ATTACHMENTS_PER_MESSAGE),
+});
+export type EditMetadata = z.infer<typeof editMetadataSchema>;
+
 export const updateNoteInputSchema = z
   .object({
     expectedBody: z.string().max(10_000).optional(),
+    expectedMetadata: editMetadataSchema.optional(),
     body: noteBodySchema.optional(),
     sender: senderSchema.nullable().optional(),
     createdAt: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),

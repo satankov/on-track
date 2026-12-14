@@ -5976,6 +5976,11 @@ describe("personal project chat workspace", () => {
     expect(updateNote).toHaveBeenLastCalledWith("chat-1", "note-1", {
       body: "Participant update",
       expectedBody: "Participant update",
+      expectedMetadata: {
+        createdAt: 3_600_000,
+        sender: "Maya Chen",
+        attachmentIds: [],
+      },
       sender: null,
       createdAt: 3_600_000,
       keepAttachmentIds: [],
@@ -6741,6 +6746,11 @@ describe("personal project chat workspace", () => {
     expect(api.updateNote).toHaveBeenCalledWith("chat-1", "note-1", {
       body: "Revised **message**",
       expectedBody: "Original **message**",
+      expectedMetadata: {
+        createdAt: originalTimestamp,
+        sender: null,
+        attachmentIds: ["attachment-keep", "attachment-remove"],
+      },
       createdAt: revisedTimestamp,
       keepAttachmentIds: ["attachment-keep"],
       files: [newFile],

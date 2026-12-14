@@ -9,7 +9,12 @@ limits live here. For managed installation and CLI commands, use the
 [Windows](install/windows.md).
 
 This guide describes the v0.3.0 workspace.
-The primary command is `thr`; `ontrack` remains a compatibility alias.
+The primary command is `thr`. The `ontrack` alias still works.
+Before upgrading, [export a backup](#where-your-data-lives) and finish any open edits.
+
+[Dashboard](#task-dashboard) · [Subthreads](#project-subthreads) ·
+[Search and dates](#search-all-projects-and-filter-by-date) ·
+[Files and backups](#where-your-data-lives) · [Privacy](#local-use-and-privacy)
 
 ## Try the Amsterdam example
 
@@ -43,7 +48,7 @@ keeping any custom data path unchanged. On PowerShell, use `npm.cmd` in place of
   browser session. First visits open near current work and the first future
   message; future messages remain accessible through normal scrolling.
 - Hover or focus a project or subthread to reveal **Alert**, **Pin/Unpin**,
-  **Archive/Restore**, and **Delete**. On touch, tap the shortcuts button.
+  **Archive/Restore**, and **Delete**.
   Turn on Alert to keep a red dot on that row until you clear it. Clearing
   Alert reveals any Attention due to that conversation’s message labels.
 - Pin important projects above the activity-sorted project list, and independently
@@ -72,13 +77,19 @@ keeping any custom data path unchanged. On PowerShell, use `npm.cmd` in place of
   retain the same labels, filters, files, and message actions as your own notes.
 - To track a message, open **Label** and choose **To do**, **In progress**, or **Done**. The three choices share their own row above the ordinary label checkboxes. The selected icon sits first beside the message’s labels in the project accent. Its circle is empty for To do, half filled for In progress, and filled with a check for Done. Point to the icon or focus it to change the status. Choose **×** to clear it. Existing Todo assignments become **To do**.
 - In **Edit**, the **Task status** checkbox sits above **Project labels**. Turn it off and save to hide the Tasks filter and stop new task assignments. Existing tasks stay editable. Any other filters you selected stay active. Each new subthread starts with the root project’s task setting and can change it independently.
-- Use Pin, Attention, Decision, Question, Risk, Milestone and custom labels to describe a message independently of its task status.
+- Use Pin, Attention, Decision, Question, Risk, Milestone and custom labels to
+  describe a message independently of task status. The **Alert** history filter
+  finds messages marked Attention. The sidebar Alert shortcut marks a whole
+  conversation independently.
 - Expand and collapse long Markdown notes, with a persisted per-project default
   configured from Edit project.
 - Hover anywhere across a message row, including the empty space beside its
   bubble, to reveal **Label** and **More**. Use **Label** to change its labels.
   Open **More** to continue in a subthread, select messages, copy, edit or delete a message.
   Conversation search also offers **Open message in history** there.
+  If another window changes the message text, time, sender or attached file
+  list while you edit, Save leaves your changes in the composer. Copy the text
+  you want to keep, choose **Cancel**, and reopen the latest message.
 - Message times appear in the bottom-right corner of each bubble. Uncheck
   **Settings → General → Always show message time** to show a time when you
   hover over its row, focus the message with the keyboard, or tap it.
@@ -100,8 +111,9 @@ keeping any custom data path unchanged. On PowerShell, use `npm.cmd` in place of
   Known executables, installers, scripts, launchers and macro-enabled Office
   files still require **Show in Folder**. Recheck the setting to restore protection.
   Replacing the database always turns protection on. Merging keeps your local choice.
-- Eligible JPEG and PNG attachments appear in the conversation. Select a
-  preview to view the full picture.
+- Add up to 10 files per message, each up to 100 MiB. The conversation can
+  preview eligible static JPEG and PNG pictures up to 12 MiB and 24 megapixels.
+  Select a preview to enlarge it. Press Escape to return to the conversation.
 - Filter messages containing Markdown/GFM links with the automatic Links filter
   after Files. Click **Tasks** below **All** to show every message with a task status. Hover over it or focus it to reveal the three choices to its right. Click a status to show it alone. Hold **⌘** on macOS or **Ctrl** on Windows/Linux to toggle additional choices. Selecting **To do** and **In progress** shows either status. Adding **Pin** keeps only pinned matches. Keyboard users can focus Tasks, move with the arrow keys and use the same modifier with Enter or Space. **All** clears the selection.
 - Export selected projects or all projects to one `.on-track-backup` bundle.
@@ -150,6 +162,9 @@ Each conversation automatically saves one outgoing draft on this computer.
 Wait for **Draft saved** before closing the page, especially after attaching files.
 Reopening restores the text, files in order, sender and any applied timestamp.
 You can edit a sent message and return to your outgoing draft with Save or Cancel.
+If someone changes the text, sender, time or file list in another window,
+your edit stays open. Copy the changes you want to keep, cancel the edit and
+reopen the latest version before saving.
 A successful send clears the submitted draft. Backups include the drafts and
 attached files in the selected conversations. Message edits and reading positions
 belong to the current session.
@@ -174,6 +189,68 @@ You can work with up to 1,000 messages at a time.
   counts. To preserve the files themselves, export a project backup.
 - **Delete** asks you to confirm the number of messages and the conversation.
 
+## Search all projects and filter by date
+
+In **Chats**, type in **Search all projects** above the list. Titles match as
+you type. For messages, enter at least one word or fragment with three or more
+characters. The other words can be shorter. All terms must match the same
+message. Search includes pinned projects, subthreads and Archive. It skips
+unsaved drafts, built-in examples and the contents of attachments.
+
+The first message search after starting the local server prepares a temporary
+index. You can keep working while it builds. **Show more** reveals the next
+20 results. Select a result to open the original message with nearby context.
+Use **Load earlier messages** and **Load later messages** to extend that view.
+In a partial conversation, the in-thread search and filter counts cover the
+messages loaded so far.
+
+Choose the calendar beside the field, select **From** and **To**, then **Apply**.
+Choose the same day twice for a single date. You can use the arrow keys to move
+by day or week, Page Up or Page Down to change months, and Enter to select.
+Both dates count in your local time. Only chats with a message in the
+range appear in the list. A matching subthread stays visible even if Main has
+no matches. The open conversation keeps its draft and shows only messages
+from those days. A new note outside those dates is still saved.
+
+Select the date label to edit the range, or its × to clear the dates. The ×
+inside the search field clears only the words. Dashboard keeps its own
+selection. Opening a task source from Dashboard clears the dates so the source
+can be shown.
+
+## Navigate long histories and send notes
+
+Use the magnifier beside Edit to search the open conversation. Enable **Project**
+to include Main and every subthread, including archives. Project results identify
+their conversation and open the matching message there. Type words or fragments;
+every term must occur in the same message, in any order. Search includes readable
+Markdown text, participant names, and attachment filenames, including missing
+files. It excludes attachment contents, hidden link destinations, and unsaved
+drafts. Capitalization is ignored; accents remain significant. For example,
+`hotel budg` finds `Hotel budget`, and `cat` also finds `vacation`. Quotes and
+punctuation are literal, with no special operators or typo correction.
+
+Search combines with Files, Links, or selected label filters and retains
+chronological order within each conversation, including future messages. Full text is searched even when
+a long message is collapsed; use Show more to read it. Matching text is highlighted,
+and the number inside the search field counts messages in the current filter.
+Choose **Open message in history** from a result's More menu, or open a project-wide
+result directly. The matching row takes on the message-selection color and fades
+back within a second. The cross inside the input clears the query and restores your position; the magnifier
+or Escape closes search. Each conversation's last query is remembered during this app
+session, including after opening a result in history or switching conversations.
+Clearing the input forgets it; reloading the app resets all queries. Search stays
+local and does not create a persistent search history.
+
+The arrow controls at the history edge jump to the beginning or end of the
+current filtered history. Each appears only when there is more content in that
+direction. The end includes future-dated messages. Existing reading positions
+are retained when switching projects or returning to All.
+
+Click **Add** or press Cmd/Ctrl+Enter to send. Enter still adds a newline. The composer
+gives one brief glow in the project color when a valid send or edit save starts.
+New notes appear with a small entrance animation after saving. Errors keep the draft. System
+reduced-motion settings replace this with a brief static border and no movement.
+
 ## Markdown assistance
 
 Press Enter once for a visible line break in your message. A blank line starts a
@@ -197,7 +274,7 @@ the strip is closed:
 | Numbered list / Bulleted list | Cmd/Ctrl+Shift+7/8 |
 | Checklist / Quote             | Cmd/Ctrl+Shift+9/. |
 
-Cmd/Ctrl+Enter continues to submit the message. Table is click/tap only.
+Cmd/Ctrl+Enter continues to submit the message. Use the Table button to insert a table.
 
 ## Participant attribution
 
@@ -267,11 +344,15 @@ npm start
 ## Local use and privacy
 
 threadstr runs on your computer and opens in your browser at a loopback address.
-Normal use works offline. Setup and explicit updates download software, and
-opening an external link visits that website. Your projects stay on this device.
+Normal use works offline. Setup and explicit updates download software.
+**Check releases** contacts GitHub on request. Opening an external link visits
+that website. Your projects stay on this device.
 
-The database, attachments, and backups are unencrypted. Anyone with access to
-these files can read their contents. Keep independent backups and keep
+The database, attachments, drafts, backups and temporary search index are
+unencrypted. Workspace search can write readable message text, sender names
+and filenames to local temporary storage. The server discards its index on
+shutdown or database replacement. Anyone with access to these files can read
+their contents. Keep independent backups and keep
 confidential, NDA-bound, or irreplaceable information out of the workspace.
 
 Browsers using the same local database share workspace preferences. Replacing
@@ -280,6 +361,14 @@ replacement restores the settings in a full backup or keeps your current
 settings if the backup omits them. Selected-project backups and backups from
 schemas 3–7 omit preferences. Merging keeps all local settings. Custom label
 definitions and assignments travel with their projects.
+
+## Uninstall threadstr
+
+`thr uninstall` removes the managed application and its private dependencies,
+keeping projects. `thr uninstall --delete-data` also deletes projects and managed
+attachments after showing the paths and asking for confirmation. Export a backup
+first if needed. See the [complete uninstall instructions](install/README.md#uninstall)
+for retained files, manual installations, interrupted cleanup, and Windows receipts.
 
 ## Further reading
 
@@ -298,73 +387,3 @@ definitions and assignments travel with their projects.
 - [Node 22/24 runtime decision](adr/0007-node-22-and-24-runtime-support.md)
 - [Managed CLI delivery decision](adr/0008-managed-install-and-cli.md)
 - [Security policy](../SECURITY.md)
-
-## Search all projects and filter by date
-
-In **Chats**, type in **Search all projects** above the list. Titles match as
-you type. For messages, enter at least one word or fragment with three or more
-characters. The other words can be shorter. All terms must match the same
-message. Search includes pinned projects, subthreads and Archive. It skips
-unsaved drafts, built-in examples and the contents of attachments.
-
-The first message search after starting the local server prepares a temporary
-index. You can keep working while it builds. **Show more** reveals the next
-20 results. Select a result to open the original message with nearby context.
-Use **Load earlier messages** and **Load later messages** to extend that view.
-In a partial conversation, the in-thread search and filter counts cover the
-messages loaded so far.
-
-Choose the calendar beside the field, select **From** and **To**, then **Apply**.
-Choose the same day twice for a single date. You can use the arrow keys to move
-by day or week, Page Up or Page Down to change months, and Enter to select.
-Both dates count in your local time. Only chats with a message in the
-range appear in the list. A matching subthread stays visible even if Main has
-no matches. The open conversation keeps its draft and shows only messages
-from those days. A new note outside those dates is still saved.
-
-Select the date label to edit the range, or its × to clear the dates. The ×
-inside the search field clears only the words. Dashboard keeps its own
-selection. Opening a task source from Dashboard clears the dates so the source
-can be shown.
-
-## Navigate long histories and send notes
-
-Use the magnifier beside Edit to search the open conversation. Enable **Project**
-to include Main and every subthread, including archives. Project results identify
-their conversation and open the matching message there. Type words or fragments;
-every term must occur in the same message, in any order. Search includes readable
-Markdown text, participant names, and attachment filenames, including missing
-files. It excludes attachment contents, hidden link destinations, and unsaved
-drafts. Capitalization is ignored; accents remain significant. For example,
-`hotel budg` finds `Hotel budget`, and `cat` also finds `vacation`. Quotes and
-punctuation are literal, with no special operators or typo correction.
-
-Search combines with Files, Links, or selected label filters and retains
-chronological order within each conversation, including future messages. Full text is searched even when
-a long message is collapsed; use Show more to read it. Matching text is highlighted,
-and the number inside the search field counts messages in the current filter.
-Choose **Open message in history** from a result's More menu, or open a project-wide
-result directly. The matching row takes on the message-selection color and fades
-back within a second. The cross inside the input clears the query and restores your position; the magnifier
-or Escape closes search. Each conversation's last query is remembered during this app
-session, including after opening a result in history or switching conversations.
-Clearing the input forgets it; reloading the app resets all queries. Search stays
-local and does not create a persistent search history.
-
-The arrow controls at the history edge jump to the beginning or end of the
-current filtered history. Each appears only when there is more content in that
-direction. The end includes future-dated messages. Existing reading positions
-are retained when switching projects or returning to All.
-
-Click **Add** or press Cmd/Ctrl+Enter to send. Enter still adds a newline. The composer
-gives one brief glow in the project color when a valid send or edit save starts.
-New notes appear with a small entrance animation after saving. Errors keep the draft. System
-reduced-motion settings replace this with a brief static border and no movement.
-
-## Uninstall threadstr
-
-`thr uninstall` removes the managed application and its private dependencies,
-keeping projects. `thr uninstall --delete-data` also deletes projects and managed
-attachments after showing the paths and asking for confirmation. Export a backup
-first if needed. See the [complete uninstall instructions](install/README.md#uninstall)
-for retained files, manual installations, interrupted cleanup, and Windows receipts.

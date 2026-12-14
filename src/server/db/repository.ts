@@ -44,6 +44,7 @@ import {
   type AccentFamily,
   type ConfigurableLabel,
   type BatchNotesInput,
+  type EditMetadata,
   type Label,
 } from "../../domain/validation.js";
 
@@ -688,6 +689,7 @@ export class SqliteChatRepository {
     input: {
       body?: string;
       expectedBody?: string;
+      expectedMetadata?: EditMetadata;
       sender?: string | null;
       createdAt?: number;
       now: number;
@@ -715,6 +717,19 @@ export class SqliteChatRepository {
         throw new NoteBodyConflictError();
       }
       const existingAttachments = this.listStoredAttachments(noteId);
+      // A full edit replaces the file list. A body-only comparison cannot
+      // detect files added in another window since the editor opened.
+      const expected = input.expectedMetadata;
+      if (
+        expected &&
+        (existing.created_at !== expected.createdAt ||
+          existing.sender !== expected.sender ||
+          existingAttachments.length !== expected.attachmentIds.length ||
+          existingAttachments.some(
+            (file) => !expected.attachmentIds.includes(file.id),
+          ))
+      )
+        throw new NoteBodyConflictError();
       if (input.keepAttachmentIds !== undefined) {
         const existingAttachmentIds = new Set(
           existingAttachments.map((attachment) => attachment.id),

@@ -219,9 +219,19 @@ async function request(url, path, options = {}) {
   );
   return response;
 }
-async function install(root, source, manifest, data, savedPort) {
+async function install(
+  root,
+  source,
+  manifest,
+  data,
+  savedPort,
+  runtimeDirectory,
+) {
   await run(
-    node,
+    join(
+      runtimeDirectory,
+      process.platform === "win32" ? "node.exe" : "bin/node",
+    ),
     [
       join(repository, "scripts/managed-upgrade-cli.mjs"),
       cliPath(source),
@@ -231,7 +241,7 @@ async function install(root, source, manifest, data, savedPort) {
       "--release-dir",
       source,
       "--runtime-dir",
-      runtime,
+      runtimeDirectory,
       "--manifest",
       manifest,
       "--data-dir",
@@ -318,6 +328,9 @@ try {
   step(
     "snapshot working candidate source; override version only inside the fixture",
   );
+  const deleted = new Set(
+    (await run("git", ["ls-files", "--deleted", "-z"])).stdout.split("\0"),
+  );
   const candidate = join(base, "candidate-source");
   mkdirSync(candidate);
   const files = (
@@ -330,7 +343,7 @@ try {
     ])
   ).stdout
     .split("\0")
-    .filter(Boolean);
+    .filter((path) => path && !deleted.has(path));
   const entries = files.map((path) => {
     const stat = lstatSync(join(repository, path));
     assert(
@@ -374,8 +387,20 @@ try {
     minimumVersion: "0.0.7",
     sourceBytes: zipBytes,
     sourceFiles,
-    runtimes: oldManifest.runtimes,
+    runtimes: JSON.parse(
+      readFileSync(join(candidate, "scripts/managed-runtime.json"), "utf8"),
+    ).runtimes,
   });
+  const pin = candidateManifest.runtimes[platform];
+  step(
+    `verify candidate Node ${pin.version} for the update and installer paths`,
+  );
+  const archive = await asset(pin.url, pin.sha256, pin.name);
+  const candidateRuntime = await extractRuntime(
+    archive,
+    join(base, "candidate-runtime"),
+    pin,
+  );
   step("verify generated candidate archive before exercising the updater");
   const archiveCheck = join(base, "candidate-archive-check");
   mkdirSync(archiveCheck);
@@ -409,12 +434,15 @@ try {
     "-subj",
     "/CN=threadstr disposable upgrade fixture",
     "-addext",
-    "subjectAltName=DNS:github.com,DNS:api.github.com",
+    "subjectAltName=DNS:github.com,DNS:api.github.com,DNS:nodejs.org",
   ]);
   proxy = await startPublisherProxy({
     key: readFileSync(key),
     cert: readFileSync(cert),
-    lookup: publisherFixture(candidateManifest, zipBytes),
+    lookup: publisherFixture(candidateManifest, zipBytes, {
+      url: pin.url,
+      bytes: readFileSync(archive),
+    }),
   });
   const proxyEnv = {
     ...environment,
@@ -440,7 +468,7 @@ try {
       url = `http://127.0.0.1:${savedPort}`;
     roots.push(root);
     step(`${state}: install the actual v0.0.8 CLI and seed persisted data`);
-    await install(root, oldSource, manifestPath, data, savedPort);
+    await install(root, oldSource, manifestPath, data, savedPort, runtime);
     assert(
       !existsSync(launcher(root, "thr")),
       "Baseline must not already have thr",
@@ -541,6 +569,7 @@ try {
         candidateManifestPath,
         data,
         savedPort,
+        candidateRuntime,
       );
     } else {
       step(
@@ -561,6 +590,10 @@ try {
     assert.equal(
       JSON.parse(readFileSync(join(root, "active.json"))).releaseId,
       `v${candidateVersion}`,
+    );
+    assert.equal(
+      JSON.parse(readFileSync(join(root, "active.json"))).runtimeId,
+      pin.name.replace(/\.(tar\.gz|zip)$/, ""),
     );
     assert(
       existsSync(launcher(root, "thr")),
@@ -636,7 +669,14 @@ try {
     // repeat it against the existing root and require stable configuration.
     const activeSource = join(root, "releases", `v${candidateVersion}`);
     builtCandidate = activeSource;
-    await install(root, activeSource, candidateManifestPath, data, savedPort);
+    await install(
+      root,
+      activeSource,
+      candidateManifestPath,
+      data,
+      savedPort,
+      candidateRuntime,
+    );
     assert.deepEqual(readFileSync(join(root, "install.json")), installBytes);
     await command(root, "thr", ["stop"]);
     await command(root, "ontrack", ["run", "--no-open"]);

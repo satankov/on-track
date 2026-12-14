@@ -6,30 +6,66 @@ below `1.0.0`, releases may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Added
 
-- Use **Dashboard** to review tasks across active projects, change their status and open the original messages. Selecting Main includes its active subthreads. A lighter blue shows which branches are included.
-- Choose Graphite, Mist or Linen alongside the six solid colors and six gradients. Existing projects keep their chosen accents.
+- Turn a message into a task from **Label**. Choose **To do**, **In progress**
+  or **Done**. Change or clear it from the status icon on the message.
+  Use **Tasks** to filter a conversation. Hold ⌘ or Ctrl to combine statuses
+  with other filters. Each conversation can turn off new tasks in **Edit**.
+- Review tasks across active projects on the **Dashboard**. Drag a card or use
+  its status selector to update the original message. Open a card to see its
+  context. Group by project or subthread, change the sort order, and expand
+  **Done** to see completed work.
+- **Search all projects** finds titles, message text, senders and filenames
+  across Chats and Archive. Open a result in context and load earlier or later
+  messages as needed. The calendar filters Chats and messages by local date,
+  including both endpoints.
+- Choose Graphite, Mist or Linen in addition to the six solid and six gradient
+  project accents. Existing projects keep their colors.
 
 ### Changed
 
-- Chats and Dashboard share a connected sidebar tree, rounded controls and blue selection states. **Sort** and **View** stay neutral. The blue **Clear selection** button returns to all projects.
-- **Back** and **Save changes** stay visible while you scroll in Edit. Task, label and message display checkboxes align at the right edge.
+- Chats and Dashboard use a connected sidebar tree, rounded controls and blue
+  selection states. They remember their own selections and reading positions.
+  **Back** and **Save changes** stay visible while you scroll in Edit.
+- Expand the composer to 12 lines, format inline code and code blocks
+  separately, and pick a timestamp from the calendar. A **Future message**
+  divider, a tinted background and clocks mark upcoming notes.
 
-### Data compatibility
+### Fixed
 
-- Schema 19 preserves project accents and the Dashboard preferences introduced in schemas 17 and 18. Format-1 backups from schemas 3–18 remain importable. Keep a pre-upgrade backup to return to an earlier version.
+- Saving an older edit now detects a change to the sender, timestamp or attached
+  files in another window, even if the text is identical. The newer message and
+  files are preserved, and your unsaved edit stays in the composer.
+- Search previews keep the matching text visible after Unicode case conversion
+  or accent normalization, and avoid splitting emoji.
 
-## [0.3.0] - 2026-12-11
+### Security
 
-### Added
+- **Restrict opening by file type** starts enabled. If you turn it off, opening
+  an additional file type requires confirmation each time. Known executables,
+  scripts, installers and macro-enabled Office files remain blocked from Open.
+  Only open files you trust, including files restored from a backup.
+- The managed app uses [Node.js 24.24.0](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
+  Existing launchers [retain their original interpreter](SECURITY.md#managed-runtime).
+- The lockfile updates [cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)
+  to 7.1.2 and [minimatch](https://github.com/advisories/GHSA-3924-r96c-gp9w)
+  to 11.0.13. The release audit now includes development dependencies.
 
-- Messages can carry one task status. Choose **To do**, **In progress**, or **Done** in the label picker, then change or clear it from the icon at the start of the message’s labels.
-- Click the desktop **Tasks** filter below **All** to see every tracked message in a project conversation or subthread. Hover to choose specific statuses. Hold ⌘ on Mac or Ctrl on other desktops to select several statuses or combine them with labels, Files, and Links.
+### Upgrading from v0.2.2
 
-### Data compatibility
-
-- Schema 16 converts existing built-in Todo assignments to **To do**. Message copies, moves and backups preserve the current status. Format-1 backups from schemas 3–15 can still be imported. Use a pre-upgrade backup to return to v0.2.2.
+- **Export a backup before updating.** Wait for **Draft saved**, finish any
+  edits and refresh all open tabs after the update. Startup migrates schema 15
+  to 20. Existing Todo labels become **To do**. The other migrations store
+  Dashboard preferences, neutral accents and attachment protection.
+- Format-1 backups from schemas 3 through 20 can be imported. Replacement
+  always restores file-opening protection. Merge keeps your local choice.
+  Returning to v0.2.2 requires a pre-upgrade backup.
+- Managed installation remains experimental. The first workspace search can
+  take time in large notebooks. The database, files, backups and temporary
+  search index are unencrypted. See [known limitations](docs/PROJECT.md#current-risks).
 
 ## [0.2.2] - 2026-11-18
 

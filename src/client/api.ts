@@ -489,7 +489,11 @@ function noteFormData(input: CreateNoteInput | UpdateNoteInput): FormData {
   if ("expectedBody" in input && input.expectedBody !== undefined) {
     form.set(
       "bodyChange",
-      JSON.stringify({ body: input.body, expectedBody: input.expectedBody }),
+      JSON.stringify({
+        body: input.body,
+        expectedBody: input.expectedBody,
+        expectedMetadata: input.expectedMetadata,
+      }),
     );
   } else if (input.body !== undefined) form.set("body", input.body);
   if (input.sender !== undefined) form.set("sender", input.sender ?? "");

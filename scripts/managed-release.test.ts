@@ -226,6 +226,9 @@ describe("managed release packaging", () => {
     expect(instructions).toContain("/releases/download/v0.0.9/install.ps1");
     expect(instructions).toContain("npm run quickstart");
     expect(instructions).toContain("# Install threadstr v0.0.9");
+    expect(instructions).toContain("/blob/v0.0.9/CHANGELOG.md");
+    expect(instructions).toContain("Export a backup");
+    expect(instructions).toContain("Managed installation is experimental");
     expect(instructions).toContain("`thr run`");
     expect(instructions).toContain(
       "`ontrack` remains a supported compatibility alias",

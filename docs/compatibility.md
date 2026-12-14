@@ -1,13 +1,13 @@
 # threadstr compatibility identifiers
 
-Version 0.0.9 introduced **threadstr** and **thr** as the primary CLI command.
-Message task status uses schema 16. The dashboard adds view and sort preferences in schema 17 and subthread grouping in schema 18. Schema 19 adds neutral project accents. Schema 20 adds local attachment-opening protection. Backups use format 1. The repository and existing
+Version 0.0.9 introduced **threadstr** and the **thr** command.
+v0.3.0 migrates the v0.2.2 workspace from schema 15 to 20. Message task status uses schema 16. The dashboard adds view and sort preferences in schema 17 and subthread grouping in schema 18. Schema 19 adds neutral project accents. Schema 20 adds local attachment-opening protection. Backups use format 1. The repository and existing
 published releases retain their real names and URLs.
 
 ## Commands and installation
 
 `thr` and `ontrack` select the same active release, private runtime, recorded data
-folder, and port. Both support `run`, `stop`, `status`, `logs`, `update`, `install`,
+folder, and port. Both support `run`, `stop`, `status`, `logs`, `update`, `uninstall`, `install`,
 `maintenance-recover-import`, help, `--version`, and `--describe-runtime` with
 existing argument behavior. The alias remains supported throughout 0.x and until
 separately approved removal. Removal requires notice in at least two published

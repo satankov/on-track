@@ -19,41 +19,61 @@
   <a href="https://t.me/threadstr_app"><strong>Telegram community</strong></a>
 </p>
 
-![Selecting Pin and Spot together narrows Photo walk to pinned shooting locations.](docs/screenshots/labels-and-filters.webp)
+## A chat-like knowledge base
 
-![The Drying rack subthread in Print studio links back to the note that started the conversation.](docs/screenshots/project-subthreads.webp)
+Keep a running record of each project. Write notes in Markdown, attribute a
+quote to its speaker, and pin decisions beside the checklists they inspired.
+Everything stays on your computer.
 
-![Field notes and a recording decision appear together in the Sound atlas project timeline.](docs/screenshots/project-chat.webp)
+![The Field recordings chat shows a pinned note, two speakers, a table of takes and a checklist.](docs/screenshots/project-chat.webp)
 
-![A Ridge survey note displays the attached East Spur trail map directly in the conversation.](docs/screenshots/files-in-context.webp)
+## A Kanban dashboard for your messages
 
-![Searching for “madder” in Weaving room highlights the matching words in dye notes.](docs/screenshots/keyword-search.webp)
+Give a message a task status to put it on the [Dashboard](docs/USER_GUIDE.md#task-dashboard).
+Drag a card between **To do**, **In progress** and **Done**, or use the status
+selector. Open the card to jump back to the original conversation.
 
-## What you can do
+![The dark Dashboard shows five tasks in each column, with a source project or subthread on each card.](docs/screenshots/task-dashboard.webp)
 
-- **Keep a notebook for each project.** Capture progress, decisions, and context
-  in a chronological thread. Pin active projects and archive finished ones.
-- **Write rich notes.** Use Markdown, checklists, tables, links, and dated plans.
-- **Find what matters.** Use **Search all projects** in Chats to find titles,
-  messages, senders, and filenames, including archived conversations. Enter at
-  least one word of three or more characters to search messages. The first
-  search prepares a temporary local index and can take longer in large notebooks.
-  Open a result to see nearby messages. Load earlier or later messages for more context.
-- **Filter by date.** Choose the calendar beside search, select a start and end
-  date, then choose **Apply**. Chats and messages follow the same dates, including
-  both days. Select the dates again to edit them or use × to clear them. You can
-  also filter messages by labels, files, or links.
-- **Keep files in context.** See attached JPEG and PNG pictures as you read a
-  thread. Select a picture for a larger view, or use Open to edit a supported
-  file in its usual application.
-- **Take your work with you.** Export all or selected projects with their files,
-  then restore them or import independent copies.
-- **Attribute a note to someone.** Use the Sender field to record who made a
-  suggestion or decision, such as a teammate or a friend.
+## Subthreads for side conversations
 
-## Ultra Quick start
+Start a [subthread](docs/USER_GUIDE.md#project-subthreads) from a message to
+explore a question without losing the original discussion. Follow the link at
+the top to return to the point where you branched off.
 
-Give your AI agent this request.
+![The Paper tests subthread branches from Harbour Press alongside Cover lettering, Bookshops and Final proofs.](docs/screenshots/project-subthreads.webp)
+
+## File previews in context
+
+Attach files to the notes that explain them. Preview JPEG and PNG pictures in
+the conversation, select one to enlarge it, or open a supported file in its
+usual application.
+
+![A North Cape poster proof appears inline below feedback on the title, with Open and Show in Folder controls.](docs/screenshots/files-in-context.webp)
+
+## Future messages
+
+Pick a future date and time in the composer. Upcoming notes appear below
+**Future message** with a clock beside each time. As the time arrives, the
+note becomes part of the regular history.
+
+![The Winter market chat separates today's packing notes from tomorrow's three scheduled messages.](docs/screenshots/future-messages.webp)
+
+## Find and reuse your notes
+
+- **Search all projects** finds titles, messages, senders and filenames, including
+  archived conversations. Use a word or fragment of at least three characters
+  for messages. The first search builds a temporary local index.
+- [Filter by date](docs/USER_GUIDE.md#search-all-projects-and-filter-by-date)
+  to narrow both the sidebar and the conversation. Combine task statuses with
+  labels, files and links using ⌘-click or Ctrl-click.
+- [Export selected messages](docs/USER_GUIDE.md#work-with-selected-messages)
+  as Markdown or plain text. For a restorable copy with drafts and attachments,
+  use **Settings → Backups**.
+
+## Install with an AI agent
+
+If you use a local coding agent, you can ask it to install threadstr.
 
 ```
 Install this tool https://github.com/satankov/on-track
@@ -61,8 +81,10 @@ Install this tool https://github.com/satankov/on-track
 
 ## Quick start
 
-This checkout contains **v0.3.0**. The installers below select the latest
-published release. See the [changelog](CHANGELOG.md) for changes and upgrade guidance.
+This guide describes **v0.3.0**. The installers below use the
+[latest published release](https://github.com/satankov/on-track/releases/latest).
+**Export a backup before upgrading.** Opening a v0.2.2 workspace migrates it
+to schema 20. See the [changelog](CHANGELOG.md) for upgrade guidance.
 
 On **macOS or Linux**, run this command in Terminal.
 
@@ -128,7 +150,7 @@ accounts, analytics, or cloud sync, and threadstr does not upload your project
 data. Normal use works offline. Installation and explicit updates download
 software.
 
-The database, attachments, and backup files are unencrypted. Use
+The database, attachments, temporary search index and backups are unencrypted. Use
 **Settings → Backups** to export your projects and files. See the
 [user guide](docs/USER_GUIDE.md#where-your-data-lives) for storage locations,
 backup options, and limits.

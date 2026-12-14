@@ -1,7 +1,7 @@
 # Releasing threadstr
 
 threadstr uses reviewed version changes and automated tag-gated publication. The
-authoritative version exists in `package.json`; `package-lock.json`, the changelog,
+authoritative version lives in `package.json`. The lockfile, the changelog,
 and release tag must agree.
 
 ## v0.0.7 experimental installer exception
@@ -14,9 +14,9 @@ remain mandatory. Installer instructions and release notes disclose the limit.
 The first managed-compatible version and `MANAGED_MINIMUM_VERSION` are `0.0.7`.
 Deferred acceptance criteria live in [plan 0021](plans/0021-managed-install-and-cli.md#required-tracker-follow-up).
 
-## One-time GitHub repository setup
+## GitHub repository safeguards
 
-After the repository is public, an owner should:
+Repository owners should periodically verify the following settings.
 
 1. Set the default branch to `main`.
 2. Add a ruleset requiring pull requests, one approving review, resolved
@@ -30,10 +30,9 @@ After the repository is public, an owner should:
 5. Enable immutable releases and require two-factor authentication for maintainers.
 6. Keep workflow permissions read-only by default. Do not enable approval-free
    workflows from forks.
-7. Before the first managed release, set the repository Actions variable
-   `MANAGED_MINIMUM_VERSION` to the reviewed first protocol-aware stable version
-   (`X.Y.Z`, without `v`). Keep that compatibility floor for later compatible
-   releases; do not guess it from the current schema or silently raise it.
+7. Keep the repository Actions variable `MANAGED_MINIMUM_VERSION` at `0.0.7`,
+   the first protocol-aware stable version. Changes to this compatibility
+   floor require a separate review.
 
 These are remote administrative changes and are intentionally not made by source
 files.
@@ -43,13 +42,14 @@ files.
 Every change follows this path:
 
 ```text
-issue/design -> branch -> RED/GREEN tests -> npm run verify -> pull request
+issue/design -> branch -> RED/GREEN tests -> desktop checks -> pull request
              -> CI + security + review -> merge to main
 ```
 
-`npm run verify` is the local source of truth: release contract, build, types,
-lint/format, coverage, migration integration, real-browser E2E, and production
-dependency audit. GitHub CI repeats it on clean Linux runners using Node 22.16
+Run the [desktop verification steps](../CONTRIBUTING.md#desktop-verification)
+locally. GitHub CI runs the complete `npm run verify` suite including every
+configured browser project and audits runtime and development dependencies.
+It checks clean Linux runners using Node 22.16
 and 24, then checks native SQLite dependency installation/tests for both
 runtimes on Linux and macOS and for Node 24 on Windows. Managed lifecycle/update
 checks run through the separate managed-install workflow. Prepared-artifact
@@ -61,11 +61,11 @@ remain separate desktop evidence.
 
 ## Prepare a version
 
-The v0.2.2 patch is prepared from `main` after the v0.2.1 release and PR #84.
-The [changelog](../CHANGELOG.md) lists the focus correction and test maintenance.
-Schema 15, backup format 1, and the managed compatibility floor remain unchanged.
-The [compatibility guide](compatibility.md) records the
-database schema, backup format, and managed installation identifiers.
+The [v0.3.0 candidate](plans/0046-v0.3.0-release-preparation.md) follows v0.2.2.
+Startup migrates schema 15 through 20. Verify a pre-upgrade export before
+opening an existing workspace. Preserve backup format 1 and the managed floor
+`0.0.7`. See the [changelog](../CHANGELOG.md) and
+[compatibility guide](compatibility.md) for upgrade and recovery details.
 
 1. Start a release branch from current `main` and choose an unused stable
    `X.Y.Z`. In the commands below, set `release_version` to that chosen value.
@@ -77,8 +77,9 @@ database schema, backup format, and managed installation identifiers.
    npm version "$release_version" --no-git-tag-version
    ```
 
-4. Run `RELEASE_TAG="v$release_version" npm run release:check` and
-   `npm run verify`. Complete the managed release checks below.
+4. Run `RELEASE_TAG="v$release_version" npm run release:check` and the
+   [desktop checks](../CONTRIBUTING.md#desktop-verification). Complete the
+   managed release checks below.
 5. Open a release pull request titled `chore: release v<version>` and merge only
    after all required checks and review pass.
 
@@ -115,13 +116,15 @@ ASCII relative paths. These limits agree with the installer manifest contract.
 The source fingerprint must match the verified build inputs; building assets
 does not publish them.
 
-`scripts/managed-runtime.json` pins Node 24.14.0 for macOS arm64/x64, Linux x64,
+`scripts/managed-runtime.json` pins Node 24.24.0 for macOS arm64/x64, Linux x64,
 and Windows x64. The verification command downloads the official checksum list
 and all four runtime archives with size/time limits, streams their SHA-256, and
 requires exact pinned sizes/digests. It does not extract, install, or execute
 downloads. Updating a runtime pin requires reviewing upstream runtime support
 and security, refreshing the shell/PowerShell bootstrap constants, and repeating
 native dependency and platform checks. Keep manifests and bootstrap pins aligned.
+Check the active app and launcher separately. An existing dispatcher
+[retains its original interpreter](../SECURITY.md#managed-runtime).
 
 **Signing limitation:** this command does not verify Node's detached publisher
 signature. The initial channel trusts the fixed HTTPS publisher, reviewed
@@ -178,7 +181,8 @@ old source alone does not undo a database migration. Preserve ambiguous journals
 and checkpoints for recovery instead of deleting data or forcing a downgrade.
 
 Release packaging also generates `INSTALL.md` with version-specific macOS/Linux
-and PowerShell one-command setup plus links to the full manual/managed guides.
+and PowerShell setup commands, a backup reminder and links to the corresponding
+changelog, user guide and installation guides.
 The release workflow prepends it to generated notes. These commands are only
 usable after the corresponding assets are published.
 
@@ -191,7 +195,8 @@ clients require these identities. See [compatibility](compatibility.md) and
 [ADR-0010](adr/0010-threadstr-identity-and-cli-transition.md).
 
 Before release, run `node scripts/managed-upgrade-compat.mjs --baseline v0.0.8`
-after the build, plus the managed platform workflow. The harness uses unchanged
-published source and a controlled candidate transport, not a live published upgrade.
+after the build, plus the managed platform workflow. The harness verifies
+unchanged published source, the baseline runtime and the candidate runtime.
+It checks the old updater and the new installer with a controlled transport.
 Complete native OS and published-upgrade checks before claiming those guarantees.
 Do not modify published assets, tags, or historical changelog entries.

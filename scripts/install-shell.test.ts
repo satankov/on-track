@@ -30,7 +30,7 @@ test
     const home = join(directory, "fresh home é");
     const bin = join(directory, "bin");
     const platform = process.platform === "darwin" ? "darwin" : "linux";
-    const nodeName = `node-v24.14.0-${platform}-${process.arch}`;
+    const nodeName = `node-v24.24.0-${platform}-${process.arch}`;
     const nodeBin = join(directory, nodeName, "bin");
     for (const path of [home, bin, nodeBin])
       mkdirSync(path, { recursive: true });
@@ -51,7 +51,7 @@ test
 set -eu
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    https://nodejs.org/download/release/v24.14.0/*) source="$TEST_ARCHIVE";;
+    https://nodejs.org/download/release/v24.24.0/*) source="$TEST_ARCHIVE";;
     https://github.com/satankov/on-track/releases/download/v0.0.7/managed-bootstrap.mjs) source="$TEST_BOOTSTRAP";;
     -o) shift; destination="$1";;
   esac
