@@ -33,4 +33,13 @@ on-track-exports/
 .codex/
 AGENTS.md
 docs/releases/
+
+# Local feature mockups and promotional assets
+/output/
+mockup/
+mockups/
+promo/
 marketing/
+/branding/threadstr/social/
+# Dashboard mockups saved beside the design specimen
+/branding/threadstr/task-status/dashboard*.png

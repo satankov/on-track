@@ -53,6 +53,11 @@ Open the local URL printed by Vite. Press Ctrl+C in the terminal to stop.
 6. Use a [Conventional Commit](https://www.conventionalcommits.org/) title such
    as `feat: add note labels` or `fix: preserve drafts after save failure`.
 
+Keep the entire `output/` directory out of Git. Save feature mockups and their
+sample data, prototypes and screenshots under `output/mockups/<feature>/`.
+Keep promotional photos and videos under `marketing/`, from originals through
+final exports. Never stage or commit these files.
+
 Database changes require a new checked-in migration. Never edit a migration that
 has shipped. Tests must use disposable databases and must not inspect a user's
 default data directory.
