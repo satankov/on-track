@@ -2353,6 +2353,12 @@ test("keeps project and note collections inside their own scroll panes", async (
   }
 
   await page.goto(localApp.url);
+  // The home heading can be hidden while the project list is still loading.
+  const openTarget = page.getByRole("button", {
+    name: `Open ${targetProject.title}`,
+    exact: true,
+  });
+  await expect(openTarget).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Choose a project to continue." }),
   ).toBeVisible({ visible: !compact });
@@ -2419,9 +2425,7 @@ test("keeps project and note collections inside their own scroll panes", async (
   expect(railAfter.labelTop).toBeLessThan(railBefore.label.top);
   expect(railAfter.footerBottom).toBeCloseTo(railBefore.footer.bottom, 0);
 
-  await page
-    .getByRole("button", { name: `Open ${targetProject.title}` })
-    .click();
+  await openTarget.click();
   await expect(
     page.getByRole("heading", { name: targetProject.title }),
   ).toBeVisible();
